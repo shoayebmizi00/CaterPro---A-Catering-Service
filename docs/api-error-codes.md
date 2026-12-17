@@ -1,0 +1,170 @@
+# CaterPro API Error Codes
+
+## 1. Error response format
+
+All `/api/v1` errors use:
+
+```json
+{
+  "success": false,
+  "message": "A safe, meaningful error message.",
+  "errors": [
+    {
+      "code": "ERROR_CODE",
+      "field": "optionalFieldName",
+      "message": "Optional field-specific detail."
+    }
+  ]
+}
+```
+
+`errors` is always an array. Do not return stack traces, raw MongoDB errors, BetterAuth secrets, JWTs, provider secrets, or raw gateway payloads.
+
+## 2. HTTP mapping
+
+| HTTP status | Meaning |
+|---:|---|
+| 400 | Malformed request or validation failure |
+| 401 | Missing/invalid/expired authentication |
+| 403 | Authenticated but not authorized or account inactive |
+| 404 | Resource absent or intentionally undisclosed |
+| 409 | Duplicate, stale state, or concurrency conflict |
+| 413 | Request/upload exceeds configured limit |
+| 415 | Unsupported content type |
+| 422 | Valid structure but business rule disallows operation |
+| 429 | Rate limit exceeded |
+| 502 | External provider rejected/unavailable |
+| 503 | Required service temporarily unavailable |
+| 500 | Unexpected internal failure |
+
+## 3. Common errors
+
+| Code | HTTP | Meaning |
+|---|---:|---|
+| `VALIDATION_ERROR` | 400 | Request failed schema or field validation |
+| `MALFORMED_JSON` | 400 | Request body is invalid JSON |
+| `UNAUTHENTICATED` | 401 | Bearer token/session missing or invalid |
+| `TOKEN_EXPIRED` | 401 | JWT expired |
+| `TOKEN_INVALID` | 401 | JWT signature, issuer, audience, or claims invalid |
+| `ACCOUNT_INACTIVE` | 403 | Current user account is inactive |
+| `FORBIDDEN` | 403 | Caller lacks role or ownership permission |
+| `NOT_FOUND` | 404 | Resource not found |
+| `CONFLICT` | 409 | State or uniqueness conflict |
+| `RATE_LIMITED` | 429 | Rate limit exceeded |
+| `PAYLOAD_TOO_LARGE` | 413 | Request or upload exceeds limit |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | Unsupported media type |
+| `INTERNAL_ERROR` | 500 | Unexpected internal error |
+| `SERVICE_UNAVAILABLE` | 503 | Required internal service unavailable |
+
+## 4. User and role errors
+
+| Code | HTTP | Meaning |
+|---|---:|---|
+| `USER_NOT_FOUND` | 404 | User record not found |
+| `DUPLICATE_EMAIL` | 409 | Email already registered |
+| `ROLE_ASSIGNMENT_FORBIDDEN` | 403 | User attempted unauthorized role change |
+| `MANAGER_APPROVAL_REQUIRED` | 422 | Manager role cannot be assigned without Admin approval |
+| `LAST_ADMIN_PROTECTED` | 409 | Operation would deactivate/demote the final active Admin |
+| `DUPLICATE_BUSINESS_SLUG` | 409 | Business profile slug already in use |
+
+## 5. Category and package errors
+
+| Code | HTTP | Meaning |
+|---|---:|---|
+| `CATEGORY_NOT_FOUND` | 404 | Category missing |
+| `CATEGORY_INACTIVE` | 422 | Inactive category cannot be used for publication |
+| `DUPLICATE_CATEGORY_SLUG` | 409 | Category slug already exists |
+| `PACKAGE_NOT_FOUND` | 404 | Package missing or unavailable to caller |
+| `PACKAGE_NOT_BOOKABLE` | 422 | Package is Draft, Archived, or otherwise unavailable |
+| `DUPLICATE_PACKAGE_SLUG` | 409 | Package slug conflicts under unique scope |
+| `PACKAGE_OWNERSHIP_REQUIRED` | 403 | Caller is not the package owner |
+| `IMAGE_VALIDATION_FAILED` | 422 | Image type, size, URL, or ownership invalid |
+
+## 6. Booking and event errors
+
+| Code | HTTP | Meaning |
+|---|---:|---|
+| `BOOKING_NOT_FOUND` | 404 | Booking missing or unavailable to caller |
+| `BOOKING_OWNERSHIP_REQUIRED` | 403 | Caller does not own/operate booking |
+| `INVALID_BOOKING_TRANSITION` | 409 | Current booking status does not permit action |
+| `INVALID_EVENT_TRANSITION` | 409 | Event status skipped, reversed, or otherwise invalid |
+| `BOOKING_NOT_CANCELLABLE` | 422 | Only the Customer's Pending booking can be cancelled |
+| `GUEST_COUNT_OUT_OF_RANGE` | 422 | Guest count violates package limits |
+| `DATE_UNAVAILABLE` | 409 | Event date conflicts with confirmed availability policy, if implemented |
+| `DATE_POLICY_UNDEFINED` | 503 | Availability policy has not been configured; implementation should normally prevent release rather than return this at runtime |
+| `CONCURRENT_UPDATE` | 409 | Another request changed the resource state |
+
+## 7. Payment errors
+
+| Code | HTTP | Meaning |
+|---|---:|---|
+| `PAYMENT_NOT_ELIGIBLE` | 422 | Booking is not Completed and Unpaid |
+| `PAYMENT_NOT_FOUND` | 404 | Payment record missing or unavailable |
+| `DUPLICATE_PAYMENT_SESSION` | 409 | Active or successful payment already exists |
+| `PAYMENT_AMOUNT_MISMATCH` | 422 | Provider amount differs from persisted booking total |
+| `PAYMENT_CURRENCY_MISMATCH` | 422 | Provider currency differs from booking currency |
+| `PAYMENT_VERIFICATION_FAILED` | 422 | Provider transaction could not be verified |
+| `PAYMENT_ALREADY_PAID` | 409 | Booking has already been paid |
+| `INVALID_GATEWAY_CALLBACK` | 400 | Callback malformed or invalid |
+| `GATEWAY_UNAVAILABLE` | 502 | SSLCommerz initiation/validation unavailable |
+| `GATEWAY_RESPONSE_INVALID` | 502 | Provider response is incomplete or invalid |
+| `REFUND_NOT_SUPPORTED` | 422 | Refund API is not defined/available in current requirements |
+
+## 8. AI and notification errors
+
+| Code | HTTP | Meaning |
+|---|---:|---|
+| `AI_REQUEST_TOO_LARGE` | 413 | Prompt/context exceeds configured bounds |
+| `AI_PROVIDER_UNAVAILABLE` | 502 | Gemini did not return a usable response |
+| `AI_RESPONSE_REJECTED` | 502 | Response failed safety or schema validation |
+| `NOTIFICATION_NOT_FOUND` | 404 | Notification missing or not owned by caller |
+| `NOTIFICATION_OWNERSHIP_REQUIRED` | 403 | Caller cannot access notification |
+
+## 9. Safe error examples
+
+### Validation
+
+```json
+{
+  "success": false,
+  "message": "The request contains invalid fields.",
+  "errors": [
+    {
+      "code": "VALIDATION_ERROR",
+      "field": "pricePerPerson",
+      "message": "Price must be a positive decimal amount."
+    }
+  ]
+}
+```
+
+### Forbidden ownership
+
+```json
+{
+  "success": false,
+  "message": "You do not have permission to access this resource.",
+  "errors": [
+    {
+      "code": "FORBIDDEN",
+      "message": "The requested resource is not available to this account."
+    }
+  ]
+}
+```
+
+### Stale workflow transition
+
+```json
+{
+  "success": false,
+  "message": "This booking can no longer be changed in its current state.",
+  "errors": [
+    {
+      "code": "INVALID_BOOKING_TRANSITION",
+      "message": "Only Pending bookings can be accepted or rejected."
+    }
+  ]
+}
+```
+

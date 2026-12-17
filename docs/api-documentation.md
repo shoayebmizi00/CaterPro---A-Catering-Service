@@ -1,0 +1,693 @@
+# CaterPro REST API Contract
+
+## 1. Contract status and scope
+
+This is the pre-implementation API contract for the currently approved requirements. It does not implement routes. Assignment-specific fields not established by Phase 01 are marked as provisional and must be confirmed before implementation.
+
+## 2. Base URL and versioning
+
+- Business API base path: `/api/v1`
+- Authentication handler: `/api/auth/*` (BetterAuth-managed, outside the business API envelope)
+- Production transport: HTTPS only.
+- Content type: `application/json; charset=utf-8`, except gateway callback body requirements and multipart upload workflows.
+- IDs: MongoDB ObjectIds are 24-character hex strings; BetterAuth user IDs are opaque strings.
+- Dates: ISO-8601 UTC strings.
+- Money: decimal strings in API JSON, e.g. `"462500.00"`; never JSON floating point.
+
+## 3. Response envelope
+
+Every `/api/v1` success response uses:
+
+```json
+{
+  "success": true,
+  "message": "Operation successful",
+  "data": {},
+  "meta": {}
+}
+```
+
+Paginated `meta`:
+
+```json
+{
+  "success": true,
+  "message": "Packages retrieved",
+  "data": [],
+  "meta": {
+    "page": 1,
+    "limit": 20,
+    "total": 42,
+    "totalPages": 3,
+    "hasNextPage": true,
+    "hasPreviousPage": false
+  }
+}
+```
+
+Every `/api/v1` error response uses:
+
+```json
+{
+  "success": false,
+  "message": "The request contains invalid fields.",
+  "errors": [
+    {
+      "code": "VALIDATION_ERROR",
+      "field": "guestCount",
+      "message": "Guest count must be a positive integer."
+    }
+  ]
+}
+```
+
+`errors` is always an array. It may be empty for an error without field details. Internal exceptions, stack traces, credentials, gateway secrets, and database query details are never returned.
+
+BetterAuth endpoints retain BetterAuth's own documented response semantics; they are not rewritten to the CaterPro envelope.
+
+## 4. Authentication integration
+
+BetterAuth owns sign-up, sign-in, sign-out, session, password reset, and token issuance under `/api/auth/*`.
+
+- Browser session: secure HttpOnly BetterAuth cookie.
+- Express business APIs: `Authorization: Bearer <BetterAuth JWT plugin token>`.
+- Express verifies JWT signature via the BetterAuth JWKS, expiry, issuer, audience, and subject.
+- Express loads current role and account status from MongoDB.
+- Auth routes must be rate-limited according to BetterAuth/Express configuration.
+- Customers cannot set role or account status at sign-up.
+
+### BetterAuth operations (owned by BetterAuth; not `/api/v1`)
+
+| Method / URL | Auth | Request body | Response | Validation / errors |
+|---|---|---|---|---|
+| POST `/api/auth/sign-up/email` | Public | `{ "name": "...", "email": "...", "password": "..." }` | BetterAuth-native user/session response and secure cookies | BetterAuth validation; role/status ignored or rejected; duplicate email and invalid credentials use BetterAuth-native errors |
+| POST `/api/auth/sign-in/email` | Public | `{ "email": "...", "password": "..." }` | BetterAuth-native user/session response and secure cookies | BetterAuth credential validation; rate-limited; failure uses BetterAuth-native errors |
+| POST `/api/auth/sign-out` | Valid session | None | BetterAuth-native success response and cookie clearing | Invalid/expired session handled by BetterAuth |
+| GET `/api/auth/get-session` | Valid session cookie | None | BetterAuth-native session/user response | Invalid/missing session handled by BetterAuth |
+| GET `/api/auth/token` | Valid session | None | `{ "token": "ey..." }` and BetterAuth headers as configured | JWT plugin errors; token expiry configured by BetterAuth |
+| GET `/api/auth/jwks` | Public | None | `{ "keys": [...] }` | BetterAuth/JWT plugin errors |
+| POST `/api/auth/request-password-reset` | Public | `{ "email": "..." }` plus configured redirect URL if required | BetterAuth-native response | Optional; rate limited; endpoint availability depends on configured email workflow |
+| POST `/api/auth/reset-password` | Valid reset token | BetterAuth-configured token/new-password body | BetterAuth-native response | Optional; token expiry and password policy enforced by BetterAuth |
+
+Exact operation names and enablement must be confirmed against the pinned BetterAuth version.
+These routes intentionally do not use the CaterPro `/api/v1` envelope.
+
+## 5. Shared query conventions
+
+For list endpoints:
+
+- `page`: positive integer, default `1`, max `100000`.
+- `limit`: positive integer, default `20`, maximum `100`.
+- `cursor`: optional opaque cursor; cursor pagination is preferred for large/volatile lists.
+- `sort`: allowlisted field/direction only.
+- Filtering and pagination execute in MongoDB/backend; clients never fetch all data to filter locally.
+- Metadata includes `total` for package search and endpoints where an exact count is requested.
+- Date ranges use ISO-8601 `from` and `to`; reject `from > to`.
+
+All unknown query keys are rejected or ignored according to the final validator convention; clients must not rely on arbitrary MongoDB operators.
+
+## 6. Public packages and categories
+
+### GET `/api/v1/categories`
+
+- **Roles/auth:** Public for active categories; Admin may authenticate to include inactive categories.
+- **Ownership:** None.
+- **Query:** `activeOnly` boolean (default true; `false` requires Admin), `page`, `limit`, `sort` (`name|createdAt`).
+- **Body:** None.
+- **Validation:** bounded pagination; sort allowlist.
+- **Success data:** array of `{ id, name, slug, description, image, icon }`; inactive categories omitted unless Admin.
+- **Possible errors:** `VALIDATION_ERROR`, `INTERNAL_ERROR`.
+
+### GET `/api/v1/categories/:categoryId`
+
+- **Roles/auth:** Public for active categories; Admin may inspect inactive categories.
+- **Ownership:** None.
+- **Query/body:** None.
+- **Validation:** `categoryId` must be a valid ObjectId; public callers can read only active categories.
+- **Success data:** `{ id, name, slug, description, image, icon, isActive }`.
+- **Possible errors:** `VALIDATION_ERROR`, `CATEGORY_NOT_FOUND`, `INTERNAL_ERROR`.
+
+### POST `/api/v1/admin/categories`
+
+- **Roles/auth:** Admin; authentication required.
+- **Ownership:** Admin authority.
+- **Query:** None.
+- **Body:**
+
+```json
+{
+  "name": "Wedding",
+  "slug": "wedding",
+  "description": "Catering for weddings and receptions.",
+  "image": {
+    "url": "https://cdn.example.test/wedding.jpg",
+    "publicId": "caterpro/categories/wedding"
+  },
+  "icon": "heart"
+}
+```
+
+- **Validation:** name length 2–100; slug normalized and unique; description length bounded; image URL/public ID validated; `isActive` is server-defaulted true and cannot be set by client.
+- **Success data:** created category.
+- **Possible errors:** `VALIDATION_ERROR`, `DUPLICATE_CATEGORY_SLUG`, `FORBIDDEN`, `INTERNAL_ERROR`.
+
+### PATCH `/api/v1/admin/categories/:categoryId`
+
+- **Roles/auth:** Admin; authentication required.
+- **Ownership:** Admin authority.
+- **Query:** None.
+- **Body:** any subset of `name`, `slug`, `description`, `image`, `icon`, `isActive`.
+- **Validation:** valid ObjectId, strict allowlist, unique slug, category cannot be hard-deleted when referenced.
+- **Success data:** updated category.
+- **Possible errors:** `VALIDATION_ERROR`, `CATEGORY_NOT_FOUND`, `DUPLICATE_CATEGORY_SLUG`, `FORBIDDEN`, `CONFLICT`.
+
+### GET `/api/v1/packages`
+
+- **Roles/auth:** Public; no authentication required.
+- **Ownership:** Publicly visible published packages only.
+- **Query:**
+  - `q`: package name search, 1–100 chars.
+  - `categoryId`: valid ObjectId.
+  - `minPrice`, `maxPrice`: non-negative decimal strings.
+  - `sort`: `price_asc`, `price_desc`, `newest`, `featured`.
+  - `page`, `limit` (default 1/20, max 100).
+- **Body:** None.
+- **Validation:** `minPrice <= maxPrice`; only allowlisted filters/sorts; MongoDB query and pagination are backend-side.
+- **Success data:** package summaries.
+- **Success meta:** `{ page, limit, total, totalPages, hasNextPage, hasPreviousPage }`.
+- **Possible errors:** `VALIDATION_ERROR`, `INTERNAL_ERROR`.
+
+Example:
+
+```http
+GET /api/v1/packages?q=wedding&categoryId=66f000000000000000000001&minPrice=1000&maxPrice=3000&sort=price_asc&page=1&limit=20
+```
+
+### GET `/api/v1/packages/:packageId`
+
+- **Roles/auth:** Public.
+- **Ownership:** Published packages public; Manager may read own Draft/Archived packages; Admin may read all.
+- **Query/body:** None.
+- **Validation:** valid ObjectId.
+- **Success data:** package detail including embedded menu items and public manager profile.
+- **Possible errors:** `VALIDATION_ERROR`, `PACKAGE_NOT_FOUND`, `FORBIDDEN`.
+
+## 7. Current user and profiles
+
+### GET `/api/v1/me`
+
+- **Roles/auth:** Customer, Manager, Admin; authentication required.
+- **Ownership:** Authenticated user only.
+- **Query/body:** None.
+- **Validation:** verified JWT; active account.
+- **Success data:** `{ id, name, email, role, status, image, phone, businessProfile }`; omit private auth fields.
+- **Possible errors:** `UNAUTHENTICATED`, `ACCOUNT_INACTIVE`, `INTERNAL_ERROR`.
+
+### GET `/api/v1/profiles/me`
+
+- **Roles/auth:** Customer, Manager, Admin; authentication required.
+- **Ownership:** Authenticated user's own profile.
+- **Query/body:** None.
+- **Success data:** safe profile fields.
+- **Possible errors:** `UNAUTHENTICATED`, `ACCOUNT_INACTIVE`, `USER_NOT_FOUND`.
+
+### PATCH `/api/v1/profiles/me`
+
+- **Roles/auth:** Customer, Manager, Admin; authentication required.
+- **Ownership:** Authenticated user's own profile only.
+- **Body:** `{ "name": "Amina Rahman", "phone": "+8801700000000", "profileImageUrl": "https://..." }`.
+- **Validation:** allowlisted profile fields, length/phone/URL validation; reject `id`, `email`, `role`, `status`, `managerId`, and business ownership fields unless separately approved.
+- **Success data:** updated safe profile.
+- **Possible errors:** `VALIDATION_ERROR`, `UNAUTHENTICATED`, `ACCOUNT_INACTIVE`, `USER_NOT_FOUND`.
+
+## 8. Admin user management and Manager approval
+
+### GET `/api/v1/admin/users`
+
+- **Roles/auth:** Admin; authentication required.
+- **Ownership:** Admin scope.
+- **Query:** `q`, `role`, `status`, `page`, `limit`, `sort` (`createdAt|name`).
+- **Body:** None.
+- **Validation:** allowlisted role/status/sort and bounded pagination.
+- **Success data:** safe user summaries; never include password hash, sessions, provider tokens, or verification secrets.
+- **Success meta:** pagination with exact `total`.
+- **Possible errors:** `VALIDATION_ERROR`, `FORBIDDEN`, `INTERNAL_ERROR`.
+
+### GET `/api/v1/admin/users/:userId`
+
+- **Roles/auth:** Admin.
+- **Ownership:** Admin scope.
+- **Validation:** valid BetterAuth user ID.
+- **Success data:** safe user details, role/status, creation date, business profile reference.
+- **Possible errors:** `USER_NOT_FOUND`, `FORBIDDEN`, `VALIDATION_ERROR`.
+
+### POST `/api/v1/admin/users/:userId/manager-approval`
+
+- **Roles/auth:** Admin; authentication required.
+- **Ownership:** Admin authority. Target user must exist and must not be the current Admin if self-promotion is prohibited by policy.
+- **Body:**
+
+```json
+{
+  "decision": "approve",
+  "businessProfile": {
+    "name": "Amina Catering",
+    "slug": "amina-catering",
+    "description": "Seasonal catering for celebrations."
+  }
+}
+```
+
+- **Validation:** `decision` is `approve` or `reject`; approval requires valid business profile fields and unique slug. User ID/role/status are never accepted as body fields.
+- **Behavior:** `approve` promotes target to Manager via server-controlled role update and activates only if the Admin explicitly requests activation through the account-status endpoint; `reject` leaves existing role/status unchanged. This approval route assumes the candidate is already registered. A separate application/request workflow is not defined by Phase 01.
+- **Success data:** `{ userId, decision, role }`; no sensitive data.
+- **Possible errors:** `VALIDATION_ERROR`, `USER_NOT_FOUND`, `DUPLICATE_BUSINESS_SLUG`, `FORBIDDEN`, `CONFLICT`.
+
+### PATCH `/api/v1/admin/users/:userId/status`
+
+- **Roles/auth:** Admin; authentication required.
+- **Ownership:** Admin authority.
+- **Body:** `{ "status": "active" }` or `{ "status": "inactive" }`.
+- **Validation:** status enum only; no role or user ID body fields; protect last active Admin from deactivation (recommended safeguard).
+- **Behavior:** status changes do not delete records, cancel bookings, or reassign Manager events.
+- **Success data:** `{ userId, status, updatedAt }`.
+- **Possible errors:** `VALIDATION_ERROR`, `USER_NOT_FOUND`, `FORBIDDEN`, `CONFLICT`.
+
+### PATCH `/api/v1/admin/users/:userId/role`
+
+- **Roles/auth:** Admin; authentication required.
+- **Ownership:** Admin authority.
+- **Body:** `{ "role": "customer" }` or `{ "role": "admin" }`; Manager promotion must use the approval endpoint.
+- **Validation:** role allowlist; audit required; prevent removal of the final Admin.
+- **Success data:** `{ userId, role, updatedAt }`.
+- **Possible errors:** `VALIDATION_ERROR`, `USER_NOT_FOUND`, `FORBIDDEN`, `CONFLICT`.
+
+## 9. Manager package management
+
+### POST `/api/v1/manager/packages`
+
+- **Roles/auth:** Active Manager; authentication required.
+- **Ownership:** `managerId` comes from verified user; body `managerId` rejected.
+- **Body:**
+
+```json
+{
+  "categoryId": "66f000000000000000000001",
+  "name": "Royal Wedding Feast",
+  "slug": "royal-wedding-feast",
+  "description": "A complete wedding menu.",
+  "images": [
+    {
+      "url": "https://res.cloudinary.com/demo/image/upload/feast.jpg",
+      "publicId": "caterpro/packages/feast"
+    }
+  ],
+  "pricePerPerson": "1850.00",
+  "currency": "BDT",
+  "minGuestCount": 50,
+  "maxGuestCount": 500,
+  "menuItems": [
+    {
+      "name": "Chicken Roast",
+      "description": "Traditional roast",
+      "category": "main",
+      "isVegetarian": false,
+      "sortOrder": 1,
+      "isIncluded": true
+    }
+  ],
+  "publicationStatus": "draft",
+  "availability": {
+    "type": "none",
+    "minimumLeadDays": 7
+  }
+}
+```
+
+- **Validation:** active category; valid Decimal128-compatible positive amount; `minGuestCount > 0`; `maxGuestCount >= minGuestCount`; embedded menu/image bounds; status enum; publish requires complete valid data; images must be owned/valid Cloudinary assets.
+- **Success data:** created package.
+- **Possible errors:** `VALIDATION_ERROR`, `CATEGORY_NOT_FOUND`, `CATEGORY_INACTIVE`, `DUPLICATE_PACKAGE_SLUG`, `FORBIDDEN`, `ACCOUNT_INACTIVE`.
+
+### PATCH `/api/v1/manager/packages/:packageId`
+
+- **Roles/auth:** Active Manager.
+- **Ownership:** package `managerId` must equal authenticated Manager.
+- **Body:** any allowlisted editable package fields from create, including `publicationStatus`; never accept `managerId` or Mongo `_id`.
+- **Validation:** same as create; archival does not remove historical bookings; package price updates affect future bookings only.
+- **Success data:** updated package.
+- **Possible errors:** `VALIDATION_ERROR`, `PACKAGE_NOT_FOUND`, `FORBIDDEN`, `CATEGORY_INACTIVE`, `CONFLICT`.
+
+### DELETE `/api/v1/manager/packages/:packageId`
+
+- **Roles/auth:** Active Manager.
+- **Ownership:** own package only.
+- **Query/body:** None.
+- **Behavior:** soft archive (`publicationStatus: "archived"`); no physical delete.
+- **Success data:** `{ id, publicationStatus: "archived", updatedAt }`.
+- **Possible errors:** `PACKAGE_NOT_FOUND`, `FORBIDDEN`, `CONFLICT`.
+
+### GET `/api/v1/manager/packages`
+
+- **Roles/auth:** Active Manager.
+- **Ownership:** results constrained to authenticated Manager ID.
+- **Query:** `publicationStatus`, `q`, `page`, `limit`, `sort`.
+- **Body:** None.
+- **Validation:** enum and pagination bounds; filter in MongoDB.
+- **Success data:** package summaries and pagination meta.
+- **Possible errors:** `VALIDATION_ERROR`, `FORBIDDEN`, `ACCOUNT_INACTIVE`.
+
+## 10. Customer bookings
+
+### POST `/api/v1/bookings`
+
+- **Roles/auth:** Active Customer.
+- **Ownership:** `customerId` from JWT/current user; `managerId` and price from selected package.
+- **Body:**
+
+```json
+{
+  "packageId": "66f000000000000000000101",
+  "eventType": "Wedding",
+  "eventDate": "2026-12-20T18:00:00.000Z",
+  "eventLocation": {
+    "venueName": "Green Garden Hall",
+    "addressLine": "12 Lake Road",
+    "city": "Dhaka",
+    "postalCode": "1207",
+    "country": "Bangladesh"
+  },
+  "guestCount": 250,
+  "specialRequirements": "Provide vegetarian meals for 20 guests."
+}
+```
+
+- **Validation:** published package; active Manager/category; guest count meets package limits; valid future date and event details; special requirements length bounded. Reject or ignore client `customerId`, `managerId`, `pricePerPerson`, `totalAmount`, `bookingStatus`, and `paymentStatus`.
+- **Behavior:** server calculates exact `pricePerPerson × guestCount`, stores package/menu snapshots, and creates Pending/Unpaid booking. Availability conflict behavior is unresolved until policy is approved.
+- **Success data:** booking summary with snapshot-derived amount.
+- **Possible errors:** `VALIDATION_ERROR`, `PACKAGE_NOT_FOUND`, `PACKAGE_NOT_BOOKABLE`, `MANAGER_INACTIVE`, `DATE_UNAVAILABLE` (only after availability rules exist), `FORBIDDEN`, `CONFLICT`.
+
+### GET `/api/v1/bookings`
+
+- **Roles/auth:** Customer or Manager; Admin only if explicitly granted operational read scope.
+- **Ownership:** Customer results filtered by authenticated `customerId`; Manager results filtered by authenticated `managerId`.
+- **Query:** `bookingStatus`, `paymentStatus`, `from`, `to`, `page`, `limit`, `sort` (`eventDate|createdAt`).
+- **Body:** None.
+- **Validation:** status enums, date range, pagination.
+- **Success data:** role-scoped booking summaries; exact pagination meta.
+- **Possible errors:** `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDDEN`.
+
+### GET `/api/v1/bookings/:bookingId`
+
+- **Roles/auth:** Customer owner, Manager owner, Admin only under approved support scope.
+- **Ownership:** Must match `customerId` or `managerId`; Admin's read access is explicitly allowed only for operations/audit.
+- **Query/body:** None.
+- **Validation:** valid ObjectId.
+- **Success data:** booking detail and immutable package/menu snapshot; payment summary may be included without gateway secrets.
+- **Possible errors:** `VALIDATION_ERROR`, `BOOKING_NOT_FOUND`, `FORBIDDEN`.
+
+### POST `/api/v1/bookings/:bookingId/cancel`
+
+- **Roles/auth:** Customer only.
+- **Ownership:** booking `customerId` must equal authenticated Customer.
+- **Body:** `{ "reason": "Plans changed." }` (reason optional, bounded).
+- **Validation:** current booking status must be Pending.
+- **Behavior:** atomically set Cancelled; no refund.
+- **Success data:** updated booking status and cancellation timestamp.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `FORBIDDEN`, `INVALID_BOOKING_TRANSITION`, `VALIDATION_ERROR`, `CONFLICT`.
+
+## 11. Manager booking decisions and event progress
+
+### GET `/api/v1/manager/bookings`
+
+- **Roles/auth:** Active Manager.
+- **Ownership:** only bookings whose `managerId` equals authenticated Manager.
+- **Query:** `bookingStatus`, `from`, `to`, `page`, `limit`, sort by `eventDate|createdAt`.
+- **Body:** None.
+- **Validation:** allowlists and bounds.
+- **Success data:** booking summaries and pagination meta.
+- **Possible errors:** `VALIDATION_ERROR`, `FORBIDDEN`, `ACCOUNT_INACTIVE`.
+
+### POST `/api/v1/manager/bookings/:bookingId/decision`
+
+- **Roles/auth:** Active Manager.
+- **Ownership:** booking manager must equal authenticated Manager.
+- **Body:** `{ "decision": "accept" }` or `{ "decision": "reject", "reason": "Unavailable capacity." }`.
+- **Validation:** Pending booking only; decision enum; reject reason bounded; cannot set payment status/amount.
+- **Behavior:** accept -> Confirmed and `confirmedAt`; reject -> Rejected and `rejectedAt`; update atomically.
+- **Success data:** updated booking status.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `FORBIDDEN`, `INVALID_BOOKING_TRANSITION`, `VALIDATION_ERROR`, `CONFLICT`.
+
+### POST `/api/v1/manager/bookings/:bookingId/event-progress`
+
+- **Roles/auth:** Active Manager.
+- **Ownership:** booking manager must equal authenticated Manager.
+- **Body:** `{ "status": "Preparation" }`, `{ "status": "In Progress" }`, or `{ "status": "Completed" }`.
+- **Validation:** only next allowed status from current state; Confirmed -> Preparation -> In Progress -> Completed. `Pending`, `Rejected`, `Cancelled`, and backward/skipped changes rejected.
+- **Success data:** `{ bookingId, bookingStatus, eventProgress, updatedAt }`.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `FORBIDDEN`, `INVALID_EVENT_TRANSITION`, `VALIDATION_ERROR`, `CONFLICT`.
+
+## 12. Payments
+
+### POST `/api/v1/bookings/:bookingId/payment-session`
+
+- **Roles/auth:** Customer; authentication required.
+- **Ownership:** booking belongs to authenticated Customer.
+- **Body:** `{ "provider": "sslcommerz" }`; no amount or currency accepted.
+- **Validation:** booking is Completed and Unpaid; exact persisted amount/currency resolved server-side; one active session; idempotency key may be supplied in `Idempotency-Key`.
+- **Behavior:** server creates a full-payment SSLCommerz Sandbox session. No advance/partial payment.
+- **Success data:** `{ paymentId, transactionId, provider, amount, currency, redirectUrl, expiresAt }`.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `FORBIDDEN`, `PAYMENT_NOT_ELIGIBLE`, `DUPLICATE_PAYMENT_SESSION`, `GATEWAY_UNAVAILABLE`, `VALIDATION_ERROR`.
+
+### POST `/api/v1/payments/sslcommerz/callback`
+
+- **Roles/auth:** No browser/user JWT; gateway-to-server callback endpoint. Provider authenticity/transaction validation is mandatory.
+- **Ownership:** Resolve booking/payment only from server-generated transaction reference and verified provider response.
+- **Body:** SSLCommerz callback fields, parsed per provider specification and allowlisted.
+- **Validation:** verify source/signature as supported, transaction ID, amount, currency, gateway status, current booking Completed/Unpaid; optionally query provider validation API. Never trust browser redirect or arbitrary callback `status`.
+- **Success data:** standardized acknowledgment `{ accepted: true }` after idempotent processing; do not reveal customer details.
+- **Possible errors:** `INVALID_GATEWAY_CALLBACK`, `PAYMENT_VERIFICATION_FAILED`, `PAYMENT_AMOUNT_MISMATCH`, `PAYMENT_CURRENCY_MISMATCH`, `INTERNAL_ERROR`; invalid callbacks do not change Paid state.
+- **Response:** use the CaterPro JSON envelope on this API endpoint unless SSLCommerz's pinned integration specification requires a different acknowledgment.
+
+### GET `/api/v1/payments`
+
+- **Roles/auth:** Customer or Manager; Admin for authorized aggregate operations only.
+- **Ownership:** Customer sees own payment records; Manager sees records linked to own bookings; Admin access is read-only/role-scoped.
+- **Query:** `paymentStatus`, `from`, `to`, `page`, `limit`.
+- **Body:** None.
+- **Validation:** status/date/pagination allowlists.
+- **Success data:** safe payment summaries with amount, currency, provider, status, transaction ID, timestamps; no raw gateway payload.
+- **Possible errors:** `VALIDATION_ERROR`, `FORBIDDEN`.
+
+### GET `/api/v1/payments/:paymentId`
+
+- **Roles/auth:** Customer owner, Manager of booking, authorized Admin read.
+- **Ownership:** derive through payment booking/customer/manager references.
+- **Query/body:** None.
+- **Validation:** valid ObjectId.
+- **Success data:** safe payment record and sanitized verification summary.
+- **Possible errors:** `PAYMENT_NOT_FOUND`, `FORBIDDEN`, `VALIDATION_ERROR`.
+
+### GET `/api/v1/payments/:paymentId/verification`
+
+- **Roles/auth:** Customer owner or authorized Admin; Manager may see status only, not gateway verification internals.
+- **Ownership:** validated against persisted related booking.
+- **Body/query:** None.
+- **Success data:** `{ paymentStatus, verified, verifiedAt, amountMatched, currencyMatched }`.
+- **Possible errors:** `PAYMENT_NOT_FOUND`, `FORBIDDEN`.
+- **Important:** This is a read operation. It does not allow the caller to set or force verification.
+
+## 13. Notifications
+
+### GET `/api/v1/notifications`
+
+- **Roles/auth:** Any authenticated active role.
+- **Ownership:** `userId` is always current user.
+- **Query:** `isRead`, `type`, `page`, `limit`, `cursor`.
+- **Body:** None.
+- **Validation:** type allowlist, strict boolean, pagination bounds.
+- **Success data:** notification list and pagination meta.
+- **Possible errors:** `VALIDATION_ERROR`, `UNAUTHENTICATED`, `ACCOUNT_INACTIVE`.
+
+### PATCH `/api/v1/notifications/:notificationId/read`
+
+- **Roles/auth:** Any authenticated active role.
+- **Ownership:** notification `userId` equals current user.
+- **Body/query:** None.
+- **Validation:** valid ObjectId.
+- **Success data:** `{ id, isRead: true, readAt }`.
+- **Possible errors:** `NOTIFICATION_NOT_FOUND`, `FORBIDDEN`, `VALIDATION_ERROR`.
+
+### POST `/api/v1/notifications/read-all`
+
+- **Roles/auth:** Any authenticated active role.
+- **Ownership:** only current user's unread notifications.
+- **Body:** None.
+- **Success data:** `{ modifiedCount }`.
+- **Possible errors:** `UNAUTHENTICATED`, `ACCOUNT_INACTIVE`.
+
+## 14. Analytics
+
+All analytics endpoints enforce server-side role scoping and aggregate persisted records in MongoDB. Client-supplied user or manager IDs are not accepted.
+
+### GET `/api/v1/analytics/customer`
+
+- **Roles/auth:** Customer.
+- **Ownership:** authenticated Customer only.
+- **Query:** `from`, `to`; optional period granularity (`day|week|month`) if supported.
+- **Success data:** own booking counts by status, upcoming events, verified paid total, and booking trend.
+- **Errors:** `VALIDATION_ERROR`, `FORBIDDEN`.
+
+### GET `/api/v1/analytics/manager`
+
+- **Roles/auth:** Active Manager.
+- **Ownership:** authenticated Manager only.
+- **Query:** `from`, `to`, optional granularity.
+- **Success data:** own package counts, booking counts/statuses, event schedule, and verified payment totals.
+- **Errors:** `VALIDATION_ERROR`, `FORBIDDEN`, `ACCOUNT_INACTIVE`.
+
+### GET `/api/v1/admin/analytics`
+
+- **Roles/auth:** Admin.
+- **Ownership:** platform aggregate scope; avoid personally identifying details unless required.
+- **Query:** `from`, `to`, optional granularity.
+- **Success data:** aggregate users, packages, bookings, completion, and verified payments.
+- **Errors:** `VALIDATION_ERROR`, `FORBIDDEN`.
+
+## 15. AI assistant
+
+### POST `/api/v1/ai/recommendations`
+
+- **Roles/auth:** Customer, Manager, Admin; active authenticated account.
+- **Ownership:** Context restricted to public data or records the user may access.
+- **Body:**
+
+```json
+{
+  "message": "Recommend a package for a wedding reception for 150 guests.",
+  "context": {
+    "eventType": "Wedding",
+    "guestCount": 150,
+    "budgetPerPerson": "2000.00"
+  }
+}
+```
+
+- **Validation:** message length bounded; guest count positive; budget decimal string; strict context allowlist; no credentials, payment data, or cross-user IDs.
+- **Behavior:** Gemini response is advisory; no booking/payment mutation; candidate results must be retrieved from published packages and filtered server-side.
+- **Success data:** `{ answer, recommendations: [{ packageId, name, pricePerPerson, reason }] }`.
+- **Possible errors:** `VALIDATION_ERROR`, `RATE_LIMITED`, `AI_PROVIDER_UNAVAILABLE`, `FORBIDDEN`.
+
+## 16. Optional image upload signature
+
+Package/category image workflows require an upload mechanism. If direct browser upload is selected, implement:
+
+### POST `/api/v1/uploads/signature`
+
+- **Roles/auth:** Active Manager or Admin.
+- **Ownership:** upload folder/prefix derived from authenticated user; cannot select another owner.
+- **Body:** `{ "resourceType": "package" }` or `{ "resourceType": "category" }`.
+- **Validation:** allowlisted resource type, rate limited. Server applies size/type rules.
+- **Success data:** short-lived Cloudinary upload signature and required parameters.
+- **Possible errors:** `VALIDATION_ERROR`, `FORBIDDEN`, `ACCOUNT_INACTIVE`, `RATE_LIMITED`.
+
+This endpoint is optional; server-proxied uploads are an alternative. The assignment has not specified upload transport.
+
+## 17. Request headers
+
+Private endpoints:
+
+```http
+Authorization: Bearer <BetterAuth-JWT>
+Content-Type: application/json
+X-Request-Id: <optional client correlation id>
+Idempotency-Key: <required for retry-sensitive creation where configured>
+```
+
+Do not accept authorization from a request-body token or a user-supplied role.
+
+## 18. Example booking success
+
+```http
+HTTP/1.1 201 Created
+Content-Type: application/json
+```
+
+```json
+{
+  "success": true,
+  "message": "Booking created",
+  "data": {
+    "id": "66f000000000000000000201",
+    "bookingStatus": "Pending",
+    "paymentStatus": "Unpaid",
+    "guestCount": 250,
+    "pricePerPerson": "1850.00",
+    "totalAmount": "462500.00",
+    "currency": "BDT",
+    "packageSnapshot": {
+      "name": "Royal Wedding Feast",
+      "menuItems": [
+        {
+          "name": "Chicken Roast",
+          "category": "main"
+        }
+      ]
+    }
+  },
+  "meta": {}
+}
+```
+
+## 19. Example validation error
+
+```http
+HTTP/1.1 400 Bad Request
+```
+
+```json
+{
+  "success": false,
+  "message": "The request contains invalid fields.",
+  "errors": [
+    {
+      "code": "VALIDATION_ERROR",
+      "field": "guestCount",
+      "message": "Guest count must be a positive integer."
+    }
+  ]
+}
+```
+
+## 20. Contract-wide rules
+
+- Never accept `role`, `customerId`, `managerId`, `pricePerPerson`, `totalAmount`, or `paymentStatus` as authoritative client values.
+- A caller's ownership scope is derived from verified JWT subject plus current MongoDB user state.
+- No hard-delete API is exposed for categories or packages.
+- No endpoint allows manual Paid state, refunds, post-confirmation customer cancellation, event-date rescheduling, or date-capacity guarantees; these require approved requirements.
+- Use `409 Conflict` for races and stale transitions.
+- Use `404 Not Found` for missing or unauthorized-to-discover resources where disclosure is unsafe.
+- This contract will need revision when the complete assignment specification resolves open questions.
+
+## 21. Endpoint coverage matrix
+
+| Required capability | Endpoint(s) |
+|---|---|
+| Authentication integration and current user | BetterAuth `/api/auth/*`; `GET /api/v1/me` |
+| User profiles | `GET/PATCH /api/v1/profiles/me` |
+| Admin user management | `GET /api/v1/admin/users`, `GET /api/v1/admin/users/:userId`, `PATCH /api/v1/admin/users/:userId/role`, `PATCH /api/v1/admin/users/:userId/status` |
+| Manager approval and activation | `POST /api/v1/admin/users/:userId/manager-approval`; `PATCH /api/v1/admin/users/:userId/status` |
+| Categories | `GET /api/v1/categories`, `GET /api/v1/categories/:categoryId`, `POST/PATCH /api/v1/admin/categories` |
+| Package CRUD | Public `GET /api/v1/packages`, `GET /api/v1/packages/:packageId`; Manager `POST/GET/PATCH/DELETE /api/v1/manager/packages` |
+| Package search/filter | `GET /api/v1/packages` |
+| Customer bookings | `POST/GET /api/v1/bookings`, `GET /api/v1/bookings/:bookingId`, `POST /api/v1/bookings/:bookingId/cancel` |
+| Manager booking decisions | `GET /api/v1/manager/bookings`, `POST /api/v1/manager/bookings/:bookingId/decision` |
+| Event progress | `POST /api/v1/manager/bookings/:bookingId/event-progress` |
+| Payment initiation | `POST /api/v1/bookings/:bookingId/payment-session` |
+| Payment verification | `POST /api/v1/payments/sslcommerz/callback`, read-only `GET /api/v1/payments/:paymentId/verification` |
+| Payment history | `GET /api/v1/payments`, `GET /api/v1/payments/:paymentId` |
+| Notifications | `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:notificationId/read`, `POST /api/v1/notifications/read-all` |
+| Customer analytics | `GET /api/v1/analytics/customer` |
+| Manager analytics | `GET /api/v1/analytics/manager` |
+| Admin analytics | `GET /api/v1/admin/analytics` |
+| AI assistant | `POST /api/v1/ai/recommendations` |
+

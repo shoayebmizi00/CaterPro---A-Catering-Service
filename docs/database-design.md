@@ -364,7 +364,7 @@ Menus are embedded because their access pattern is package-centric and booking s
 | `totalAmount` | Decimal128 | Server-calculated price × guests |
 | `currency` | string | Matches package snapshot |
 | `bookingStatus` | string enum | `Pending`, `Confirmed`, `Preparation`, `In Progress`, `Completed`, `Rejected`, `Cancelled` |
-| `paymentStatus` | string enum | `Unpaid`, `PaymentInitiated`, `Failed`, `Cancelled`, `Expired`, `Paid` |
+| `paymentStatus` | string enum | `Unpaid`, `Paid` |
 | `eventProgress` | embedded object | Status timestamps |
 | `cancellation` | embedded object or null | Cancellation details |
 | `createdAt` | Date | Set once |
@@ -444,6 +444,8 @@ Example:
 ```
 
 On manager acceptance, set `bookingStatus: "Confirmed"` and `eventProgress.confirmedAt`. Rejection sets `Rejected` and `eventProgress.rejectedAt`.
+
+The booking-level `paymentStatus` remains `Unpaid` during session initiation, failure, cancellation, and expiry. Attempt lifecycle belongs to the `payments` collection; only verified full payment changes booking-level state to `Paid`.
 
 Cancellation document:
 

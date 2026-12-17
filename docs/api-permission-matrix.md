@@ -1,0 +1,72 @@
+# CaterPro API Permission Matrix
+
+Legend:
+
+- **Public**: no authentication.
+- **Self**: authenticated user, current resource owner only.
+- **Own manager**: authenticated Manager, resource manager ID must match.
+- **Admin**: active Admin.
+- **Gateway**: SSLCommerz server callback; provider verification required.
+- **Read-only**: no state mutation.
+- Every authenticated request also requires valid JWT signature, issuer, audience, expiration, and active current user status.
+
+| Method | Endpoint | Public | Customer | Manager | Admin | Ownership / special restriction |
+|---|---|---:|---:|---:|---:|---|
+| BetterAuth | `/api/auth/sign-up/email` | Yes | n/a | n/a | n/a | Customer role only; role cannot be set |
+| BetterAuth | `/api/auth/sign-in/email` | Yes | n/a | n/a | n/a | Rate limited |
+| BetterAuth | `/api/auth/sign-out` | Session | Session | Session | Session | Current BetterAuth session |
+| BetterAuth | `/api/auth/get-session` | Session | Session | Session | Session | Current session only |
+| BetterAuth | `/api/auth/token` | Session | Session | Session | Session | JWT token issued from valid BetterAuth session |
+| BetterAuth | `/api/auth/jwks` | Yes | Yes | Yes | Yes | Public verification keys only |
+| BetterAuth | `/api/auth/request-password-reset` | Yes | n/a | n/a | n/a | Rate limited; BetterAuth-native |
+| BetterAuth | `/api/auth/reset-password` | Reset token | n/a | n/a | n/a | BetterAuth-native token and password validation |
+| GET | `/api/v1/me` | No | Self | Self | Self | Authenticated current user |
+| GET | `/api/v1/profiles/me` | No | Self | Self | Self | Own profile |
+| PATCH | `/api/v1/profiles/me` | No | Self | Self | Self | Safe profile fields only |
+| GET | `/api/v1/categories` | Yes | Yes | Yes | Yes | Public callers see active categories; inactive filter is Admin-only |
+| GET | `/api/v1/categories/:categoryId` | Yes | Yes | Yes | Yes | Public callers see active category |
+| POST | `/api/v1/admin/categories` | No | No | No | Admin | Admin only |
+| PATCH | `/api/v1/admin/categories/:categoryId` | No | No | No | Admin | Admin only; no hard delete |
+| GET | `/api/v1/packages` | Yes | Yes | Yes | Yes | Published packages only |
+| GET | `/api/v1/packages/:packageId` | Conditional | Conditional | Own drafts | Yes | Public only published; manager own resources |
+| POST | `/api/v1/manager/packages` | No | No | Own | No | Manager ID from auth |
+| GET | `/api/v1/manager/packages` | No | No | Own | No | Manager ID from auth |
+| PATCH | `/api/v1/manager/packages/:packageId` | No | No | Own | No | Manager ownership |
+| DELETE | `/api/v1/manager/packages/:packageId` | No | No | Own | No | Soft-archive only |
+| POST | `/api/v1/bookings` | No | Customer | No | No | Customer from auth; package price and manager from DB |
+| GET | `/api/v1/bookings` | No | Own | Own manager bookings | Approved read only | Mandatory role-based DB filter |
+| GET | `/api/v1/bookings/:bookingId` | No | Own | Own manager booking | Approved read only | No cross-user access |
+| POST | `/api/v1/bookings/:bookingId/cancel` | No | Own Pending only | No | No | Pending-only cancellation |
+| GET | `/api/v1/manager/bookings` | No | No | Own | No | Manager ownership |
+| POST | `/api/v1/manager/bookings/:bookingId/decision` | No | No | Own Pending only | No | Accept/reject only |
+| POST | `/api/v1/manager/bookings/:bookingId/event-progress` | No | No | Own booking | No | Valid forward transition only |
+| POST | `/api/v1/bookings/:bookingId/payment-session` | No | Own Completed/Unpaid | No | No | Full amount only |
+| POST | `/api/v1/payments/sslcommerz/callback` | Gateway | Gateway | Gateway | Gateway | Provider validation; idempotent |
+| GET | `/api/v1/payments` | No | Own | Own manager bookings | Read-only authorized | Sanitized records |
+| GET | `/api/v1/payments/:paymentId` | No | Own | Booking owner manager | Read-only authorized | Related booking ownership |
+| GET | `/api/v1/payments/:paymentId/verification` | No | Own | Status only | Read-only | No mutation; restrict verification detail |
+| GET | `/api/v1/notifications` | No | Own | Own | Own | User ID from auth |
+| PATCH | `/api/v1/notifications/:notificationId/read` | No | Own | Own | Own | Notification owner |
+| POST | `/api/v1/notifications/read-all` | No | Own | Own | Own | Only current user's notifications |
+| GET | `/api/v1/analytics/customer` | No | Own | No | No | Customer scoped |
+| GET | `/api/v1/analytics/manager` | No | No | Own | No | Manager scoped |
+| GET | `/api/v1/admin/analytics` | No | No | No | Admin | Aggregate read-only |
+| POST | `/api/v1/ai/recommendations` | No | Own/public context | Own/public context | Authorized context | No mutation; role-scoped context |
+| POST | `/api/v1/admin/users/:userId/manager-approval` | No | No | No | Admin | Role promotion requires Admin |
+| PATCH | `/api/v1/admin/users/:userId/status` | No | No | No | Admin | Admin activation/deactivation |
+| PATCH | `/api/v1/admin/users/:userId/role` | No | No | No | Admin | No Manager promotion outside approval route |
+| GET | `/api/v1/admin/users` | No | No | No | Admin | Safe fields only |
+| GET | `/api/v1/admin/users/:userId` | No | No | No | Admin | Safe fields only |
+| POST | `/api/v1/uploads/signature` | No | No | Own folder | Admin | Optional; resource/prefix allowlist |
+
+## Forbidden operations
+
+No role may:
+
+- set booking `paymentStatus` to Paid through a standard API;
+- provide authoritative package price or total amount;
+- provide another user's `customerId` or `managerId` to gain access;
+- access another Customer's booking or notification;
+- cause a browser redirect to mark a payment successful;
+- perform refund operations until refund policy and authorization are approved.
+

@@ -126,6 +126,7 @@ All REST responses use a centralized shape:
 ```json
 {
   "success": true,
+  "message": "Operation successful",
   "data": {},
   "meta": {}
 }
@@ -136,11 +137,8 @@ Errors use:
 ```json
 {
   "success": false,
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "A safe user-readable message",
-    "details": []
-  }
+  "message": "A safe user-readable message",
+  "errors": []
 }
 ```
 

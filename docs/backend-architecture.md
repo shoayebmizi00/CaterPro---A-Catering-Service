@@ -183,11 +183,12 @@ Booking transitions:
 - Preparation -> In Progress.
 - In Progress -> Completed.
 
-Payment transitions:
+Payment attempt transitions (in `payments`):
 
-- Unpaid -> PaymentInitiated -> Unpaid/Failed/Expired/Cancelled or Paid.
+- Initiated -> PendingVerification -> Paid, Failed, Cancelled, or Expired.
+- The booking-level payment status remains Unpaid for every attempt state other than verified Paid.
 - Browser redirects do not mutate state.
-- Verified callback updates Paid atomically and idempotently.
+- Verified callback updates the payment record and booking-level Paid state atomically and idempotently.
 
 Package transitions:
 
