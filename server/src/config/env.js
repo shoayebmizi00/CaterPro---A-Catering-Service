@@ -14,6 +14,13 @@ const envSchema = z.object({
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
   CLIENT_ORIGINS: z.string().default("http://localhost:3000"),
+  BETTER_AUTH_SECRET: z.string().min(32).optional(),
+  BETTER_AUTH_URL: z.string().url().default("http://localhost:5000"),
+  JWT_ISSUER: z.string().url().optional(),
+  JWT_AUDIENCE: z.string().min(1).default("caterpro-api"),
+  JWT_JWKS_URL: z.string().url().optional(),
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   MONGODB_URI: z
     .string()
     .min(1, "must not be empty")
@@ -27,6 +34,8 @@ const envSchema = z.object({
     .default(3000),
   API_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(900000),
   API_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(100000).default(300),
+  AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(900000),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(1000).default(10),
   REQUEST_BODY_LIMIT_BYTES: z.coerce
     .number()
     .int()
@@ -46,8 +55,40 @@ if (!parsedEnv.success) {
   throw new Error(`Invalid server environment configuration: ${issues}`);
 }
 
+if (
+  Boolean(parsedEnv.data.GOOGLE_CLIENT_ID) !==
+  Boolean(parsedEnv.data.GOOGLE_CLIENT_SECRET)
+) {
+  throw new Error(
+    "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured together.",
+  );
+}
+
+if (
+  parsedEnv.data.NODE_ENV === "production" &&
+  (!parsedEnv.data.BETTER_AUTH_SECRET ||
+    !parsedEnv.data.BETTER_AUTH_URL.startsWith("https://") ||
+    !parsedEnv.data.GOOGLE_CLIENT_ID ||
+    !parsedEnv.data.GOOGLE_CLIENT_SECRET ||
+    (parsedEnv.data.JWT_ISSUER &&
+      !parsedEnv.data.JWT_ISSUER.startsWith("https://")) ||
+    (parsedEnv.data.JWT_JWKS_URL &&
+      !parsedEnv.data.JWT_JWKS_URL.startsWith("https://")) ||
+    parsedEnv.data.CLIENT_ORIGINS.split(",").some(
+      (origin) => !origin.trim().startsWith("https://"),
+    ))
+) {
+  throw new Error(
+    "Production requires auth secrets, Google OAuth credentials, HTTPS URLs, and HTTPS client origins.",
+  );
+}
+
 export const env = Object.freeze({
   ...parsedEnv.data,
+  JWT_ISSUER: parsedEnv.data.JWT_ISSUER ?? parsedEnv.data.BETTER_AUTH_URL,
+  JWT_JWKS_URL:
+    parsedEnv.data.JWT_JWKS_URL ??
+    `${parsedEnv.data.BETTER_AUTH_URL.replace(/\/$/, "")}/api/auth/jwks`,
   CLIENT_ORIGINS: parsedEnv.data.CLIENT_ORIGINS.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),

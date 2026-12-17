@@ -1,0 +1,110 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ApiRequestError, apiRequest } from "@/lib/api-client";
+import { authClient } from "@/lib/auth-client";
+
+interface CurrentUser {
+  id: string;
+  name: string;
+  email: string;
+  role: "admin" | "manager" | "customer";
+  status: "active" | "inactive";
+}
+
+export default function DashboardLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
+  const sessionUserId = session?.user.id;
+  const [result, setResult] = useState<{
+    sessionUserId: string;
+    user?: CurrentUser;
+    errorMessage?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (isPending) return;
+    if (!sessionUserId) {
+      router.replace("/login");
+      return;
+    }
+
+    let active = true;
+    apiRequest<CurrentUser>("/auth/me")
+      .then((currentUser) => {
+        if (active) setResult({ sessionUserId, user: currentUser });
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (
+          error instanceof ApiRequestError &&
+          (error.status === 401 || error.status === 403)
+        ) {
+          setResult({
+            sessionUserId,
+            errorMessage:
+              "Your account cannot access this dashboard. Sign out and contact support if this is unexpected.",
+          });
+          return;
+        }
+        setResult({
+          sessionUserId,
+          errorMessage:
+            "We could not verify your account. Check your connection and try again.",
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isPending, router, sessionUserId]);
+
+  const currentResult =
+    result?.sessionUserId === sessionUserId ? result : null;
+
+  if (isPending || !sessionUserId || !currentResult) {
+    return (
+      <main className="text-muted-foreground flex flex-1 items-center justify-center px-5 py-16">
+        <p role="status">Verifying your session…</p>
+      </main>
+    );
+  }
+
+  if (currentResult.errorMessage) {
+    return (
+      <main className="flex flex-1 items-center justify-center px-5 py-16">
+        <section className="border-border w-full max-w-lg rounded-xl border p-6">
+          <h1 className="text-xl font-semibold">Dashboard unavailable</h1>
+          <p className="text-muted-foreground mt-2 text-sm" role="alert">
+            {currentResult.errorMessage}
+          </p>
+        </section>
+      </main>
+    );
+  }
+
+  if (!currentResult.user) return null;
+
+  return (
+    <main className="mx-auto w-full max-w-7xl flex-1 px-5 py-10 sm:px-8">
+      <div className="border-border flex flex-wrap items-end justify-between gap-4 border-b pb-6">
+        <div>
+          <p className="text-muted-foreground text-sm">CaterPro workspace</p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight">
+            Welcome, {currentResult.user.name}
+          </h1>
+        </div>
+        <span className="bg-muted text-muted-foreground rounded-full px-3 py-1 text-xs font-medium capitalize">
+          {currentResult.user.role}
+        </span>
+      </div>
+      <div className="py-8">{children}</div>
+    </main>
+  );
+}

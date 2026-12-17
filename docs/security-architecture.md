@@ -21,14 +21,23 @@ CaterPro uses defense in depth:
 
 The JWT plugin is not a replacement for the primary BetterAuth session. BetterAuth's official JWT documentation states that `/token` and the `set-auth-jwt` header produce JWKS-verifiable JWTs for external services, separate from the primary `session_token` cookie.
 
-Architecture:
+Implemented architecture:
 
-- BetterAuth manages identity and database-backed session state.
+- BetterAuth runs in Express and uses the MongoDB adapter with the application's
+  shared native `MongoClient`.
 - The primary browser session is a secure HttpOnly session cookie.
 - Logout/revocation is performed through BetterAuth.
-- Session expiration and refresh follow configured BetterAuth session rules.
-- Private Express APIs use the JWT plugin token flow rather than trusting browser cookie state at Express.
-- The JWT plugin private key is encrypted by BetterAuth by default and key rotation may be enabled.
+- Sessions last seven days and refresh after one day of use.
+- Private Express APIs require a Bearer token from the JWT plugin; they never
+  treat the BetterAuth session cookie as an API JWT.
+- The JWT plugin's MongoDB-backed private key is encrypted by BetterAuth.
+  EdDSA/Ed25519 keys rotate every 30 days with a 30-day verification grace.
+
+Cookie attributes are HttpOnly. Development uses `SameSite=Lax` without the
+Secure attribute. Production uses `SameSite=None; Secure` because the configured
+Vercel frontend and Express backend may be cross-site. The cookie remains
+host-only; CORS and BetterAuth trusted origins are restricted to
+`CLIENT_ORIGINS`.
 
 Official BetterAuth documentation was consulted at:
 
@@ -36,6 +45,16 @@ Official BetterAuth documentation was consulted at:
 - `/docs/plugins/bearer`
 - `/docs/integrations/express`
 - `/docs/concepts/session-management`
+- `/docs/concepts/database`
+- `/docs/concepts/users-accounts`
+- `/docs/integrations/express`
+- `/docs/integrations/next`
+- `/docs/adapters/mongo`
+- `/docs/reference/security`
+- `/docs/concepts/typescript`
+
+The installed packages are pinned to Better Auth `1.7.30` and
+`@better-auth/mongo-adapter` `1.7.30`.
 
 ## 3. JWT generation and delivery
 
@@ -44,23 +63,25 @@ The frontend:
 1. establishes a BetterAuth session;
 2. uses the BetterAuth JWT client plugin;
 3. obtains a token from `/token`;
-4. sends the token as `Authorization: Bearer <token>`;
-5. obtains a fresh token when expiry requires it.
+4. sends the token as `Authorization: Bearer <token>` to `/api/v1`;
+5. requests another token from the active BetterAuth session for subsequent
+   API calls.
 
 The BetterAuth JWT configuration must set:
 
-- `baseURL` or explicit issuer/audience values;
-- a short expiration appropriate for API use;
-- a payload definition containing user identity and optional non-authoritative role hint;
-- JWKS key storage and rotation configuration.
-
-The JWT plugin default expiration is 15 minutes in the documented behavior. The configured value must be consistent with Express verification and token refresh behavior.
+- issuer: `BETTER_AUTH_URL` (overridable by `JWT_ISSUER`);
+- audience: `JWT_AUDIENCE`, default `caterpro-api`;
+- expiration: 15 minutes;
+- payload: only `tokenUse: "caterpro-api"` beyond standard claims; `sub` is the
+  BetterAuth user ID;
+- JWKS key storage in MongoDB, encrypted private key, and rotation configuration.
 
 No JWT secret is embedded in Next.js or browser code. JWT signing private keys remain on the auth server.
 
 ## 4. JWT verification in Express
 
-Express verifies tokens using JOSE and the BetterAuth JWKS endpoint:
+Express verifies tokens using JOSE and the BetterAuth JWKS endpoint
+(`JWT_JWKS_URL`, default `${BETTER_AUTH_URL}/api/auth/jwks`):
 
 - retrieve/publicly cache JWKS;
 - select by `kid`;
@@ -69,19 +90,22 @@ Express verifies tokens using JOSE and the BetterAuth JWKS endpoint:
 - verify issuer;
 - verify audience;
 - verify subject is a non-empty user identifier;
+- require `exp` and the API-specific `tokenUse` claim;
 - reject malformed or unexpected algorithms;
 - refetch JWKS when `kid` is unknown.
 
-The auth server and Express must use identical issuer/audience values. The documented default is the BetterAuth `BASE_URL` when neither is configured.
+The configured issuer, audience, URL, and algorithm are identical on issuance
+and verification. Only `EdDSA` tokens are accepted.
 
 ## 5. Current identity and role
 
 JWT claims are not sufficient for authorization:
 
-- Express loads the user by the verified subject/identity;
+- Express loads the user by the verified subject from the BetterAuth `users`
+  collection on every request;
 - Express verifies account active status;
-- Express loads current role from MongoDB;
-- Express verifies that role is one of Customer, Catering Manager, or Admin;
+- Express loads current role from MongoDB and permits only `customer`,
+  `manager`, or `admin`;
 - Express rejects deactivated users;
 - privileged operations require current database role.
 
@@ -91,18 +115,18 @@ This prevents stale JWT role claims from retaining access after promotion, demot
 
 Permissions:
 
-| Operation | Customer | Catering Manager | Admin |
-|---|---:|---:|---:|
-| Public package browse | Yes | Yes | Yes |
-| Own profile | Yes | Yes | Yes |
-| Own booking create/cancel | Yes | No by default | No |
-| Own package/menu manage | No | Yes | No by default |
-| Pending booking accept/reject | No | Own manager booking | No |
-| Event status advance | No | Own manager booking | No |
-| Mark Paid manually | No | No | No |
-| User/role management | No | No | Yes |
-| Category management | No | No | Yes |
-| Aggregate analytics | Own only | Own only | Yes |
+| Operation                     | customer |             manager |         admin |
+| ----------------------------- | -------: | ------------------: | ------------: |
+| Public package browse         |      Yes |                 Yes |           Yes |
+| Own profile                   |      Yes |                 Yes |           Yes |
+| Own booking create/cancel     |      Yes |       No by default |            No |
+| Own package/menu manage       |       No |                 Yes | No by default |
+| Pending booking accept/reject |       No | Own manager booking |            No |
+| Event status advance          |       No | Own manager booking |            No |
+| Mark Paid manually            |       No |                  No |            No |
+| User/role management          |       No |                  No |           Yes |
+| Category management           |       No |                  No |           Yes |
+| Aggregate analytics           | Own only |            Own only |           Yes |
 
 Unknown or combined roles fail closed.
 
@@ -126,6 +150,10 @@ Customer-supplied IDs cannot override resource ownership.
 - authorization headers allowed;
 - provider callback routes may use separate source validation rather than browser CORS;
 - local development uses explicit localhost origins.
+
+The browser sends cookies only to BetterAuth auth routes. Business API calls
+send Bearer tokens and omit cookies. CORS permits credentials only for the
+configured exact frontend origins.
 
 ## 9. Secure cookies
 
@@ -218,3 +246,19 @@ Limit behavior must use a safe user-facing response and centralized logging.
 - restrict MongoDB Atlas network access.
 - enable HTTPS for frontend, backend, auth, and callbacks.
 
+## 18. Registration and bootstrap safeguards
+
+- Email/password registration is enabled with a 12–128 character password
+  policy; BetterAuth uses its default scrypt password hashing.
+- Public registration has no role/status inputs. `role` and `status` use
+  BetterAuth `input: false`, server defaults, and a user creation hook that
+  forces `customer` and `active`.
+- Google account creation requires a verified provider email. Implicit linking
+  is limited to verified provider emails and does not permit different email
+  addresses.
+- The first Admin is assigned by the private `auth:bootstrap-admin` CLI only.
+  It requires an existing active customer, an empty Admin set, a one-time
+  MongoDB state lock, and a transaction. No public Admin registration path
+  exists.
+- The Admin role API can assign only `customer` or `manager`; it cannot create
+  another Admin.

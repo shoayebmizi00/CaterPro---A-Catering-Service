@@ -83,7 +83,10 @@ client/
 
 The exact route names may be refined after the assignment supplies page requirements.
 
-The `app/api/auth/[...all]/route.ts` entry is optional and may proxy auth requests to Express so the browser uses a same-origin URL. It must forward cookies and the required BetterAuth headers without storing credentials in Next.js.
+Authentication requests use the BetterAuth client directly against the
+configured Express origin (`NEXT_PUBLIC_API_BASE_URL` without its `/api/v1`
+suffix). Credentialed auth requests rely on the Express CORS allowlist and
+BetterAuth's trusted origins. A Next.js auth proxy is not used.
 
 ## 3. Route groups
 
@@ -159,12 +162,14 @@ TanStack Query owns server state and cache invalidation.
 
 ## 9. Authentication state
 
-- BetterAuth client is mounted in a global provider.
-- BetterAuth primary sessions use secure cookies.
-- JWKS-verifiable JWTs are obtained with the BetterAuth JWT client plugin only when needed for private Express calls.
-- Tokens remain in memory or a short-lived secure client mechanism; they are never persisted as the source of truth.
-- Route guards must complement server authorization; they never replace it.
-- Account role and active status are refreshed from authenticated server data.
+- BetterAuth client uses credentialed requests for the HttpOnly session cookie.
+- The session is retrieved by BetterAuth after page refresh; logout revokes the
+  server-side session.
+- The BetterAuth JWT client plugin obtains a 15-minute API token when an
+  Express request is made. The token is sent in an Authorization header and is
+  not persisted in localStorage or cookies.
+- Express loads current role and account status from MongoDB; client route
+  protection is only a UX layer and never replaces API authorization.
 
 ## 10. Global providers
 
@@ -191,4 +196,3 @@ TanStack Query owns server state and cache invalidation.
 - Use semantic HTML and visible focus states.
 - Respect `prefers-reduced-motion`.
 - Avoid placeholder content and fake controls.
-

@@ -2,7 +2,11 @@
 
 ## 1. Contract status and scope
 
-This is the pre-implementation API contract for the currently approved requirements. It does not implement routes. Assignment-specific fields not established by Phase 01 are marked as provisional and must be confirmed before implementation.
+This is the approved API contract for the currently approved requirements.
+BetterAuth integration, `GET /api/v1/auth/me`, and the Admin role update route
+are implemented; the remaining business endpoints are contracts only.
+Assignment-specific fields not established by Phase 01 are marked as
+provisional and must be confirmed before implementation.
 
 ## 2. Base URL and versioning
 
@@ -78,18 +82,20 @@ BetterAuth owns sign-up, sign-in, sign-out, session, password reset, and token i
 
 ### BetterAuth operations (owned by BetterAuth; not `/api/v1`)
 
-| Method / URL | Auth | Request body | Response | Validation / errors |
-|---|---|---|---|---|
-| POST `/api/auth/sign-up/email` | Public | `{ "name": "...", "email": "...", "password": "..." }` | BetterAuth-native user/session response and secure cookies | BetterAuth validation; role/status ignored or rejected; duplicate email and invalid credentials use BetterAuth-native errors |
-| POST `/api/auth/sign-in/email` | Public | `{ "email": "...", "password": "..." }` | BetterAuth-native user/session response and secure cookies | BetterAuth credential validation; rate-limited; failure uses BetterAuth-native errors |
-| POST `/api/auth/sign-out` | Valid session | None | BetterAuth-native success response and cookie clearing | Invalid/expired session handled by BetterAuth |
-| GET `/api/auth/get-session` | Valid session cookie | None | BetterAuth-native session/user response | Invalid/missing session handled by BetterAuth |
-| GET `/api/auth/token` | Valid session | None | `{ "token": "ey..." }` and BetterAuth headers as configured | JWT plugin errors; token expiry configured by BetterAuth |
-| GET `/api/auth/jwks` | Public | None | `{ "keys": [...] }` | BetterAuth/JWT plugin errors |
-| POST `/api/auth/request-password-reset` | Public | `{ "email": "..." }` plus configured redirect URL if required | BetterAuth-native response | Optional; rate limited; endpoint availability depends on configured email workflow |
-| POST `/api/auth/reset-password` | Valid reset token | BetterAuth-configured token/new-password body | BetterAuth-native response | Optional; token expiry and password policy enforced by BetterAuth |
+| Method / URL                            | Auth                 | Request body                                                                                               | Response                                                    | Validation / errors                                                                                                                        |
+| --------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| POST `/api/auth/sign-up/email`          | Public               | `{ "name": "...", "email": "...", "password": "...", "phone": "optional", "image": "optional HTTPS URL" }` | BetterAuth-native user/session response and secure cookies  | Name/email required; password 12–128 chars; role/status are server-owned; duplicate email and invalid profile use BetterAuth-native errors |
+| POST `/api/auth/sign-in/email`          | Public               | `{ "email": "...", "password": "..." }`                                                                    | BetterAuth-native user/session response and secure cookies  | BetterAuth credential validation; rate-limited; failure uses BetterAuth-native errors                                                      |
+| POST `/api/auth/sign-in/social`         | Public               | `{ "provider": "google", "callbackURL": "..." }`                                                           | OAuth redirect and BetterAuth session cookie                | Google verified email required; exact callback/trusted origins; failures redirect to the provided safe error callback                      |
+| POST `/api/auth/sign-out`               | Valid session        | None                                                                                                       | BetterAuth-native success response and cookie clearing      | Invalid/expired session handled by BetterAuth                                                                                              |
+| GET `/api/auth/get-session`             | Valid session cookie | None                                                                                                       | BetterAuth-native session/user response                     | Invalid/missing session handled by BetterAuth                                                                                              |
+| GET `/api/auth/token`                   | Valid session        | None                                                                                                       | `{ "token": "ey..." }` and BetterAuth headers as configured | JWT plugin errors; token expiry configured by BetterAuth                                                                                   |
+| GET `/api/auth/jwks`                    | Public               | None                                                                                                       | `{ "keys": [...] }`                                         | BetterAuth/JWT plugin errors                                                                                                               |
+| POST `/api/auth/request-password-reset` | Public               | `{ "email": "..." }` plus configured redirect URL if required                                              | BetterAuth-native response                                  | Optional; rate limited; endpoint availability depends on configured email workflow                                                         |
+| POST `/api/auth/reset-password`         | Valid reset token    | BetterAuth-configured token/new-password body                                                              | BetterAuth-native response                                  | Optional; token expiry and password policy enforced by BetterAuth                                                                          |
 
-Exact operation names and enablement must be confirmed against the pinned BetterAuth version.
+BetterAuth is pinned to version `1.7.30`; these operation names follow that
+version's official client and plugin APIs.
 These routes intentionally do not use the CaterPro `/api/v1` envelope.
 
 ## 5. Shared query conventions
@@ -194,7 +200,7 @@ GET /api/v1/packages?q=wedding&categoryId=66f000000000000000000001&minPrice=1000
 
 ## 7. Current user and profiles
 
-### GET `/api/v1/me`
+### GET `/api/v1/auth/me`
 
 - **Roles/auth:** Customer, Manager, Admin; authentication required.
 - **Ownership:** Authenticated user only.
@@ -277,8 +283,9 @@ GET /api/v1/packages?q=wedding&categoryId=66f000000000000000000001&minPrice=1000
 
 - **Roles/auth:** Admin; authentication required.
 - **Ownership:** Admin authority.
-- **Body:** `{ "role": "customer" }` or `{ "role": "admin" }`; Manager promotion must use the approval endpoint.
-- **Validation:** role allowlist; audit required; prevent removal of the final Admin.
+- **Body:** `{ "role": "customer" }` or `{ "role": "manager" }`.
+- **Validation:** strict role allowlist; reject extra fields; Admin cannot be assigned through this endpoint.
+- **Behavior:** Admin may assign Manager role; this operation does not change account status, and inactive accounts remain unable to authenticate. First Admin creation is only through the private bootstrap CLI.
 - **Success data:** `{ userId, role, updatedAt }`.
 - **Possible errors:** `VALIDATION_ERROR`, `USER_NOT_FOUND`, `FORBIDDEN`, `CONFLICT`.
 
@@ -670,24 +677,23 @@ HTTP/1.1 400 Bad Request
 
 ## 21. Endpoint coverage matrix
 
-| Required capability | Endpoint(s) |
-|---|---|
-| Authentication integration and current user | BetterAuth `/api/auth/*`; `GET /api/v1/me` |
-| User profiles | `GET/PATCH /api/v1/profiles/me` |
-| Admin user management | `GET /api/v1/admin/users`, `GET /api/v1/admin/users/:userId`, `PATCH /api/v1/admin/users/:userId/role`, `PATCH /api/v1/admin/users/:userId/status` |
-| Manager approval and activation | `POST /api/v1/admin/users/:userId/manager-approval`; `PATCH /api/v1/admin/users/:userId/status` |
-| Categories | `GET /api/v1/categories`, `GET /api/v1/categories/:categoryId`, `POST/PATCH /api/v1/admin/categories` |
-| Package CRUD | Public `GET /api/v1/packages`, `GET /api/v1/packages/:packageId`; Manager `POST/GET/PATCH/DELETE /api/v1/manager/packages` |
-| Package search/filter | `GET /api/v1/packages` |
-| Customer bookings | `POST/GET /api/v1/bookings`, `GET /api/v1/bookings/:bookingId`, `POST /api/v1/bookings/:bookingId/cancel` |
-| Manager booking decisions | `GET /api/v1/manager/bookings`, `POST /api/v1/manager/bookings/:bookingId/decision` |
-| Event progress | `POST /api/v1/manager/bookings/:bookingId/event-progress` |
-| Payment initiation | `POST /api/v1/bookings/:bookingId/payment-session` |
-| Payment verification | `POST /api/v1/payments/sslcommerz/callback`, read-only `GET /api/v1/payments/:paymentId/verification` |
-| Payment history | `GET /api/v1/payments`, `GET /api/v1/payments/:paymentId` |
-| Notifications | `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:notificationId/read`, `POST /api/v1/notifications/read-all` |
-| Customer analytics | `GET /api/v1/analytics/customer` |
-| Manager analytics | `GET /api/v1/analytics/manager` |
-| Admin analytics | `GET /api/v1/admin/analytics` |
-| AI assistant | `POST /api/v1/ai/recommendations` |
-
+| Required capability                         | Endpoint(s)                                                                                                                                        |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentication integration and current user | BetterAuth `/api/auth/*`; `GET /api/v1/auth/me`                                                                                                    |
+| User profiles                               | `GET/PATCH /api/v1/profiles/me`                                                                                                                    |
+| Admin user management                       | `GET /api/v1/admin/users`, `GET /api/v1/admin/users/:userId`, `PATCH /api/v1/admin/users/:userId/role`, `PATCH /api/v1/admin/users/:userId/status` |
+| Manager approval and activation             | `POST /api/v1/admin/users/:userId/manager-approval`; `PATCH /api/v1/admin/users/:userId/status`                                                    |
+| Categories                                  | `GET /api/v1/categories`, `GET /api/v1/categories/:categoryId`, `POST/PATCH /api/v1/admin/categories`                                              |
+| Package CRUD                                | Public `GET /api/v1/packages`, `GET /api/v1/packages/:packageId`; Manager `POST/GET/PATCH/DELETE /api/v1/manager/packages`                         |
+| Package search/filter                       | `GET /api/v1/packages`                                                                                                                             |
+| Customer bookings                           | `POST/GET /api/v1/bookings`, `GET /api/v1/bookings/:bookingId`, `POST /api/v1/bookings/:bookingId/cancel`                                          |
+| Manager booking decisions                   | `GET /api/v1/manager/bookings`, `POST /api/v1/manager/bookings/:bookingId/decision`                                                                |
+| Event progress                              | `POST /api/v1/manager/bookings/:bookingId/event-progress`                                                                                          |
+| Payment initiation                          | `POST /api/v1/bookings/:bookingId/payment-session`                                                                                                 |
+| Payment verification                        | `POST /api/v1/payments/sslcommerz/callback`, read-only `GET /api/v1/payments/:paymentId/verification`                                              |
+| Payment history                             | `GET /api/v1/payments`, `GET /api/v1/payments/:paymentId`                                                                                          |
+| Notifications                               | `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:notificationId/read`, `POST /api/v1/notifications/read-all`                             |
+| Customer analytics                          | `GET /api/v1/analytics/customer`                                                                                                                   |
+| Manager analytics                           | `GET /api/v1/analytics/manager`                                                                                                                    |
+| Admin analytics                             | `GET /api/v1/admin/analytics`                                                                                                                      |
+| AI assistant                                | `POST /api/v1/ai/recommendations`                                                                                                                  |

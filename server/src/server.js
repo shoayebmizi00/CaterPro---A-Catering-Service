@@ -1,4 +1,5 @@
 import { app } from "./app.js";
+import { initializeAuth } from "./auth/auth-handler.js";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -14,6 +15,7 @@ export async function startServer() {
   try {
     await connectDatabase();
     await initializeIndexes(getDatabase());
+    initializeAuth();
     logger.info("MongoDB connection established.");
   } catch (error) {
     logger.error(
@@ -21,7 +23,7 @@ export async function startServer() {
         errorName: error instanceof Error ? error.name : "UnknownError",
         errorCode: error?.code,
       },
-      "Database initialization failed; API is starting in degraded mode.",
+      "Infrastructure initialization failed; API is starting in degraded mode.",
     );
     try {
       await closeDatabase();

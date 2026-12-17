@@ -20,6 +20,18 @@ export function getDatabase() {
   return database;
 }
 
+export function getMongoClient() {
+  if (!client) {
+    throw new AppError(
+      503,
+      "DATABASE_UNAVAILABLE",
+      "The database is not connected.",
+    );
+  }
+
+  return client;
+}
+
 export async function connectDatabase({
   clientFactory = () =>
     new MongoClient(env.MONGODB_URI, {

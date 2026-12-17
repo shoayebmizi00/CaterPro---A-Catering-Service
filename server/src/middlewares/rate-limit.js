@@ -19,3 +19,31 @@ export const apiRateLimit = rateLimit({
     );
   },
 });
+
+export function createAuthRateLimit({
+  windowMs = env.AUTH_RATE_LIMIT_WINDOW_MS,
+  limit = env.AUTH_RATE_LIMIT_MAX,
+} = {}) {
+  return rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    handler: (request, response) => {
+      response.status(429).json(
+        errorResponse(
+          "Too many authentication attempts. Please try again later.",
+          [
+            {
+              code: "RATE_LIMITED",
+              message:
+                "Too many authentication attempts. Please try again later.",
+            },
+          ],
+        ),
+      );
+    },
+  });
+}
+
+export const authRateLimit = createAuthRateLimit();

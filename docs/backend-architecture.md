@@ -17,6 +17,9 @@
 ```text
 server/
   src/
+    auth/
+      better-auth.js
+      auth-handler.js
     config/
       env.js
       logger.js
@@ -35,6 +38,15 @@ server/
       security.js
       request-logger.js
     modules/
+      auth/
+        auth.routes.js
+        auth.controller.js
+      admin/
+        users.routes.js
+        users.controller.js
+        users.service.js
+        users.repository.js
+        users.validation.js
       <business-module>/
         <business-module>.routes.js
         <business-module>.controller.js
@@ -57,31 +69,34 @@ server/
     server.js
   tests/
     *.test.js
+  scripts/
+    bootstrap-admin.js
 ```
 
-The directory shape is established. Health is the only registered module-level
-capability at this stage; business modules and their integration code are not
-implemented yet.
+The authentication and admin-role modules are implemented. Other business
+modules remain out of scope for this phase.
 
 ## 3. Express application boundaries
 
-The BetterAuth handler must be mounted before body-parsing middleware, according
-to the official Express integration. Its planned mount may be `/api/auth/*`;
-REST endpoints are registered under `/api/v1`.
+The BetterAuth handler is mounted before body-parsing middleware at
+`/api/auth/*splat`, following the official Express 5 integration. REST endpoints
+are registered under `/api/v1`.
 
 The Express app (`src/app.js`) composes:
 
 - security headers, configured CORS, request IDs, and structured request logging;
 - JSON parsing with a configured body-size limit;
 - a configured API rate limiter, with health checks excluded;
+- the BetterAuth handler, Mongo-backed auth configuration, and JWT plugin;
 - centrally registered REST routes;
 - centralized not-found and error handlers.
 
 The server entry point (`src/server.js`) validates configuration at import,
-connects to MongoDB once at startup, initializes registered indexes, and installs
-graceful shutdown handlers. MongoDB unavailability is reported explicitly by
-the health endpoint; the API process may start in a degraded state. The shared
-MongoClient and database are reused, and requests do not create connections.
+connects to MongoDB once at startup, initializes registered indexes and
+BetterAuth, and installs graceful shutdown handlers. MongoDB unavailability is
+reported explicitly by the health endpoint; the API process may start in a
+degraded state, while protected routes fail closed. The shared MongoClient and
+database are reused, and requests do not create connections.
 
 ## 4. Route, controller, and service responsibilities
 
@@ -124,19 +139,19 @@ MongoClient and database are reused, and requests do not create connections.
 
 ## 5. Authentication and authorization modules
 
-Planned authentication middleware:
+Authentication middleware:
 
-1. extract Bearer JWT;
-2. verify using JWKS;
-3. verify issuer and audience;
-4. verify expiry and required subject;
-5. load the current user from MongoDB;
-6. reject inactive/deleted accounts;
-7. attach authenticated identity and current role to request context.
+1. extract only `Authorization: Bearer <JWT>` for business APIs;
+2. verify the signature against the BetterAuth JWKS using JOSE and EdDSA;
+3. verify issuer, audience, expiry, subject, and the API token-use claim;
+4. load the current user from the `users` collection;
+5. reject missing, inactive, or unknown-role accounts;
+6. attach database-authoritative identity, role, and status to request context.
 
-The JWT role claim may be used only as a hint. MongoDB role/status remains authoritative.
+JWTs intentionally contain no role claim. MongoDB remains authoritative for role
+and account status on every API request.
 
-Planned authorization middleware:
+Authorization middleware:
 
 - supports role requirements;
 - supports resource ownership;
@@ -144,11 +159,20 @@ Planned authorization middleware:
 - returns 403 for authenticated users lacking permission;
 - fails closed for unknown roles or missing resource context.
 
-The current authentication middleware is an intentionally fail-closed
-interface: protected routes return `503 AUTHENTICATION_NOT_CONFIGURED` until
-BetterAuth/JWT verification is implemented. No caller-supplied identity or role
-is accepted. Role authorization likewise requires server-populated identity
-and is not an authentication substitute.
+`requireRole` and the resolver-based `requireOwnership` middleware run only
+after `requireAuth`. They fail closed when no server-populated identity or
+resource owner is present.
+
+BetterAuth uses the MongoDB adapter with the shared `MongoClient`, enables
+transactions on replica-set MongoDB, and stores its core collections using the
+configured plural names. New users receive `role: "customer"` and
+`status: "active"` through server-side defaults and a user creation hook.
+`role` and `status` are non-input fields. The public registration endpoint
+cannot grant privileged roles.
+
+`GET /api/v1/auth/me` returns the verified current identity. The Admin-only
+`PATCH /api/v1/admin/users/:userId/role` operation can assign only `customer`
+or `manager`; Admin assignment is reserved for the one-time bootstrap script.
 
 ## 6. Database architecture
 
@@ -189,7 +213,7 @@ Field names and exact schema are defined in `docs/database-design.md`. Database
 validation and business indexes are added with their corresponding modules;
 the foundation has no business indexes registered yet.
 
-## 7. Implemented foundation conventions
+## 8. Implemented API and authentication conventions
 
 - API prefix: `/api/v1`.
 - Success responses contain `success`, `message`, `data`, and `meta`.
@@ -198,6 +222,14 @@ the foundation has no business indexes registered yet.
   stores parsed values under `request.validated`.
 - Shared helpers cover safe ObjectId conversion, pagination, and allowlisted
   sort parsing.
+- BetterAuth email/password uses a 12–128 character password length policy and
+  BetterAuth's default scrypt password hashing.
+- Google OAuth requires verified provider email for account creation/linking.
+  Implicit linking requires a verified Google email; different email addresses
+  cannot be linked.
+- The JWT plugin signs short-lived EdDSA/Ed25519 API tokens with encrypted
+  MongoDB-backed private keys, rotating keys every 30 days with a 30-day grace
+  period. Tokens expire after 15 minutes.
 - The error handler maps validation, application, duplicate-key, MongoDB
   connectivity, malformed JSON, and oversized-body errors to safe responses.
   Unexpected failures are logged without returning stack traces or database
@@ -205,7 +237,7 @@ the foundation has no business indexes registered yet.
 - Request IDs are added to responses and structured logs. Query strings are
   excluded from request logs.
 
-## 8. State machines
+## 9. State machines
 
 Booking transitions:
 
@@ -227,7 +259,7 @@ Package transitions:
 - Published -> Archived.
 - Draft may be Archived if assignment rules permit.
 
-## 9. External integrations
+## 10. External integrations
 
 ### BetterAuth
 
@@ -263,7 +295,7 @@ Package transitions:
 - server-only API credentials.
 - deletion and public ID ownership handling.
 
-## 10. Configuration
+## 11. Configuration
 
 Central environment configuration validates:
 
@@ -281,7 +313,7 @@ Central environment configuration validates:
 
 Unknown or missing required variables fail startup rather than silently fall back.
 
-## 11. Observability
+## 12. Observability
 
 - structured JSON logs;
 - request IDs;
