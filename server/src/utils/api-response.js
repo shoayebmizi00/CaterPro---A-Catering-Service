@@ -14,3 +14,17 @@ export function errorResponse(message, errors = []) {
     errors,
   };
 }
+
+export function sendSuccess(
+  response,
+  statusCode,
+  message,
+  data = {},
+  meta = {},
+) {
+  return response.status(statusCode).json(successResponse(message, data, meta));
+}
+
+export function sendError(response, statusCode, message, errors = []) {
+  return response.status(statusCode).json(errorResponse(message, errors));
+}

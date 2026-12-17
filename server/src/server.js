@@ -1,11 +1,19 @@
 import { app } from "./app.js";
-import { closeDatabase, connectDatabase } from "./config/database.js";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import {
+  closeDatabase,
+  connectDatabase,
+  getDatabase,
+} from "./database/connection.js";
+import { initializeIndexes } from "./database/indexes.js";
 import { env } from "./config/env.js";
 import { logger } from "./config/logger.js";
 
-async function startServer() {
+export async function startServer() {
   try {
     await connectDatabase();
+    await initializeIndexes(getDatabase());
     logger.info("MongoDB connection established.");
   } catch (error) {
     logger.error(
@@ -13,8 +21,19 @@ async function startServer() {
         errorName: error instanceof Error ? error.name : "UnknownError",
         errorCode: error?.code,
       },
-      "MongoDB connection failed; API is starting in degraded mode.",
+      "Database initialization failed; API is starting in degraded mode.",
     );
+    try {
+      await closeDatabase();
+    } catch (closeError) {
+      logger.error(
+        {
+          errorName:
+            closeError instanceof Error ? closeError.name : "UnknownError",
+        },
+        "MongoDB cleanup after startup failure failed.",
+      );
+    }
   }
 
   const server = app.listen(env.PORT, () => {
@@ -49,15 +68,21 @@ async function startServer() {
 
   process.once("SIGINT", () => shutdown("SIGINT"));
   process.once("SIGTERM", () => shutdown("SIGTERM"));
+  return server;
 }
 
-startServer().catch((error) => {
-  logger.fatal(
-    {
-      errorName: error instanceof Error ? error.name : "UnknownError",
-      errorCode: error?.code,
-    },
-    "CaterPro API failed to start.",
-  );
-  process.exitCode = 1;
-});
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+) {
+  startServer().catch((error) => {
+    logger.fatal(
+      {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        errorCode: error?.code,
+      },
+      "CaterPro API failed to start.",
+    );
+    process.exitCode = 1;
+  });
+}

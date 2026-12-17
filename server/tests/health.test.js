@@ -7,12 +7,15 @@ describe("GET /api/v1/health", () => {
     const response = await request(app).get("/api/v1/health");
 
     expect(response.status).toBe(200);
+    expect(response.headers["x-request-id"]).toMatch(/^[a-zA-Z0-9._-]{1,128}$/);
     expect(response.body).toMatchObject({
       success: true,
       message: "Health status retrieved.",
       data: {
         application: { status: "ok" },
-        database: { status: expect.stringMatching(/^(connected|disconnected)$/) },
+        database: {
+          status: expect.stringMatching(/^(connected|disconnected)$/),
+        },
       },
       meta: {},
     });
