@@ -7,6 +7,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 
 const loginSchema = z.object({
@@ -71,11 +73,11 @@ export function LoginForm() {
   }
 
   return (
-    <section className="border-border bg-card w-full max-w-md rounded-xl border p-6 shadow-sm sm:p-8">
-      <p className="text-primary text-sm font-semibold tracking-[0.16em] uppercase">
+    <section className="border-border bg-card rounded-card shadow-soft w-full max-w-md border p-6 sm:p-9">
+      <p className="text-brand-forest text-xs font-semibold tracking-[0.18em] uppercase">
         Welcome back
       </p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight">Sign in</h1>
+      <h1 className="font-display mt-3 text-4xl tracking-tight">Sign in</h1>
       <p className="text-muted-foreground mt-2 text-sm">
         Access your CaterPro account to manage your events.
       </p>
@@ -96,43 +98,35 @@ export function LoginForm() {
         <span className="bg-border h-px flex-1" />
       </div>
 
-      <form className="space-y-4" onSubmit={handleSubmit(submit)} noValidate>
-        <div>
-          <label className="text-sm font-medium" htmlFor="email">
-            Email address
-          </label>
-          <input
+      <form className="space-y-5" onSubmit={handleSubmit(submit)} noValidate>
+        <FormField
+          id="email"
+          label="Email address"
+          error={errors.email ? "Enter a valid email address." : undefined}
+        >
+          <Input
             {...register("email")}
             id="email"
             type="email"
             autoComplete="email"
             aria-invalid={Boolean(errors.email)}
-            className="border-input bg-background focus-visible:ring-ring mt-1.5 h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2"
+            aria-describedby={errors.email ? "email-error" : undefined}
           />
-          {errors.email && (
-            <p className="text-destructive mt-1 text-xs" role="alert">
-              Enter a valid email address.
-            </p>
-          )}
-        </div>
-        <div>
-          <label className="text-sm font-medium" htmlFor="password">
-            Password
-          </label>
-          <input
+        </FormField>
+        <FormField
+          id="password"
+          label="Password"
+          error={errors.password ? "Enter your password." : undefined}
+        >
+          <Input
             {...register("password")}
             id="password"
             type="password"
             autoComplete="current-password"
             aria-invalid={Boolean(errors.password)}
-            className="border-input bg-background focus-visible:ring-ring mt-1.5 h-10 w-full rounded-md border px-3 text-sm outline-none focus-visible:ring-2"
+            aria-describedby={errors.password ? "password-error" : undefined}
           />
-          {errors.password && (
-            <p className="text-destructive mt-1 text-xs" role="alert">
-              Enter your password.
-            </p>
-          )}
-        </div>
+        </FormField>
         {formError && (
           <p className="text-destructive text-sm" role="alert">
             {formError}

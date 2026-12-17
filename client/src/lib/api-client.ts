@@ -6,12 +6,18 @@ interface ApiErrorDetail {
   message?: string;
 }
 
-interface ApiEnvelope<T> {
-  success: boolean;
-  message: string;
-  data: T;
-  errors?: ApiErrorDetail[];
-}
+type ApiEnvelope<T> =
+  | {
+      success: true;
+      message?: string;
+      data: T;
+      errors?: ApiErrorDetail[];
+    }
+  | {
+      success: false;
+      message?: string;
+      errors?: ApiErrorDetail[];
+    };
 
 export class ApiRequestError extends Error {
   constructor(
@@ -28,7 +34,18 @@ export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
-  const { data, error } = await authClient.token();
+  let tokenResult: Awaited<ReturnType<typeof authClient.token>>;
+  try {
+    tokenResult = await authClient.token();
+  } catch {
+    throw new ApiRequestError(
+      "The authentication service is temporarily unavailable.",
+      503,
+      "AUTHENTICATION_UNAVAILABLE",
+    );
+  }
+
+  const { data, error } = tokenResult;
   if (error || !data?.token) {
     throw new ApiRequestError(
       "Your session has expired. Please sign in again.",
@@ -44,12 +61,45 @@ export async function apiRequest<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(`${apiBaseUrl}${path}`, {
-    ...init,
-    credentials: "omit",
-    headers,
-  });
-  const envelope = (await response.json()) as ApiEnvelope<T>;
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl}${path}`, {
+      ...init,
+      credentials: "omit",
+      headers,
+    });
+  } catch (requestError) {
+    if (
+      requestError instanceof DOMException &&
+      requestError.name === "AbortError"
+    ) {
+      throw requestError;
+    }
+
+    throw new ApiRequestError(
+      "We could not reach CaterPro. Check your connection and try again.",
+      503,
+      "NETWORK_ERROR",
+    );
+  }
+
+  let envelope: ApiEnvelope<T> | null = null;
+  try {
+    const body: unknown = await response.json();
+    if (body && typeof body === "object" && "success" in body) {
+      envelope = body as ApiEnvelope<T>;
+    }
+  } catch {
+    envelope = null;
+  }
+
+  if (!envelope || typeof envelope.success !== "boolean") {
+    throw new ApiRequestError(
+      "CaterPro returned an unreadable response. Please try again.",
+      response.status,
+      "INVALID_API_RESPONSE",
+    );
+  }
 
   if (!response.ok || !envelope.success) {
     const firstError = envelope.errors?.[0];

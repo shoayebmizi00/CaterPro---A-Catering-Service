@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiRequestError, apiRequest } from "@/lib/api-client";
+import { DashboardContainer } from "@/components/layout/containers";
 import { authClient } from "@/lib/auth-client";
 
 interface CurrentUser {
@@ -14,11 +15,7 @@ interface CurrentUser {
   status: "active" | "inactive";
 }
 
-export default function DashboardLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export default function DashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const sessionUserId = session?.user.id;
@@ -65,34 +62,33 @@ export default function DashboardLayout({
     };
   }, [isPending, router, sessionUserId]);
 
-  const currentResult =
-    result?.sessionUserId === sessionUserId ? result : null;
+  const currentResult = result?.sessionUserId === sessionUserId ? result : null;
 
   if (isPending || !sessionUserId || !currentResult) {
     return (
-      <main className="text-muted-foreground flex flex-1 items-center justify-center px-5 py-16">
+      <DashboardContainer className="text-muted-foreground flex flex-1 items-center justify-center">
         <p role="status">Verifying your session…</p>
-      </main>
+      </DashboardContainer>
     );
   }
 
   if (currentResult.errorMessage) {
     return (
-      <main className="flex flex-1 items-center justify-center px-5 py-16">
+      <DashboardContainer className="flex flex-1 items-center justify-center">
         <section className="border-border w-full max-w-lg rounded-xl border p-6">
           <h1 className="text-xl font-semibold">Dashboard unavailable</h1>
           <p className="text-muted-foreground mt-2 text-sm" role="alert">
             {currentResult.errorMessage}
           </p>
         </section>
-      </main>
+      </DashboardContainer>
     );
   }
 
   if (!currentResult.user) return null;
 
   return (
-    <main className="mx-auto w-full max-w-7xl flex-1 px-5 py-10 sm:px-8">
+    <DashboardContainer className="flex-1">
       <div className="border-border flex flex-wrap items-end justify-between gap-4 border-b pb-6">
         <div>
           <p className="text-muted-foreground text-sm">CaterPro workspace</p>
@@ -105,6 +101,6 @@ export default function DashboardLayout({
         </span>
       </div>
       <div className="py-8">{children}</div>
-    </main>
+    </DashboardContainer>
   );
 }
