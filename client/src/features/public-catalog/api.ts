@@ -17,6 +17,15 @@ export async function fetchPublicPackages(query: string, signal?: AbortSignal) {
   return publicApiRequest<PublicPackage[]>(`/packages?${query}`, { signal });
 }
 
+export async function fetchPublicFeaturedPackages(
+  query: string,
+  signal?: AbortSignal,
+) {
+  return publicApiRequest<PublicPackage[]>(`/packages/featured?${query}`, {
+    signal,
+  });
+}
+
 export async function fetchPublicPackage(
   packageId: string,
   signal?: AbortSignal,

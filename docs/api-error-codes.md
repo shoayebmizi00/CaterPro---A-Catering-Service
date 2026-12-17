@@ -73,18 +73,31 @@ All `/api/v1` errors use:
 
 ## 5. Category and package errors
 
-| Code                         | HTTP | Meaning                                              |
-| ---------------------------- | ---: | ---------------------------------------------------- |
-| `CATEGORY_NOT_FOUND`         |  404 | Category missing                                     |
-| `CATEGORY_INACTIVE`          |  422 | Inactive category cannot be used for publication     |
-| `DUPLICATE_CATEGORY_SLUG`    |  409 | Category slug already exists                         |
-| `PACKAGE_NOT_FOUND`          |  404 | Package missing or unavailable to caller             |
-| `PACKAGE_NOT_BOOKABLE`       |  422 | Package is Draft, Archived, or otherwise unavailable |
-| `DUPLICATE_PACKAGE_SLUG`     |  409 | Package slug conflicts under unique scope            |
-| `PACKAGE_OWNERSHIP_REQUIRED` |  403 | Caller is not the package owner                      |
-| `IMAGE_VALIDATION_FAILED`    |  422 | Image type, size, URL, or ownership invalid          |
-| `CONTACT_MESSAGE_NOT_FOUND`  |  404 | Contact submission does not exist                    |
-| `NEWSLETTER_SUBSCRIPTION_NOT_FOUND` | 404 | Newsletter subscription does not exist              |
+| Code                                 | HTTP | Meaning                                               |
+| ------------------------------------ | ---: | ----------------------------------------------------- |
+| `CATEGORY_NOT_FOUND`                 |  404 | Category missing                                      |
+| `CATEGORY_INACTIVE`                  |  422 | Inactive category cannot be used for publication      |
+| `DUPLICATE_CATEGORY_SLUG`            |  409 | Category slug already exists                          |
+| `PACKAGE_NOT_FOUND`                  |  404 | Package missing or unavailable to caller              |
+| `PACKAGE_NOT_BOOKABLE`               |  422 | Package is Draft, Archived, or otherwise unavailable  |
+| `DUPLICATE_PACKAGE_SLUG`             |  409 | Package slug conflicts under unique scope             |
+| `INVALID_CATEGORY`                   |  400 | Category is missing or inactive                       |
+| `PACKAGE_INCOMPLETE`                 |  400 | Required publication details are missing              |
+| `PACKAGE_ARCHIVED`                   |  409 | Archived manager package is immutable                 |
+| `INVALID_IMAGE`                      |  400 | Image ID does not belong to the authenticated manager |
+| `IMAGE_NOT_FOUND`                    |  400 | Image ID is not a recorded manager-owned upload       |
+| `IMAGE_STORAGE_UNAVAILABLE`          |  503 | Cloudinary is not configured                          |
+| `IMAGE_REQUIRED`                     |  400 | Upload request omitted its `file` field               |
+| `IMAGE_TOO_LARGE`                    |  413 | Image exceeds configured upload size                  |
+| `UNSUPPORTED_IMAGE_TYPE`             |  415 | Only JPEG, PNG, and WebP image signatures are allowed |
+| `IMAGE_TYPE_MISMATCH`                |  415 | File signature and declared MIME type differ          |
+| `INVALID_IMAGE_UPLOAD`               |  400 | Multipart request does not contain one `file`         |
+| `IMAGE_UPLOAD_FAILED`                |  502 | Cloudinary rejected or failed to upload the image     |
+| `IMAGE_UPLOAD_ROLLBACK_FAILED`       |  502 | Upload record failed and Cloudinary rollback failed   |
+| `IMAGE_DELETE_FAILED`                |  502 | Cloudinary could not remove an unused image           |
+| `PACKAGE_SAVED_IMAGE_CLEANUP_FAILED` |  502 | Package saved but stale image cleanup failed          |
+| `CONTACT_MESSAGE_NOT_FOUND`          |  404 | Contact submission does not exist                     |
+| `NEWSLETTER_SUBSCRIPTION_NOT_FOUND`  |  404 | Newsletter subscription does not exist                |
 
 ## 6. Booking and event errors
 

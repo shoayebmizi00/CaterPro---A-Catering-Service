@@ -8,20 +8,21 @@ BetterAuth collection names and fields must remain compatible with the installed
 
 ## 2. Recommended collections
 
-| Collection      | Owner                               | Purpose                                            |
-| --------------- | ----------------------------------- | -------------------------------------------------- |
-| `users`         | BetterAuth plus CaterPro extensions | Accounts, core identity, role, status, and profile |
-| `sessions`      | BetterAuth                          | Active login sessions                              |
-| `accounts`      | BetterAuth                          | Credential and provider authentication methods     |
-| `verifications` | BetterAuth                          | Email, password, and other verification records    |
-| `jwks`          | BetterAuth JWT plugin               | JWT signing public/private key records             |
-| `categories`    | CaterPro                            | Public catering categories                         |
-| `packages`      | CaterPro                            | Manager-owned fixed-price packages                 |
-| `bookings`      | CaterPro                            | Customer bookings and immutable snapshots          |
-| `payments`      | CaterPro                            | Gateway payment attempts and verified outcomes     |
-| `notifications` | CaterPro                            | In-app notification records                        |
-| `contact_messages` | CaterPro                         | Public enquiries for Admin review                   |
-| `newsletter_subscriptions` | CaterPro                    | Explicitly consented newsletter email subscriptions |
+| Collection                 | Owner                               | Purpose                                                      |
+| -------------------------- | ----------------------------------- | ------------------------------------------------------------ |
+| `users`                    | BetterAuth plus CaterPro extensions | Accounts, core identity, role, status, and profile           |
+| `sessions`                 | BetterAuth                          | Active login sessions                                        |
+| `accounts`                 | BetterAuth                          | Credential and provider authentication methods               |
+| `verifications`            | BetterAuth                          | Email, password, and other verification records              |
+| `jwks`                     | BetterAuth JWT plugin               | JWT signing public/private key records                       |
+| `categories`               | CaterPro                            | Public catering categories                                   |
+| `packages`                 | CaterPro                            | Manager-owned fixed-price packages                           |
+| `packageAssets`            | CaterPro                            | Manager-owned Cloudinary uploads pending or used by packages |
+| `bookings`                 | CaterPro                            | Customer bookings and immutable snapshots                    |
+| `payments`                 | CaterPro                            | Gateway payment attempts and verified outcomes               |
+| `notifications`            | CaterPro                            | In-app notification records                                  |
+| `contact_messages`         | CaterPro                            | Public enquiries for Admin review                            |
+| `newsletter_subscriptions` | CaterPro                            | Explicitly consented newsletter email subscriptions          |
 
 The proposed custom model names `users`, `sessions`, `accounts`, and `verifications` match the assignment and are supported by BetterAuth custom table names. These names must be configured in BetterAuth rather than changed by application repositories after auth initialization.
 
@@ -258,57 +259,62 @@ Validation prohibits unknown enum or unsafe fields at write boundaries and is de
 
 ## 10. `packages`
 
-| Field                          | BSON type                 | Requirement                                         |
-| ------------------------------ | ------------------------- | --------------------------------------------------- |
-| `_id`                          | ObjectId                  | Package ID                                          |
-| `managerId`                    | string                    | BetterAuth/Users ID                                 |
-| `categoryId`                   | ObjectId                  | Category reference                                  |
-| `name`                         | string                    | 2–150 characters                                    |
-| `slug`                         | string                    | Unique public package slug                          |
-| `description`                  | string                    | Required                                            |
-| `images`                       | array of objects          | Cloudinary image metadata                           |
-| `pricePerPerson`               | Decimal128                | Greater than zero                                   |
-| `currency`                     | string                    | e.g. `BDT`                                          |
-| `minGuestCount`                | Int32                     | Greater than zero                                   |
-| `maxGuestCount`                | Int32 or null             | Optional if limits are supported                    |
-| `menuItems`                    | array of embedded objects | Menu snapshot source                                |
-| `publicationStatus`            | string enum               | `draft`, `published`, `archived`                    |
-| `isFeatured`                   | bool                      | Admin/manager featured state                        |
-| `availability`                 | embedded object           | Manager/package availability information            |
-| `availability.type`            | string enum               | `none`, `blackoutDates`, or future assignment model |
-| `availability.blackoutDates`   | array of Date             | Optional provisional type                           |
-| `availability.minimumLeadDays` | Int32                     | Optional                                            |
-| `createdAt`                    | Date                      | Set once                                            |
-| `updatedAt`                    | Date                      | Updated on change                                   |
+| Field                   | BSON type                 | Requirement                            |
+| ----------------------- | ------------------------- | -------------------------------------- |
+| `_id`                   | ObjectId                  | Package ID                             |
+| `managerId`             | string                    | BetterAuth/Users ID                    |
+| `categoryId`            | ObjectId                  | Category reference                     |
+| `name`                  | string                    | 2–100 characters                       |
+| `slug`                  | string                    | Unique public package slug             |
+| `description`           | string                    | Required                               |
+| `images`                | array of objects          | Cloudinary image metadata              |
+| `pricePerPerson`        | Decimal128                | Greater than zero                      |
+| `currency`              | string                    | e.g. `BDT`                             |
+| `minGuestCount`         | Int32                     | Greater than zero                      |
+| `maxGuestCount`         | Int32 or null             | Optional if limits are supported       |
+| `menuItems`             | array of embedded objects | Menu snapshot source                   |
+| `additionalInformation` | string                    | Optional manager-provided details      |
+| `publicationStatus`     | string enum               | `draft`, `published`, `archived`       |
+| `isFeatured`            | bool                      | Admin-controlled featured state        |
+| `isActive`              | bool                      | False for drafts and archived packages |
+| `createdAt`             | Date                      | Set once                               |
+| `updatedAt`             | Date                      | Updated on change                      |
 
 Embedded menu item:
 
-| Field          | BSON type | Requirement                                              |
-| -------------- | --------- | -------------------------------------------------------- |
-| `name`         | string    | Menu item name                                           |
-| `description`  | string    | Optional                                                 |
-| `category`     | string    | Starter, main, dessert, beverage, or assignment-specific |
-| `isVegetarian` | bool      | Optional                                                 |
-| `sortOrder`    | Int32     | Display order                                            |
-| `isIncluded`   | bool      | Included in fixed price                                  |
+| Field         | BSON type   | Requirement                                                |
+| ------------- | ----------- | ---------------------------------------------------------- |
+| `name`        | string      | Menu item name                                             |
+| `description` | string      | Optional                                                   |
+| `category`    | string      | `Appetizer`, `Main Course`, `Dessert`, `Beverage`, `Other` |
+| `image`       | object/null | Manager-owned uploaded image metadata                      |
+| `sortOrder`   | Int32       | Display order                                              |
+
+`packageAssets` records each upload before it can be referenced by a package.
+The `publicId` uses the manager-scoped
+`caterpro/packages/<manager-id>/<uuid>` path. Package writes accept asset IDs,
+not arbitrary URLs; the repository resolves URLs and dimensions from the
+registered asset record. Assets referenced by a current package or historical
+booking snapshot are retained. Other unreferenced assets can be removed after
+package edits or with the manager upload-cleanup endpoint.
 
 Example:
 
 ```javascript
 {
   _id: ObjectId("66f000000000000000000101"),
-  managerId: "usr_ba_manager_01",
+  managerId: "66f000000000000000000010",
   categoryId: ObjectId("66f000000000000000000001"),
   name: "Royal Wedding Feast",
   slug: "royal-wedding-feast",
   description: "A complete wedding menu for formal receptions.",
   images: [
     {
-      url: "https://res.cloudinary.com/demo/image/upload/caterpro/packages/royal-feast.jpg",
-      publicId: "caterpro/packages/royal-feast",
+      url: "https://res.cloudinary.com/demo/image/upload/caterpro/packages/66f000000000000000000010/8d4edb36-5d6e-4e16-a3df-2ca68f193856.png",
+      publicId: "caterpro/packages/66f000000000000000000010/8d4edb36-5d6e-4e16-a3df-2ca68f193856",
       width: 1600,
       height: 1000,
-      sortOrder: 1
+      sortOrder: 0
     }
   ],
   pricePerPerson: Decimal128("1850.00"),
@@ -319,27 +325,22 @@ Example:
     {
       name: "Chicken Roast",
       description: "Traditional roast with house sauce",
-      category: "main",
-      isVegetarian: false,
-      sortOrder: 1,
-      isIncluded: true
+      category: "Main Course",
+      image: null,
+      sortOrder: 0
     },
     {
       name: "Fruit Custard",
       description: "Seasonal fruit custard",
-      category: "dessert",
-      isVegetarian: true,
-      sortOrder: 2,
-      isIncluded: true
+      category: "Dessert",
+      image: null,
+      sortOrder: 1
     }
   ],
+  additionalInformation: "Seasonal ingredients and service details.",
   publicationStatus: "published",
-  isFeatured: true,
-  availability: {
-    type: "none",
-    blackoutDates: [],
-    minimumLeadDays: 7
-  },
+  isFeatured: false,
+  isActive: true,
   createdAt: ISODate("2026-01-12T08:30:00Z"),
   updatedAt: ISODate("2026-01-12T08:30:00Z")
 }
@@ -571,16 +572,16 @@ Public contact form submissions are stored as plain text and are readable only
 through Admin-authorized endpoints. Message content must never be copied into
 logs or public API responses.
 
-| Field       | BSON type | Requirement |
-| ----------- | --------- | ----------- |
-| `_id`       | ObjectId  | Generated on insert |
-| `name`      | string    | 2–100 characters |
-| `email`     | string    | Trimmed and lowercase |
-| `subject`   | string    | 3–120 characters |
-| `message`   | string    | 20–3000 characters; plain text |
+| Field       | BSON type | Requirement                                         |
+| ----------- | --------- | --------------------------------------------------- |
+| `_id`       | ObjectId  | Generated on insert                                 |
+| `name`      | string    | 2–100 characters                                    |
+| `email`     | string    | Trimmed and lowercase                               |
+| `subject`   | string    | 3–120 characters                                    |
+| `message`   | string    | 20–3000 characters; plain text                      |
 | `status`    | string    | `new`, `reviewed`, or `resolved`; defaults to `new` |
-| `createdAt` | Date      | Set on insert |
-| `updatedAt` | Date      | Updated on Admin status change |
+| `createdAt` | Date      | Set on insert                                       |
+| `updatedAt` | Date      | Updated on Admin status change                      |
 
 No IP address, user-agent, payment data, or HTML is stored. No TTL is applied;
 retention/deletion requires an approved policy.
@@ -607,15 +608,15 @@ stores and exposes subscriptions to Admins; it does not send email campaigns.
 An Admin may mark a record `unsubscribed`; the public endpoint reactivates a
 subscription only after another explicit consent submission.
 
-| Field         | BSON type | Requirement |
-| ------------- | --------- | ----------- |
-| `_id`         | ObjectId  | Generated on insert |
-| `email`       | string    | Trimmed, lowercase, unique |
-| `status`      | string    | `active` or `unsubscribed` |
-| `consentAt`   | Date      | Timestamp of explicit consent |
-| `consentVersion` | string | Version of the consent wording |
-| `createdAt`   | Date      | Set on first subscription |
-| `updatedAt`   | Date      | Updated on subscription changes |
+| Field            | BSON type | Requirement                     |
+| ---------------- | --------- | ------------------------------- |
+| `_id`            | ObjectId  | Generated on insert             |
+| `email`          | string    | Trimmed, lowercase, unique      |
+| `status`         | string    | `active` or `unsubscribed`      |
+| `consentAt`      | Date      | Timestamp of explicit consent   |
+| `consentVersion` | string    | Version of the consent wording  |
+| `createdAt`      | Date      | Set on first subscription       |
+| `updatedAt`      | Date      | Updated on subscription changes |
 
 Example:
 

@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  categoryByIdQuerySchema,
   categoryListQuerySchema,
+  createCategoryBodySchema,
+  updateCategoryBodySchema,
+} from "../src/modules/categories/categories.validation.js";
+import {
   packageIdParamsSchema,
   packageListQuerySchema,
-} from "../src/modules/public-catalog/public-catalog.validation.js";
+} from "../src/modules/packages/packages.validation.js";
 
 describe("public catalog validation", () => {
   it("applies safe category pagination and sorting defaults", () => {
@@ -35,7 +40,7 @@ describe("public catalog validation", () => {
     });
 
     expect(
-      packageListQuerySchema.safeParse({ "$where": "return true" }).success,
+      packageListQuerySchema.safeParse({ $where: "return true" }).success,
     ).toBe(false);
     expect(
       packageListQuerySchema.safeParse({
@@ -54,5 +59,28 @@ describe("public catalog validation", () => {
     expect(
       packageIdParamsSchema.safeParse({ packageId: "not-an-id" }).success,
     ).toBe(false);
+  });
+
+  it("allows category writes only through the defined category fields", () => {
+    const category = {
+      name: "Wedding",
+      slug: "Wedding",
+      description: "Catering for celebrations.",
+    };
+
+    expect(createCategoryBodySchema.parse(category).slug).toBe("wedding");
+    expect(
+      createCategoryBodySchema.safeParse({
+        ...category,
+        isActive: false,
+      }).success,
+    ).toBe(false);
+    expect(
+      updateCategoryBodySchema.safeParse({ $set: { isActive: false } }).success,
+    ).toBe(false);
+    expect(updateCategoryBodySchema.safeParse({}).success).toBe(false);
+    expect(categoryByIdQuerySchema.parse({})).toEqual({
+      includeInactive: "false",
+    });
   });
 });

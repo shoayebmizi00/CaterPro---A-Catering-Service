@@ -3,8 +3,10 @@
 ## 1. Contract status and scope
 
 This is the approved API contract for the currently approved requirements.
-BetterAuth integration, `GET /api/v1/auth/me`, and the Admin role update route
-are implemented; the remaining business endpoints are contracts only.
+Authentication, public category/package discovery, manager package/menu
+management, Cloudinary package image uploads, Admin package moderation, and
+contact/newsletter intake are implemented. Booking, payment, notification,
+analytics, AI, and remaining profile endpoints are contracts only.
 Assignment-specific fields not established by Phase 01 are marked as
 provisional and must be confirmed before implementation.
 
@@ -128,12 +130,13 @@ All unknown query keys are rejected or ignored according to the final validator 
 
 - **Roles/auth:** Public for active categories; Admin may inspect inactive categories.
 - **Ownership:** None.
-- **Query/body:** None.
+- **Query:** `includeInactive` boolean (default false; `true` requires Admin).
+- **Body:** None.
 - **Validation:** `categoryId` must be a valid ObjectId; public callers can read only active categories.
 - **Success data:** `{ id, name, slug, description, image, icon, isActive }`.
 - **Possible errors:** `VALIDATION_ERROR`, `CATEGORY_NOT_FOUND`, `INTERNAL_ERROR`.
 
-### POST `/api/v1/admin/categories`
+### POST `/api/v1/categories`
 
 - **Roles/auth:** Admin; authentication required.
 - **Ownership:** Admin authority.
@@ -146,7 +149,7 @@ All unknown query keys are rejected or ignored according to the final validator 
   "slug": "wedding",
   "description": "Catering for weddings and receptions.",
   "image": {
-    "url": "https://cdn.example.test/wedding.jpg",
+    "url": "https://res.cloudinary.com/demo/image/upload/caterpro/categories/wedding.jpg",
     "publicId": "caterpro/categories/wedding"
   },
   "icon": "heart"
@@ -157,20 +160,27 @@ All unknown query keys are rejected or ignored according to the final validator 
 - **Success data:** created category.
 - **Possible errors:** `VALIDATION_ERROR`, `DUPLICATE_CATEGORY_SLUG`, `FORBIDDEN`, `INTERNAL_ERROR`.
 
-### PATCH `/api/v1/admin/categories/:categoryId`
+### PATCH `/api/v1/categories/:categoryId`
 
 - **Roles/auth:** Admin; authentication required.
 - **Ownership:** Admin authority.
 - **Query:** None.
 - **Body:** any subset of `name`, `slug`, `description`, `image`, `icon`, `isActive`.
-- **Validation:** valid ObjectId, strict allowlist, unique slug, category cannot be hard-deleted when referenced.
+- **Validation:** valid ObjectId, strict allowlist, unique slug.
 - **Success data:** updated category.
 - **Possible errors:** `VALIDATION_ERROR`, `CATEGORY_NOT_FOUND`, `DUPLICATE_CATEGORY_SLUG`, `FORBIDDEN`, `CONFLICT`.
+
+### DELETE `/api/v1/categories/:categoryId`
+
+- **Roles/auth:** Admin; authentication required.
+- **Behavior:** soft-deactivates the category (`isActive: false`). Categories are
+  never physically deleted, preserving package references and historical data.
+- **Possible errors:** `CATEGORY_NOT_FOUND`, `FORBIDDEN`.
 
 ### GET `/api/v1/packages`
 
 - **Roles/auth:** Public; no authentication required.
-- **Ownership:** Publicly visible published packages only.
+- **Ownership:** Published packages with an active category and active Manager only.
 - **Query:**
   - `q`: package name search, 1–100 chars.
   - `categoryId`: valid ObjectId.
@@ -189,16 +199,193 @@ Example:
 GET /api/v1/packages?q=wedding&categoryId=66f000000000000000000001&minPrice=1000&maxPrice=3000&sort=price_asc&page=1&limit=20
 ```
 
+### GET `/api/v1/packages/featured`
+
+- **Roles/auth:** Public; no authentication required.
+- **Ownership:** Featured published packages with an active category and active
+  Manager.
+- **Query:** Same validated filters, sorting, and pagination as
+  `GET /api/v1/packages`.
+- **Success data/meta:** Same shape as the package list endpoint.
+- **Possible errors:** `VALIDATION_ERROR`, `INTERNAL_ERROR`.
+
 ### GET `/api/v1/packages/:packageId`
 
 - **Roles/auth:** Public.
-- **Ownership:** Published packages public; Manager may read own Draft/Archived packages; Admin may read all.
+- **Ownership:** Published packages with an active category and active Manager.
 - **Query/body:** None.
 - **Validation:** valid ObjectId.
-- **Success data:** package detail including embedded menu items and public manager profile.
-- **Possible errors:** `VALIDATION_ERROR`, `PACKAGE_NOT_FOUND`, `FORBIDDEN`.
+- **Success data:** package detail including embedded menu items and the
+  manager's public business profile.
+- **Possible errors:** `VALIDATION_ERROR`, `PACKAGE_NOT_FOUND`.
 
-## 6.1 Public contact and newsletter
+## 6.1 Manager package and menu management
+
+All manager endpoints require a valid Bearer JWT and an active `manager`
+account. The manager ID is taken only from the verified identity. Package
+queries and writes include that manager ID in MongoDB filters; a package owned
+by another manager is reported as `PACKAGE_NOT_FOUND`. Package and menu edits
+never update booking snapshots.
+
+### POST `/api/v1/manager/packages`
+
+- **Query:** None.
+- **Body:**
+
+```json
+{
+  "name": "Garden Feast",
+  "description": "Seasonal dishes for private events and celebrations.",
+  "categoryId": "66f000000000000000000001",
+  "pricePerPerson": "1250.00",
+  "minGuestCount": 20,
+  "images": [],
+  "menuItems": [],
+  "additionalInformation": "",
+  "publicationStatus": "draft"
+}
+```
+
+- **Validation:** Strict field allowlist; name 2–100 chars; description
+  10–5000 chars; active category; positive decimal-string price; minimum guest
+  count 1–100000; up to 10 images and 50 embedded menu items. `managerId`,
+  package URLs, publication flags such as `isFeatured`, and unknown fields are
+  rejected. Drafts may have no images/menu items. Publishing requires at least
+  one package image and one menu item.
+- **Success:** `201`; the created manager package.
+- **Response example:**
+
+```json
+{
+  "success": true,
+  "message": "Package created.",
+  "data": {
+    "id": "66f000000000000000000101",
+    "name": "Garden Feast",
+    "pricePerPerson": "1250.00",
+    "publicationStatus": "draft",
+    "isActive": false,
+    "images": [],
+    "menuItems": []
+  },
+  "meta": {}
+}
+```
+
+- **Possible errors:** `VALIDATION_ERROR`, `INVALID_CATEGORY`,
+  `IMAGE_NOT_FOUND`, `PACKAGE_INCOMPLETE`, `DUPLICATE_RESOURCE`.
+
+### GET `/api/v1/manager/packages`
+
+- **Query:** `q` (name search, max 100 chars), `status` (`draft|published|archived`),
+  `page` (default 1), and `limit` (default 20, max 100).
+- **Ownership:** Results are restricted to the authenticated manager in MongoDB.
+- **Success:** Package summaries and pagination metadata, including total count.
+- **Possible errors:** `VALIDATION_ERROR`, `DATABASE_UNAVAILABLE`.
+
+### GET `/api/v1/manager/packages/:packageId`
+
+- **Query/body:** None.
+- **Ownership:** The package must belong to the authenticated manager. Archived
+  packages may be read but not edited.
+- **Success:** Manager package including image asset IDs, embedded menu items,
+  category, and lifecycle status.
+- **Possible errors:** `VALIDATION_ERROR`, `PACKAGE_NOT_FOUND`.
+
+### PATCH `/api/v1/manager/packages/:packageId`
+
+- **Body:** The same complete package fields as the create example. Images are
+  supplied as `{ "publicId": "…", "sortOrder": 0 }`; menu items are
+  `{ "name": "…", "description": "…", "category": "Main Course",
+"imagePublicId": null, "sortOrder": 0 }`.
+- **Validation:** Same field and ownership rules as creation. Each image ID
+  must be an asset uploaded by this manager. Lifecycle changes use the separate
+  status endpoint; the saved package retains its existing status.
+- **Success:** Updated package. If an image is no longer referenced by any
+  package or historical booking snapshot, the server attempts to remove it
+  from Cloudinary after the package update; a cleanup failure is returned
+  explicitly.
+- **Possible errors:** `VALIDATION_ERROR`, `PACKAGE_NOT_FOUND`,
+  `PACKAGE_ARCHIVED`, `INVALID_CATEGORY`, `INVALID_IMAGE`, `IMAGE_NOT_FOUND`,
+  `PACKAGE_SAVED_IMAGE_CLEANUP_FAILED`.
+
+### PATCH `/api/v1/manager/packages/:packageId/status`
+
+- **Body:** `{ "status": "draft" | "published" | "archived" }`.
+- **Validation:** Published status requires a valid active category, package
+  details, at least one package image, and at least one menu item. Archived is
+  terminal for managers.
+- **Ownership:** Own package only.
+- **Success:** Updated package status. Archival sets the package inactive and
+  preserves the document and all bookings.
+- **Possible errors:** `VALIDATION_ERROR`, `PACKAGE_NOT_FOUND`,
+  `PACKAGE_ARCHIVED`, `PACKAGE_INCOMPLETE`, `INVALID_CATEGORY`.
+
+### DELETE `/api/v1/manager/packages/:packageId`
+
+- **Behavior:** Soft-archives the manager-owned package; never physically
+  deletes package data or changes booking snapshots.
+- **Success:** `200` and the archived package.
+- **Possible errors:** `PACKAGE_NOT_FOUND`, `PACKAGE_ARCHIVED`.
+
+### POST `/api/v1/manager/packages/uploads`
+
+- **Content type:** `multipart/form-data`, one `file` field.
+- **Validation:** JPEG, PNG, or WebP content verified using the file signature;
+  maximum size is `CLOUDINARY_UPLOAD_MAX_BYTES` (5 MiB default, configurable
+  up to 10 MiB). Files are held in memory only for the request.
+- **Ownership:** Manager-scoped Cloudinary folder; uploaded IDs are registered
+  to the manager before they can be attached to packages.
+- **Success:** `201`; the standard response envelope with this `data`:
+
+```json
+{
+  "publicId": "caterpro/packages/66f000000000000000000010/<uuid>",
+  "url": "https://res.cloudinary.com/example/image/upload/…",
+  "width": 1600,
+  "height": 1000,
+  "format": "webp"
+}
+```
+
+- **Possible errors:** `UNAUTHENTICATED`, `FORBIDDEN`,
+  `IMAGE_STORAGE_UNAVAILABLE`, `IMAGE_REQUIRED`, `IMAGE_TOO_LARGE`,
+  `UNSUPPORTED_IMAGE_TYPE`, `IMAGE_TYPE_MISMATCH`, `IMAGE_UPLOAD_FAILED`,
+  `DATABASE_UNAVAILABLE`.
+
+### DELETE `/api/v1/manager/packages/uploads`
+
+- **Body:** `{ "publicIds": ["caterpro/packages/<manager-id>/<uuid>"] }`.
+- **Validation/ownership:** 1–20 unique image IDs; every ID must belong to the
+  authenticated manager. Only assets not referenced by any of that manager's
+  package/menu documents or booking snapshots are removed. Cleanup is
+  idempotent; already removed or still-referenced IDs are safe no-ops.
+- **Success:** `{ "deleted": 1 }`; referenced assets remain intact.
+- **Possible errors:** `VALIDATION_ERROR`, `INVALID_IMAGE`,
+  `IMAGE_STORAGE_UNAVAILABLE`, `IMAGE_DELETE_FAILED`, `DATABASE_UNAVAILABLE`.
+
+## 6.2 Admin package moderation
+
+Admin moderation is separate from the manager-owned package APIs and requires
+an active Admin identity.
+
+### GET `/api/v1/admin/packages`
+
+- **Query:** `q`, `status`, `page`, and `limit` use the manager list conventions.
+- **Success:** Paginated package list across managers for moderation.
+- **Possible errors:** `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`.
+
+### PATCH `/api/v1/admin/packages/:packageId/status`
+
+- **Body:** `{ "status": "draft" | "published" | "archived" }`.
+- **Ownership:** Admin authority; the package owner is not changed.
+- **Validation:** Publishing still requires complete package data and an active
+  category. Admin may restore an archived package to draft or published status.
+- **Success:** Moderated package.
+- **Possible errors:** `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`,
+  `PACKAGE_NOT_FOUND`, `PACKAGE_INCOMPLETE`, `INVALID_CATEGORY`.
+
+## 6.3 Public contact and newsletter
 
 ### POST `/api/v1/contact`
 
@@ -349,79 +536,12 @@ GET /api/v1/packages?q=wedding&categoryId=66f000000000000000000001&minPrice=1000
 - **Success data:** `{ userId, role, updatedAt }`.
 - **Possible errors:** `VALIDATION_ERROR`, `USER_NOT_FOUND`, `FORBIDDEN`, `CONFLICT`.
 
-## 9. Manager package management
+## 9. Manager package implementation note
 
-### POST `/api/v1/manager/packages`
-
-- **Roles/auth:** Active Manager; authentication required.
-- **Ownership:** `managerId` comes from verified user; body `managerId` rejected.
-- **Body:**
-
-```json
-{
-  "categoryId": "66f000000000000000000001",
-  "name": "Royal Wedding Feast",
-  "slug": "royal-wedding-feast",
-  "description": "A complete wedding menu.",
-  "images": [
-    {
-      "url": "https://res.cloudinary.com/demo/image/upload/feast.jpg",
-      "publicId": "caterpro/packages/feast"
-    }
-  ],
-  "pricePerPerson": "1850.00",
-  "currency": "BDT",
-  "minGuestCount": 50,
-  "maxGuestCount": 500,
-  "menuItems": [
-    {
-      "name": "Chicken Roast",
-      "description": "Traditional roast",
-      "category": "main",
-      "isVegetarian": false,
-      "sortOrder": 1,
-      "isIncluded": true
-    }
-  ],
-  "publicationStatus": "draft",
-  "availability": {
-    "type": "none",
-    "minimumLeadDays": 7
-  }
-}
-```
-
-- **Validation:** active category; valid Decimal128-compatible positive amount; `minGuestCount > 0`; `maxGuestCount >= minGuestCount`; embedded menu/image bounds; status enum; publish requires complete valid data; images must be owned/valid Cloudinary assets.
-- **Success data:** created package.
-- **Possible errors:** `VALIDATION_ERROR`, `CATEGORY_NOT_FOUND`, `CATEGORY_INACTIVE`, `DUPLICATE_PACKAGE_SLUG`, `FORBIDDEN`, `ACCOUNT_INACTIVE`.
-
-### PATCH `/api/v1/manager/packages/:packageId`
-
-- **Roles/auth:** Active Manager.
-- **Ownership:** package `managerId` must equal authenticated Manager.
-- **Body:** any allowlisted editable package fields from create, including `publicationStatus`; never accept `managerId` or Mongo `_id`.
-- **Validation:** same as create; archival does not remove historical bookings; package price updates affect future bookings only.
-- **Success data:** updated package.
-- **Possible errors:** `VALIDATION_ERROR`, `PACKAGE_NOT_FOUND`, `FORBIDDEN`, `CATEGORY_INACTIVE`, `CONFLICT`.
-
-### DELETE `/api/v1/manager/packages/:packageId`
-
-- **Roles/auth:** Active Manager.
-- **Ownership:** own package only.
-- **Query/body:** None.
-- **Behavior:** soft archive (`publicationStatus: "archived"`); no physical delete.
-- **Success data:** `{ id, publicationStatus: "archived", updatedAt }`.
-- **Possible errors:** `PACKAGE_NOT_FOUND`, `FORBIDDEN`, `CONFLICT`.
-
-### GET `/api/v1/manager/packages`
-
-- **Roles/auth:** Active Manager.
-- **Ownership:** results constrained to authenticated Manager ID.
-- **Query:** `publicationStatus`, `q`, `page`, `limit`, `sort`.
-- **Body:** None.
-- **Validation:** enum and pagination bounds; filter in MongoDB.
-- **Success data:** package summaries and pagination meta.
-- **Possible errors:** `VALIDATION_ERROR`, `FORBIDDEN`, `ACCOUNT_INACTIVE`.
+The manager APIs are implemented with owner-filtered MongoDB reads and writes,
+Cloudinary uploads tied to the authenticated manager, draft/published/archived
+lifecycle enforcement, and soft archival. The full request/response contract
+and Admin moderation endpoints are documented in sections 6.1 and 6.2 above.
 
 ## 10. Customer bookings
 
@@ -727,7 +847,10 @@ HTTP/1.1 400 Bad Request
 
 ## 20. Contract-wide rules
 
-- Never accept `role`, `customerId`, `managerId`, `pricePerPerson`, `totalAmount`, or `paymentStatus` as authoritative client values.
+- Never accept `role`, `customerId`, `managerId`, `totalAmount`, or
+  `paymentStatus` as authoritative client values. A Manager may set a validated
+  `pricePerPerson` only on their own package; booking/payment amounts are
+  always derived from the package record.
 - A caller's ownership scope is derived from verified JWT subject plus current MongoDB user state.
 - No hard-delete API is exposed for categories or packages.
 - No endpoint allows manual Paid state, refunds, post-confirmation customer cancellation, event-date rescheduling, or date-capacity guarantees; these require approved requirements.
@@ -737,23 +860,25 @@ HTTP/1.1 400 Bad Request
 
 ## 21. Endpoint coverage matrix
 
-| Required capability                         | Endpoint(s)                                                                                                                                        |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authentication integration and current user | BetterAuth `/api/auth/*`; `GET /api/v1/auth/me`                                                                                                    |
-| User profiles                               | `GET/PATCH /api/v1/profiles/me`                                                                                                                    |
-| Admin user management                       | `GET /api/v1/admin/users`, `GET /api/v1/admin/users/:userId`, `PATCH /api/v1/admin/users/:userId/role`, `PATCH /api/v1/admin/users/:userId/status` |
-| Manager approval and activation             | `POST /api/v1/admin/users/:userId/manager-approval`; `PATCH /api/v1/admin/users/:userId/status`                                                    |
-| Categories                                  | `GET /api/v1/categories`, `GET /api/v1/categories/:categoryId`, `POST/PATCH /api/v1/admin/categories`                                              |
-| Package CRUD                                | Public `GET /api/v1/packages`, `GET /api/v1/packages/:packageId`; Manager `POST/GET/PATCH/DELETE /api/v1/manager/packages`                         |
-| Package search/filter                       | `GET /api/v1/packages`                                                                                                                             |
-| Customer bookings                           | `POST/GET /api/v1/bookings`, `GET /api/v1/bookings/:bookingId`, `POST /api/v1/bookings/:bookingId/cancel`                                          |
-| Manager booking decisions                   | `GET /api/v1/manager/bookings`, `POST /api/v1/manager/bookings/:bookingId/decision`                                                                |
-| Event progress                              | `POST /api/v1/manager/bookings/:bookingId/event-progress`                                                                                          |
-| Payment initiation                          | `POST /api/v1/bookings/:bookingId/payment-session`                                                                                                 |
-| Payment verification                        | `POST /api/v1/payments/sslcommerz/callback`, read-only `GET /api/v1/payments/:paymentId/verification`                                              |
-| Payment history                             | `GET /api/v1/payments`, `GET /api/v1/payments/:paymentId`                                                                                          |
-| Notifications                               | `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:notificationId/read`, `POST /api/v1/notifications/read-all`                             |
-| Customer analytics                          | `GET /api/v1/analytics/customer`                                                                                                                   |
-| Manager analytics                           | `GET /api/v1/analytics/manager`                                                                                                                    |
-| Admin analytics                             | `GET /api/v1/admin/analytics`                                                                                                                      |
-| AI assistant                                | `POST /api/v1/ai/recommendations`                                                                                                                  |
+| Required capability                         | Endpoint(s)                                                                                                                                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Authentication integration and current user | BetterAuth `/api/auth/*`; `GET /api/v1/auth/me`                                                                                                                                                  |
+| User profiles                               | `GET/PATCH /api/v1/profiles/me`                                                                                                                                                                  |
+| Admin user management                       | `GET /api/v1/admin/users`, `GET /api/v1/admin/users/:userId`, `PATCH /api/v1/admin/users/:userId/role`, `PATCH /api/v1/admin/users/:userId/status`                                               |
+| Manager approval and activation             | `POST /api/v1/admin/users/:userId/manager-approval`; `PATCH /api/v1/admin/users/:userId/status`                                                                                                  |
+| Categories                                  | `GET/POST /api/v1/categories`, `GET/PATCH/DELETE /api/v1/categories/:categoryId`                                                                                                                 |
+| Package CRUD                                | Public `GET /api/v1/packages`, `/api/v1/packages/featured`, `/api/v1/packages/:packageId`; Manager `POST/GET/PATCH/DELETE /api/v1/manager/packages`, owner-only item `GET/PATCH`, status `PATCH` |
+| Package search/filter                       | `GET /api/v1/packages`, `GET /api/v1/packages/featured`                                                                                                                                          |
+| Package images                              | Manager `POST/DELETE /api/v1/manager/packages/uploads`; server-validated Cloudinary assets                                                                                                       |
+| Admin package moderation                    | `GET /api/v1/admin/packages`, `PATCH /api/v1/admin/packages/:packageId/status`                                                                                                                   |
+| Customer bookings                           | `POST/GET /api/v1/bookings`, `GET /api/v1/bookings/:bookingId`, `POST /api/v1/bookings/:bookingId/cancel`                                                                                        |
+| Manager booking decisions                   | `GET /api/v1/manager/bookings`, `POST /api/v1/manager/bookings/:bookingId/decision`                                                                                                              |
+| Event progress                              | `POST /api/v1/manager/bookings/:bookingId/event-progress`                                                                                                                                        |
+| Payment initiation                          | `POST /api/v1/bookings/:bookingId/payment-session`                                                                                                                                               |
+| Payment verification                        | `POST /api/v1/payments/sslcommerz/callback`, read-only `GET /api/v1/payments/:paymentId/verification`                                                                                            |
+| Payment history                             | `GET /api/v1/payments`, `GET /api/v1/payments/:paymentId`                                                                                                                                        |
+| Notifications                               | `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:notificationId/read`, `POST /api/v1/notifications/read-all`                                                                           |
+| Customer analytics                          | `GET /api/v1/analytics/customer`                                                                                                                                                                 |
+| Manager analytics                           | `GET /api/v1/analytics/manager`                                                                                                                                                                  |
+| Admin analytics                             | `GET /api/v1/admin/analytics`                                                                                                                                                                    |
+| AI assistant                                | `POST /api/v1/ai/recommendations`                                                                                                                                                                |

@@ -134,9 +134,14 @@ Required server configuration:
 - `SSLCOMMERZ_CALLBACK_URL`
 - `GEMINI_API_KEY`
 - `GEMINI_MODEL`
+
+Cloudinary is optional for API startup but required to enable manager package
+image uploads:
+
 - `CLOUDINARY_CLOUD_NAME`
 - `CLOUDINARY_API_KEY`
 - `CLOUDINARY_API_SECRET`
+- `CLOUDINARY_UPLOAD_MAX_BYTES` (optional; default 5 MiB, maximum 10 MiB)
 
 Public Next.js variables must contain only safe values. Secrets must never use a `NEXT_PUBLIC_` prefix.
 

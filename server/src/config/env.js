@@ -21,6 +21,15 @@ const envSchema = z.object({
   JWT_JWKS_URL: z.string().url().optional(),
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
+  CLOUDINARY_API_KEY: z.string().min(1).optional(),
+  CLOUDINARY_API_SECRET: z.string().min(1).optional(),
+  CLOUDINARY_UPLOAD_MAX_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1024)
+    .max(10 * 1024 * 1024)
+    .default(5 * 1024 * 1024),
   MONGODB_URI: z
     .string()
     .min(1, "must not be empty")
@@ -61,6 +70,18 @@ if (
 ) {
   throw new Error(
     "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured together.",
+  );
+}
+
+const cloudinaryConfigCount = [
+  parsedEnv.data.CLOUDINARY_CLOUD_NAME,
+  parsedEnv.data.CLOUDINARY_API_KEY,
+  parsedEnv.data.CLOUDINARY_API_SECRET,
+].filter(Boolean).length;
+
+if (cloudinaryConfigCount !== 0 && cloudinaryConfigCount !== 3) {
+  throw new Error(
+    "CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET must be configured together.",
   );
 }
 

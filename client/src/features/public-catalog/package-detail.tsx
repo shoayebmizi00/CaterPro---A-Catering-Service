@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Leaf, Utensils } from "lucide-react";
 import { PageContainer, SectionHeader } from "@/components/layout/containers";
@@ -9,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ApiRequestError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { fetchPublicPackage, formatPrice, isCloudinaryImage } from "./api";
 
@@ -28,10 +30,38 @@ function PackageDetailSkeleton() {
 }
 
 export function PackageDetail({ packageId }: { packageId: string }) {
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const isValidPackageId = /^[a-f\d]{24}$/i.test(packageId);
   const packageQuery = useQuery({
     queryKey: ["public-package", packageId],
     queryFn: ({ signal }) => fetchPublicPackage(packageId, signal),
+    enabled: isValidPackageId,
+    retry: (failureCount, error) =>
+      !(error instanceof ApiRequestError && error.status < 500) &&
+      failureCount < 1,
   });
+
+  if (!isValidPackageId) {
+    return (
+      <main className="py-section flex-1">
+        <PageContainer className="max-w-reading">
+          <ErrorState
+            title="Invalid package link"
+            description="The package ID in this link is not valid."
+            action={
+              <Link
+                href="/packages"
+                className={buttonVariants({ variant: "outline" })}
+              >
+                <ArrowLeft aria-hidden="true" />
+                Browse catering services
+              </Link>
+            }
+          />
+        </PageContainer>
+      </main>
+    );
+  }
 
   if (packageQuery.isPending) {
     return (
@@ -43,8 +73,7 @@ export function PackageDetail({ packageId }: { packageId: string }) {
 
   if (packageQuery.isError) {
     const notFound =
-      packageQuery.error instanceof Error &&
-      "status" in packageQuery.error &&
+      packageQuery.error instanceof ApiRequestError &&
       packageQuery.error.status === 404;
 
     return (
@@ -56,7 +85,7 @@ export function PackageDetail({ packageId }: { packageId: string }) {
             }
             description={
               notFound
-                ? "This package is not currently published or the link is no longer available."
+                ? "This package is not published or its category or catering manager is inactive."
                 : packageQuery.error.message
             }
             action={
@@ -75,7 +104,8 @@ export function PackageDetail({ packageId }: { packageId: string }) {
   }
 
   const packageItem = packageQuery.data.data;
-  const image = packageItem.images[0]?.url;
+  const selectedImage =
+    packageItem.images[selectedImageIndex] ?? packageItem.images[0];
   const contactSubject = encodeURIComponent(
     `Question about ${packageItem.name}`,
   );
@@ -92,23 +122,60 @@ export function PackageDetail({ packageId }: { packageId: string }) {
             All catering services
           </Link>
           <div className="mt-5 grid items-start gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
-            <div className="bg-brand-forest-soft relative aspect-[4/3] overflow-hidden rounded-[1.5rem]">
-              {isCloudinaryImage(image) ? (
-                <Image
-                  src={image}
-                  alt={`${packageItem.name} catering table`}
-                  fill
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 60vw"
-                  className="object-cover"
-                />
-              ) : (
+            <div className="space-y-3">
+              <div className="bg-brand-forest-soft relative aspect-[4/3] overflow-hidden rounded-[1.5rem]">
+                {isCloudinaryImage(selectedImage?.url) ? (
+                  <Image
+                    src={selectedImage.url}
+                    alt={`${packageItem.name} catering`}
+                    fill
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 60vw"
+                    className="object-cover"
+                  />
+                ) : (
+                  <div
+                    role="img"
+                    aria-label={`${packageItem.name} catering image unavailable`}
+                    className="text-brand-forest flex size-full items-center justify-center"
+                  >
+                    <Utensils aria-hidden="true" size={40} />
+                  </div>
+                )}
+              </div>
+              {packageItem.images.length > 1 && (
                 <div
-                  role="img"
-                  aria-label={`${packageItem.name} catering image unavailable`}
-                  className="text-brand-forest flex size-full items-center justify-center"
+                  className="flex gap-3 overflow-x-auto pb-1"
+                  aria-label="Package image gallery"
                 >
-                  <Utensils aria-hidden="true" size={40} />
+                  {packageItem.images.map((image, index) => (
+                    <button
+                      key={`${image.url}-${index}`}
+                      type="button"
+                      aria-label={`View image ${index + 1} of ${packageItem.name}`}
+                      aria-pressed={selectedImageIndex === index}
+                      onClick={() => setSelectedImageIndex(index)}
+                      className={cn(
+                        "focus-visible:ring-ring relative size-20 shrink-0 overflow-hidden rounded-xl outline-none focus-visible:ring-3 sm:size-24",
+                        selectedImageIndex === index &&
+                          "ring-brand-forest ring-2 ring-offset-2",
+                      )}
+                    >
+                      {isCloudinaryImage(image.url) ? (
+                        <Image
+                          src={image.url}
+                          alt=""
+                          fill
+                          sizes="96px"
+                          className="object-cover"
+                        />
+                      ) : (
+                        <span className="bg-brand-forest-soft text-brand-forest flex size-full items-center justify-center">
+                          <Utensils aria-hidden="true" size={22} />
+                        </span>
+                      )}
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
@@ -151,11 +218,24 @@ export function PackageDetail({ packageId }: { packageId: string }) {
                 </p>
               )}
               {packageItem.manager && (
-                <div className="text-muted-foreground mt-5 text-sm">
-                  Catering partner:{" "}
-                  <span className="text-foreground font-medium">
-                    {packageItem.manager.name}
-                  </span>
+                <div className="border-border mt-5 rounded-xl border p-4">
+                  <p className="text-muted-foreground text-xs">
+                    Catering partner
+                  </p>
+                  <p className="text-foreground mt-1 font-medium">
+                    {packageItem.manager.businessProfile?.name ??
+                      packageItem.manager.name}
+                  </p>
+                  {packageItem.manager.businessProfile?.description && (
+                    <p className="text-muted-foreground mt-2 text-sm leading-6">
+                      {packageItem.manager.businessProfile.description}
+                    </p>
+                  )}
+                  {packageItem.manager.businessProfile?.name && (
+                    <p className="text-muted-foreground mt-2 text-xs">
+                      Managed by {packageItem.manager.name}
+                    </p>
+                  )}
                 </div>
               )}
               <div className="mt-7 flex flex-wrap gap-3">

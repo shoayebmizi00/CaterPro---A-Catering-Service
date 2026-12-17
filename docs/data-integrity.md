@@ -33,6 +33,12 @@ The package reference may remain for analytics, but the snapshot is authoritativ
 
 - `managerId` must refer to an active Manager.
 - `categoryId` must refer to an active category.
+- Public discovery treats a package as active only while its publication status
+  is `published` and both referenced records remain active. Listing queries
+  constrain these references in MongoDB; detail requests return not-found for
+  unavailable references.
+- Category deletion is a soft deactivation. Categories are never physically
+  removed while package references or historical records may exist.
 - `pricePerPerson` must be greater than zero.
 - `minGuestCount` must be a positive integer.
 - if `maxGuestCount` exists, it must be greater than or equal to `minGuestCount`.

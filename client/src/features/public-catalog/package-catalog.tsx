@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   PageContainer,
@@ -35,10 +35,16 @@ function packageSkeletons() {
 }
 
 export function PackageCatalog() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const searchString = searchParams.toString();
-  const [search, setSearch] = useState(searchParams.get("q") ?? "");
+  return <PackageCatalogView key={searchString} searchString={searchString} />;
+}
+
+function PackageCatalogView({ searchString }: { searchString: string }) {
+  const router = useRouter();
+  const searchParams = new URLSearchParams(searchString);
+  const searchFromUrl = searchParams.get("q") ?? "";
+  const [search, setSearch] = useState(searchFromUrl);
   const [categoryId, setCategoryId] = useState(
     searchParams.get("categoryId") ?? "",
   );
@@ -49,6 +55,27 @@ export function PackageCatalog() {
     searchParams.get("maxPrice") ?? "",
   );
   const [sort, setSort] = useState(searchParams.get("sort") ?? "featured");
+  const [priceRangeError, setPriceRangeError] = useState("");
+
+  useEffect(() => {
+    const query = search.trim();
+    if (query === searchFromUrl) return;
+
+    const timeoutId = window.setTimeout(() => {
+      const params = new URLSearchParams(searchString);
+      if (query) {
+        params.set("q", query);
+      } else {
+        params.delete("q");
+      }
+      params.set("page", "1");
+      if (!params.has("limit")) params.set("limit", "12");
+      if (!params.has("sort")) params.set("sort", "featured");
+      router.replace(`/packages?${params.toString()}`, { scroll: false });
+    }, 350);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [router, search, searchFromUrl, searchString]);
 
   const categoryQuery = useQuery({
     queryKey: ["public-categories"],
@@ -68,6 +95,16 @@ export function PackageCatalog() {
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (
+      minimumPrice &&
+      maximumPrice &&
+      Number(minimumPrice) > Number(maximumPrice)
+    ) {
+      setPriceRangeError("Maximum price must be at least the minimum price.");
+      return;
+    }
+
+    setPriceRangeError("");
     const params = new URLSearchParams();
     const query = search.trim();
 
@@ -96,6 +133,7 @@ export function PackageCatalog() {
     setMinimumPrice("");
     setMaximumPrice("");
     setSort("featured");
+    setPriceRangeError("");
     router.push("/packages", { scroll: false });
   }
 
@@ -124,6 +162,9 @@ export function PackageCatalog() {
               placeholder="Try “wedding”"
               maxLength={100}
             />
+            <p className="text-muted-foreground text-xs">
+              Results update when you pause typing.
+            </p>
           </div>
           <div className="space-y-2">
             <label className="text-sm font-medium" htmlFor="package-category">
@@ -154,7 +195,10 @@ export function PackageCatalog() {
               min="0"
               step="0.01"
               value={minimumPrice}
-              onChange={(event) => setMinimumPrice(event.currentTarget.value)}
+              onChange={(event) => {
+                setMinimumPrice(event.currentTarget.value);
+                setPriceRangeError("");
+              }}
               inputMode="decimal"
             />
           </div>
@@ -168,7 +212,10 @@ export function PackageCatalog() {
               min="0"
               step="0.01"
               value={maximumPrice}
-              onChange={(event) => setMaximumPrice(event.currentTarget.value)}
+              onChange={(event) => {
+                setMaximumPrice(event.currentTarget.value);
+                setPriceRangeError("");
+              }}
               inputMode="decimal"
             />
           </div>
@@ -182,7 +229,7 @@ export function PackageCatalog() {
               value={sort}
               onChange={(event) => setSort(event.currentTarget.value)}
             >
-              <option value="featured">Featured</option>
+              <option value="featured">Featured first</option>
               <option value="newest">Newest</option>
               <option value="price_asc">Price: low to high</option>
               <option value="price_desc">Price: high to low</option>
@@ -201,6 +248,14 @@ export function PackageCatalog() {
               Clear
             </Button>
           </div>
+          {priceRangeError && (
+            <p
+              className="text-destructive text-sm sm:col-span-2 lg:col-span-6"
+              role="alert"
+            >
+              {priceRangeError}
+            </p>
+          )}
         </form>
 
         {categoryQuery.isError && (

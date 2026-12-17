@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { adminUsersRouter } from "../modules/admin/users.routes.js";
 import { authApiRouter } from "../modules/auth/auth.routes.js";
+import { categoriesRouter } from "../modules/categories/categories.routes.js";
 import {
   adminContactMessagesRouter,
   adminNewsletterSubscriptionsRouter,
@@ -8,9 +9,10 @@ import {
   newsletterRouter,
 } from "../modules/contact/contact.routes.js";
 import {
-  categoriesRouter,
+  adminPackagesRouter,
+  managerPackagesRouter,
   packagesRouter,
-} from "../modules/public-catalog/public-catalog.routes.js";
+} from "../modules/packages/packages.routes.js";
 import { healthRouter } from "./health.routes.js";
 
 export const apiRouter = Router();
@@ -19,6 +21,8 @@ apiRouter.use("/health", healthRouter);
 apiRouter.use("/auth", authApiRouter);
 apiRouter.use("/categories", categoriesRouter);
 apiRouter.use("/packages", packagesRouter);
+apiRouter.use("/manager/packages", managerPackagesRouter);
+apiRouter.use("/admin/packages", adminPackagesRouter);
 apiRouter.use("/contact", contactRouter);
 apiRouter.use("/newsletter", newsletterRouter);
 apiRouter.use("/admin/users", adminUsersRouter);

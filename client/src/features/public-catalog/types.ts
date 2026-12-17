@@ -45,6 +45,11 @@ export interface PublicPackageDetail extends PublicPackage {
   manager: {
     name: string;
     image: string | null;
+    businessProfile: {
+      name: string;
+      description: string;
+      imageUrl: string | null;
+    } | null;
   } | null;
 }
 

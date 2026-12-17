@@ -18,6 +18,68 @@ describe("public website API routes", () => {
     expect(response.body.errors[0].code).toBe("VALIDATION_ERROR");
   });
 
+  it("protects manager package and image endpoints", async () => {
+    await request(publicApi).get("/api/v1/manager/packages").expect(401);
+    await request(publicApi)
+      .post("/api/v1/manager/packages")
+      .send({})
+      .expect(401);
+    await request(publicApi)
+      .post("/api/v1/manager/packages/uploads")
+      .expect(401);
+  });
+
+  it("protects package moderation endpoints from unauthenticated callers", async () => {
+    await request(publicApi).get("/api/v1/admin/packages").expect(401);
+    await request(publicApi)
+      .patch("/api/v1/admin/packages/66f000000000000000000001/status")
+      .send({ status: "archived" })
+      .expect(401);
+  });
+
+  it("uses the featured endpoint and validates its query allowlist", async () => {
+    const response = await request(publicApi)
+      .get("/api/v1/packages/featured?sort=name")
+      .expect(400);
+
+    expect(response.body.errors[0].field).toBe("sort");
+  });
+
+  it("validates category identifiers before database access", async () => {
+    const response = await request(publicApi)
+      .get("/api/v1/categories/not-an-object-id")
+      .expect(400);
+
+    expect(response.body.errors[0].code).toBe("VALIDATION_ERROR");
+  });
+
+  it("requires an Admin to inspect inactive categories", async () => {
+    const response = await request(publicApi)
+      .get("/api/v1/categories/66f000000000000000000001?includeInactive=true")
+      .expect(401);
+
+    expect(response.body.errors[0].code).toBe("UNAUTHENTICATED");
+  });
+
+  it("requires an Admin for category mutations", async () => {
+    await request(publicApi)
+      .post("/api/v1/categories")
+      .send({
+        name: "Wedding",
+        slug: "wedding",
+      })
+      .expect(401);
+
+    await request(publicApi)
+      .patch("/api/v1/categories/66f000000000000000000001")
+      .send({ name: "Weddings" })
+      .expect(401);
+
+    await request(publicApi)
+      .delete("/api/v1/categories/66f000000000000000000001")
+      .expect(401);
+  });
+
   it("requires an Admin before exposing inactive categories", async () => {
     const response = await request(publicApi)
       .get("/api/v1/categories?activeOnly=false")

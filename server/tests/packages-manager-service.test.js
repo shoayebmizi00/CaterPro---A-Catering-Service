@@ -1,0 +1,195 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ObjectId } from "mongodb";
+import { AppError } from "../src/utils/app-error.js";
+
+const mocks = vi.hoisted(() => ({
+  archiveManagerPackage: vi.fn(),
+  deletePackageImage: vi.fn(),
+  findActivePackageCategory: vi.fn(),
+  findManagerPackage: vi.fn(),
+  findOwnedPackageAssets: vi.fn(),
+  findPublishedPackageById: vi.fn(),
+  findUnreferencedPackageAssets: vi.fn(),
+  insertManagerPackage: vi.fn(),
+  insertPackageAsset: vi.fn(),
+  isCloudinaryConfigured: vi.fn(),
+  listManagerPackages: vi.fn(),
+  listPublishedPackages: vi.fn(),
+  removePackageAsset: vi.fn(),
+  updateManagerPackage: vi.fn(),
+  updateManagerPackageStatus: vi.fn(),
+  uploadPackageImage: vi.fn(),
+}));
+
+vi.mock("../src/modules/packages/packages.repository.js", () => ({
+  archiveManagerPackage: mocks.archiveManagerPackage,
+  findActivePackageCategory: mocks.findActivePackageCategory,
+  findManagerPackage: mocks.findManagerPackage,
+  findOwnedPackageAssets: mocks.findOwnedPackageAssets,
+  findPublishedPackageById: mocks.findPublishedPackageById,
+  findUnreferencedPackageAssets: mocks.findUnreferencedPackageAssets,
+  insertManagerPackage: mocks.insertManagerPackage,
+  insertPackageAsset: mocks.insertPackageAsset,
+  listManagerPackages: mocks.listManagerPackages,
+  listPublishedPackages: mocks.listPublishedPackages,
+  removePackageAsset: mocks.removePackageAsset,
+  updateManagerPackage: mocks.updateManagerPackage,
+  updateManagerPackageStatus: mocks.updateManagerPackageStatus,
+}));
+
+vi.mock("../src/services/cloudinary.js", () => ({
+  deletePackageImage: mocks.deletePackageImage,
+  isCloudinaryConfigured: mocks.isCloudinaryConfigured,
+  uploadPackageImage: mocks.uploadPackageImage,
+}));
+
+const {
+  createManagerPackage,
+  editManagerPackage,
+  getManagerPackage,
+  uploadManagerPackageImage,
+} = await import("../src/modules/packages/packages.service.js");
+
+const validDraft = {
+  name: "Garden Feast",
+  description: "Seasonal dishes for private events.",
+  categoryId: "66f000000000000000000001",
+  pricePerPerson: "1250.00",
+  minGuestCount: 20,
+  images: [],
+  menuItems: [],
+  additionalInformation: "",
+  publicationStatus: "draft",
+};
+
+describe("manager package service", () => {
+  beforeEach(() => {
+    for (const mock of Object.values(mocks)) mock.mockReset();
+  });
+
+  it("creates an empty-menu package as a draft", async () => {
+    mocks.findActivePackageCategory.mockResolvedValue({
+      _id: "66f000000000000000000001",
+    });
+    mocks.findOwnedPackageAssets.mockResolvedValue([]);
+    mocks.insertManagerPackage.mockResolvedValue({ id: "package-id" });
+
+    await expect(
+      createManagerPackage("66f000000000000000000002", validDraft),
+    ).resolves.toEqual({ id: "package-id" });
+    expect(mocks.insertManagerPackage).toHaveBeenCalledWith(
+      "66f000000000000000000002",
+      expect.objectContaining({ publicationStatus: "draft", menuItems: [] }),
+    );
+    expect(
+      mocks.insertManagerPackage.mock.calls[0][1].categoryId,
+    ).toBeInstanceOf(ObjectId);
+  });
+
+  it("prevents publishing without package images and menu items", async () => {
+    mocks.findActivePackageCategory.mockResolvedValue({
+      _id: "66f000000000000000000001",
+    });
+    mocks.findOwnedPackageAssets.mockResolvedValue([]);
+
+    await expect(
+      createManagerPackage("66f000000000000000000002", {
+        ...validDraft,
+        publicationStatus: "published",
+      }),
+    ).rejects.toMatchObject({
+      code: "PACKAGE_INCOMPLETE",
+      statusCode: 400,
+    });
+    expect(mocks.insertManagerPackage).not.toHaveBeenCalled();
+  });
+
+  it("hides another manager's package from read and edit operations", async () => {
+    mocks.findManagerPackage.mockResolvedValue(null);
+
+    await expect(
+      getManagerPackage("66f000000000000000000002", "66f000000000000000000003"),
+    ).rejects.toMatchObject({ code: "PACKAGE_NOT_FOUND", statusCode: 404 });
+    await expect(
+      editManagerPackage(
+        "66f000000000000000000002",
+        "66f000000000000000000003",
+        validDraft,
+      ),
+    ).rejects.toMatchObject({ code: "PACKAGE_NOT_FOUND", statusCode: 404 });
+    expect(mocks.updateManagerPackage).not.toHaveBeenCalled();
+  });
+
+  it("rejects image content that does not match an allowed image signature", async () => {
+    mocks.isCloudinaryConfigured.mockReturnValue(true);
+
+    await expect(
+      uploadManagerPackageImage("66f000000000000000000002", {
+        buffer: Buffer.from("not an image"),
+        mimetype: "image/png",
+        size: 12,
+      }),
+    ).rejects.toMatchObject({
+      code: "UNSUPPORTED_IMAGE_TYPE",
+      statusCode: 415,
+    });
+    expect(mocks.uploadPackageImage).not.toHaveBeenCalled();
+    expect(mocks.insertPackageAsset).not.toHaveBeenCalled();
+  });
+
+  it("does not record an asset when Cloudinary upload fails", async () => {
+    mocks.isCloudinaryConfigured.mockReturnValue(true);
+    mocks.uploadPackageImage.mockRejectedValue(
+      new AppError(502, "IMAGE_UPLOAD_FAILED", "Upload failed."),
+    );
+    const onePixelPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0y8AAAAASUVORK5CYII=",
+      "base64",
+    );
+
+    await expect(
+      uploadManagerPackageImage("66f000000000000000000002", {
+        buffer: onePixelPng,
+        mimetype: "image/png",
+        size: onePixelPng.length,
+      }),
+    ).rejects.toMatchObject({ code: "IMAGE_UPLOAD_FAILED" });
+    expect(mocks.insertPackageAsset).not.toHaveBeenCalled();
+  });
+
+  it("records the authenticated owner and Cloudinary metadata after upload", async () => {
+    mocks.isCloudinaryConfigured.mockReturnValue(true);
+    mocks.uploadPackageImage.mockResolvedValue({
+      publicId:
+        "caterpro/packages/66f000000000000000000002/8d4edb36-5d6e-4e16-a3df-2ca68f193856",
+      url: "https://res.cloudinary.com/caterpro/image/upload/example.png",
+      width: 1,
+      height: 1,
+      format: "png",
+    });
+    const onePixelPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0y8AAAAASUVORK5CYII=",
+      "base64",
+    );
+
+    await expect(
+      uploadManagerPackageImage("66f000000000000000000002", {
+        buffer: onePixelPng,
+        mimetype: "image/png",
+        size: onePixelPng.length,
+      }),
+    ).resolves.toMatchObject({
+      publicId:
+        "caterpro/packages/66f000000000000000000002/8d4edb36-5d6e-4e16-a3df-2ca68f193856",
+      width: 1,
+      format: "png",
+    });
+    expect(mocks.insertPackageAsset).toHaveBeenCalledWith(
+      expect.objectContaining({
+        managerId: "66f000000000000000000002",
+        width: 1,
+        height: 1,
+      }),
+    );
+  });
+});

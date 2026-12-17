@@ -1,0 +1,374 @@
+import { randomUUID } from "node:crypto";
+import { fileTypeFromBuffer } from "file-type";
+import { Decimal128 } from "mongodb";
+import { env } from "../../config/env.js";
+import { AppError } from "../../utils/app-error.js";
+import { toObjectId } from "../../utils/object-id.js";
+import {
+  deletePackageImage,
+  isCloudinaryConfigured,
+  uploadPackageImage,
+} from "../../services/cloudinary.js";
+import {
+  archiveManagerPackage,
+  findActivePackageCategory,
+  findPackageForAdmin,
+  findManagerPackage,
+  findOwnedPackageAssets,
+  findPublishedPackageById,
+  findUnreferencedPackageAssets,
+  insertManagerPackage,
+  insertPackageAsset,
+  listAdminPackages,
+  listManagerPackages,
+  removePackageAsset,
+  updateManagerPackage,
+  updateManagerPackageStatus,
+  updateAdminPackageStatus,
+  listPublishedPackages,
+} from "./packages.repository.js";
+
+const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MANAGER_ASSET_ID = /^caterpro\/packages\/([a-f\d]{24})\/[a-f\d-]{36}$/i;
+
+function assertOwnedAssetId(managerId, publicId) {
+  const match = MANAGER_ASSET_ID.exec(publicId);
+  if (!match || match[1].toLowerCase() !== managerId.toLowerCase()) {
+    throw new AppError(
+      400,
+      "INVALID_IMAGE",
+      "One or more images do not belong to your account.",
+    );
+  }
+}
+
+function packageAssetReferences(input) {
+  return [
+    ...input.images.map(({ publicId }) => publicId),
+    ...input.menuItems
+      .map(({ imagePublicId, image }) => imagePublicId ?? image?.publicId)
+      .filter(Boolean),
+  ];
+}
+
+async function resolvePackageInput(managerId, input) {
+  const publicIds = [...new Set(packageAssetReferences(input))];
+  publicIds.forEach((publicId) => assertOwnedAssetId(managerId, publicId));
+  const assets = await findOwnedPackageAssets(managerId, publicIds);
+  if (assets.length !== publicIds.length) {
+    throw new AppError(
+      400,
+      "IMAGE_NOT_FOUND",
+      "One or more images are no longer available.",
+    );
+  }
+  const assetsById = new Map(assets.map((asset) => [asset.publicId, asset]));
+  const slugBase = input.name
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 70);
+
+  return {
+    name: input.name,
+    slug: `${slugBase || "package"}-${randomUUID().slice(0, 8)}`,
+    description: input.description,
+    categoryId: toObjectId(input.categoryId, "categoryId"),
+    pricePerPerson: Decimal128.fromString(input.pricePerPerson),
+    minGuestCount: input.minGuestCount,
+    images: input.images.map(({ publicId, sortOrder }) => {
+      const asset = assetsById.get(publicId);
+      return {
+        publicId: asset.publicId,
+        url: asset.url,
+        width: asset.width,
+        height: asset.height,
+        sortOrder,
+      };
+    }),
+    menuItems: input.menuItems.map((item) => ({
+      name: item.name,
+      description: item.description,
+      category: item.category,
+      image: item.imagePublicId
+        ? (() => {
+            const asset = assetsById.get(item.imagePublicId);
+            return {
+              publicId: asset.publicId,
+              url: asset.url,
+              width: asset.width,
+              height: asset.height,
+            };
+          })()
+        : null,
+      sortOrder: item.sortOrder,
+    })),
+    additionalInformation: input.additionalInformation,
+    publicationStatus: input.publicationStatus,
+  };
+}
+
+function assertPublishable(packageData, category) {
+  if (
+    !category ||
+    packageData.name.length < 2 ||
+    packageData.description.length < 10 ||
+    !packageData.pricePerPerson ||
+    Number(packageData.pricePerPerson.toString()) <= 0 ||
+    packageData.minGuestCount < 1 ||
+    packageData.images.length === 0 ||
+    packageData.menuItems.length === 0
+  ) {
+    throw new AppError(
+      400,
+      "PACKAGE_INCOMPLETE",
+      "Add a category, valid details, at least one package image, and one menu item before publishing.",
+    );
+  }
+}
+
+async function cleanupUnusedAssets(managerId, publicIds) {
+  const candidates = await findUnreferencedPackageAssets(managerId, publicIds);
+  for (const asset of candidates) {
+    await deletePackageImage(asset.publicId);
+    await removePackageAsset(managerId, asset.publicId);
+  }
+  return candidates.length;
+}
+
+export async function uploadManagerPackageImage(managerId, file) {
+  if (!isCloudinaryConfigured()) {
+    throw new AppError(
+      503,
+      "IMAGE_STORAGE_UNAVAILABLE",
+      "Image storage is not configured.",
+    );
+  }
+  if (!file?.buffer || file.size > env.CLOUDINARY_UPLOAD_MAX_BYTES) {
+    throw new AppError(
+      413,
+      "IMAGE_TOO_LARGE",
+      "Images must be within the configured upload size limit.",
+    );
+  }
+  if (!IMAGE_TYPES.has(file.mimetype)) {
+    throw new AppError(
+      415,
+      "UNSUPPORTED_IMAGE_TYPE",
+      "Upload a JPEG, PNG, or WebP image.",
+    );
+  }
+
+  const detectedType = await fileTypeFromBuffer(file.buffer);
+  if (!detectedType || !IMAGE_TYPES.has(detectedType.mime)) {
+    throw new AppError(
+      415,
+      "UNSUPPORTED_IMAGE_TYPE",
+      "The uploaded file is not a supported image.",
+    );
+  }
+  if (detectedType.mime !== file.mimetype) {
+    throw new AppError(
+      415,
+      "IMAGE_TYPE_MISMATCH",
+      "The image content does not match its declared file type.",
+    );
+  }
+
+  const image = await uploadPackageImage(file.buffer, managerId);
+  const asset = {
+    ...image,
+    managerId,
+    createdAt: new Date(),
+  };
+  try {
+    await insertPackageAsset(asset);
+  } catch (error) {
+    try {
+      await deletePackageImage(image.publicId);
+    } catch {
+      throw new AppError(
+        502,
+        "IMAGE_UPLOAD_ROLLBACK_FAILED",
+        "The image upload could not be recorded or safely rolled back.",
+      );
+    }
+    throw error;
+  }
+
+  return {
+    publicId: image.publicId,
+    url: image.url,
+    width: image.width,
+    height: image.height,
+    format: image.format,
+  };
+}
+
+export async function searchPublicPackages(query) {
+  return listPublishedPackages(query);
+}
+
+export async function searchFeaturedPackages(query) {
+  return listPublishedPackages(query, { featuredOnly: true });
+}
+
+export async function getPublicPackage(packageId) {
+  const packageDocument = await findPublishedPackageById(packageId);
+  if (!packageDocument) {
+    throw new AppError(404, "PACKAGE_NOT_FOUND", "The package was not found.");
+  }
+  return packageDocument;
+}
+
+export async function createManagerPackage(managerId, input) {
+  const category = await findActivePackageCategory(input.categoryId);
+  if (!category) {
+    throw new AppError(
+      400,
+      "INVALID_CATEGORY",
+      "Select an active package category.",
+    );
+  }
+  const packageData = await resolvePackageInput(managerId, input);
+  if (input.publicationStatus === "published") {
+    assertPublishable(packageData, category);
+  }
+  return insertManagerPackage(managerId, packageData);
+}
+
+export async function searchManagerPackages(managerId, query) {
+  return listManagerPackages(managerId, query);
+}
+
+export async function searchAdminPackages(query) {
+  return listAdminPackages(query);
+}
+
+export async function moderatePackageStatus(packageId, status) {
+  const packageDocument = await findPackageForAdmin(packageId);
+  if (!packageDocument) {
+    throw new AppError(404, "PACKAGE_NOT_FOUND", "The package was not found.");
+  }
+  if (status === "published") {
+    if (!packageDocument.category?.id) {
+      throw new AppError(
+        400,
+        "INVALID_CATEGORY",
+        "The package must have an active category before publishing.",
+      );
+    }
+    const category = await findActivePackageCategory(
+      packageDocument.category.id,
+    );
+    assertPublishable(packageDocument, category);
+  }
+  const updated = await updateAdminPackageStatus(packageId, status);
+  if (!updated) {
+    throw new AppError(404, "PACKAGE_NOT_FOUND", "The package was not found.");
+  }
+  return updated;
+}
+
+export async function getManagerPackage(managerId, packageId) {
+  const packageDocument = await findManagerPackage(managerId, packageId);
+  if (!packageDocument) {
+    throw new AppError(404, "PACKAGE_NOT_FOUND", "The package was not found.");
+  }
+  return packageDocument;
+}
+
+export async function editManagerPackage(managerId, packageId, input) {
+  const current = await findManagerPackage(managerId, packageId);
+  if (!current) {
+    throw new AppError(404, "PACKAGE_NOT_FOUND", "The package was not found.");
+  }
+  if (current.publicationStatus === "archived") {
+    throw new AppError(
+      409,
+      "PACKAGE_ARCHIVED",
+      "Archived packages cannot be edited.",
+    );
+  }
+
+  const category = await findActivePackageCategory(input.categoryId);
+  if (!category) {
+    throw new AppError(
+      400,
+      "INVALID_CATEGORY",
+      "Select an active package category.",
+    );
+  }
+  const packageData = await resolvePackageInput(managerId, input);
+  packageData.publicationStatus = current.publicationStatus;
+  if (packageData.publicationStatus === "published") {
+    assertPublishable(packageData, category);
+  }
+  const updated = await updateManagerPackage(managerId, packageId, packageData);
+  if (!updated) {
+    throw new AppError(404, "PACKAGE_NOT_FOUND", "The package was not found.");
+  }
+
+  try {
+    await cleanupUnusedAssets(
+      managerId,
+      packageAssetReferences(current).filter(
+        (publicId) => !packageAssetReferences(input).includes(publicId),
+      ),
+    );
+  } catch {
+    throw new AppError(
+      502,
+      "PACKAGE_SAVED_IMAGE_CLEANUP_FAILED",
+      "The package was updated, but removed images could not be cleaned up.",
+    );
+  }
+  return updated;
+}
+
+export async function changeManagerPackageStatus(managerId, packageId, status) {
+  const current = await findManagerPackage(managerId, packageId);
+  if (!current) {
+    throw new AppError(404, "PACKAGE_NOT_FOUND", "The package was not found.");
+  }
+  if (current.publicationStatus === "archived") {
+    throw new AppError(
+      409,
+      "PACKAGE_ARCHIVED",
+      "Archived packages cannot change status.",
+    );
+  }
+  if (status === "archived") {
+    return archiveManagerPackage(managerId, packageId);
+  }
+  if (status === current.publicationStatus) return current;
+
+  if (status === "published") {
+    if (!current.category?.id) {
+      throw new AppError(
+        400,
+        "INVALID_CATEGORY",
+        "Select an active package category.",
+      );
+    }
+    const category = await findActivePackageCategory(current.category.id);
+    assertPublishable(current, category);
+  }
+  const updated = await updateManagerPackageStatus(
+    managerId,
+    packageId,
+    status,
+  );
+  if (!updated) {
+    throw new AppError(404, "PACKAGE_NOT_FOUND", "The package was not found.");
+  }
+  return updated;
+}
+
+export async function removeUnusedManagerPackageImages(managerId, publicIds) {
+  publicIds.forEach((publicId) => assertOwnedAssetId(managerId, publicId));
+  const deleted = await cleanupUnusedAssets(managerId, publicIds);
+  return { deleted };
+}

@@ -14,7 +14,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   fetchPublicCategories,
-  fetchPublicPackages,
+  fetchPublicFeaturedPackages,
   isCloudinaryImage,
 } from "./api";
 import { PackageCard } from "./package-card";
@@ -114,11 +114,10 @@ function FeaturedPackages() {
   const featured = useQuery({
     queryKey: ["featured-public-packages"],
     queryFn: ({ signal }) =>
-      fetchPublicPackages("sort=featured&page=1&limit=12", signal),
+      fetchPublicFeaturedPackages("page=1&limit=12", signal),
   });
 
-  const featuredPackages =
-    featured.data?.data.filter((packageItem) => packageItem.isFeatured) ?? [];
+  const featuredPackages = featured.data?.data ?? [];
 
   return (
     <section className="py-section">

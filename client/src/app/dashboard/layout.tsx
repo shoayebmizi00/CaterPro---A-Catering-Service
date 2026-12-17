@@ -2,9 +2,12 @@
 
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
 import { ApiRequestError, apiRequest } from "@/lib/api-client";
 import { DashboardContainer } from "@/components/layout/containers";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { authClient } from "@/lib/auth-client";
 
 interface CurrentUser {
@@ -17,6 +20,7 @@ interface CurrentUser {
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { data: session, isPending } = authClient.useSession();
   const sessionUserId = session?.user.id;
   const [result, setResult] = useState<{
@@ -87,6 +91,25 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   if (!currentResult.user) return null;
 
+  if (
+    pathname.startsWith("/dashboard/manager") &&
+    currentResult.user.role !== "manager"
+  ) {
+    return (
+      <DashboardContainer className="flex flex-1 items-center justify-center">
+        <section className="border-border w-full max-w-lg rounded-xl border p-6">
+          <h1 className="text-xl font-semibold">Manager access required</h1>
+          <p
+            className="text-muted-foreground mt-2 text-sm leading-6"
+            role="alert"
+          >
+            Package management is available only to active Catering Managers.
+          </p>
+        </section>
+      </DashboardContainer>
+    );
+  }
+
   return (
     <DashboardContainer className="flex-1">
       <div className="border-border flex flex-wrap items-end justify-between gap-4 border-b pb-6">
@@ -96,9 +119,19 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             Welcome, {currentResult.user.name}
           </h1>
         </div>
-        <span className="bg-muted text-muted-foreground rounded-full px-3 py-1 text-xs font-medium capitalize">
-          {currentResult.user.role}
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="bg-muted text-muted-foreground rounded-full px-3 py-1 text-xs font-medium capitalize">
+            {currentResult.user.role}
+          </span>
+          {currentResult.user.role === "manager" && (
+            <Link
+              href="/dashboard/manager/packages"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              Manage packages
+            </Link>
+          )}
+        </div>
       </div>
       <div className="py-8">{children}</div>
     </DashboardContainer>

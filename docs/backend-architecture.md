@@ -47,12 +47,13 @@ server/
         users.service.js
         users.repository.js
         users.validation.js
-      public-catalog/
-        public-catalog.routes.js
-        public-catalog.controller.js
-        public-catalog.service.js
-        public-catalog.repository.js
-        public-catalog.validation.js
+      packages/
+        packages.routes.js
+        packages.controller.js
+        packages.service.js
+        packages.repository.js
+        packages.validation.js
+        package-upload.middleware.js
       contact/
         contact.routes.js
         contact.controller.js
@@ -66,6 +67,7 @@ server/
         <business-module>.repository.js
         <business-module>.validation.js
     services/
+      cloudinary.js
       health.service.js
     routes/
       health.routes.js
@@ -85,9 +87,10 @@ server/
     bootstrap-admin.js
 ```
 
-Authentication, Admin role management, read-only public catalog endpoints, and
-Admin-reviewed contact/newsletter endpoints are implemented. Booking, payment,
-package writes, and other business modules remain out of scope here.
+Authentication, Admin role management, public catalog discovery, manager
+package/menu management, Cloudinary image storage, and Admin package moderation
+are implemented. Booking, payment, and other business modules remain out of
+scope here.
 
 ## 3. Express application boundaries
 
@@ -200,31 +203,49 @@ access. It provides:
 - validated collection-name access;
 - one shared database handle for repositories.
 
-Business repositories will own:
+Business repositories own:
 
 - query-specific reads/writes and indexes;
 - transaction support when available;
 - read/write concern configuration;
 - atomic state updates.
 
-Likely collections:
+Implemented collections:
 
 - BetterAuth-managed users, sessions, accounts, verifications, and JWKS.
-- `roles` or role fields only through authorized logic.
-- `cateringProfiles`.
 - `categories`.
 - `packages`.
-- `menus` or embedded menu documents.
+- `packageAssets`.
+- embedded package menu documents.
+- `contact_messages`.
+- `newsletter_subscriptions`.
+
+Planned collections:
+
 - `bookings`.
-- `bookingStatusHistory`.
-- `paymentSessions`.
-- `paymentTransactions`.
+- `payments`.
 - `notifications`.
 - `auditLogs`.
 
 Field names and exact schema are defined in `docs/database-design.md`. Database
-validation and business indexes are added with their corresponding modules;
-the foundation has no business indexes registered yet.
+validation and business indexes are added with their corresponding modules.
+
+## 7. Package lifecycle and image uploads
+
+The package repository is shared by public catalog reads and manager/admin
+package APIs, so package indexes are registered once. Manager reads, edits,
+status updates, and archival include the authenticated manager ID in their
+MongoDB filter. Editing a package writes only to `packages`; booking snapshots
+are immutable and untouched.
+
+Image uploads use route-local Multer memory storage with a configured byte
+limit, JPEG/PNG/WebP MIME and file-signature checks, then a server-side
+Cloudinary upload. Successful assets are registered in `packageAssets` with
+their owner, public ID, URL, and dimensions. Package bodies reference those
+registered IDs rather than submitting arbitrary URLs. Image cleanup checks
+that no package, menu, or historical booking snapshot references the asset
+before deleting it from Cloudinary. Cloudinary credentials are server-only;
+without them the API returns `IMAGE_STORAGE_UNAVAILABLE`.
 
 ## 8. Implemented API and authentication conventions
 
@@ -271,11 +292,9 @@ Payment attempt transitions (in `payments`):
 - Browser redirects do not mutate state.
 - Verified callback updates the payment record and booking-level Paid state atomically and idempotently.
 
-Package transitions:
-
-- Draft -> Published.
-- Published -> Archived.
-- Draft may be Archived if assignment rules permit.
+Manager package transitions: Draft <-> Published; Draft/Published -> Archived.
+Archived packages are terminal for Managers. Admin moderation is separate and
+may return an archived package to Draft or Published after validation.
 
 ## 10. External integrations
 
@@ -308,7 +327,7 @@ Package transitions:
 
 ### Cloudinary
 
-- signed upload from server.
+- Server-proxied buffered upload from the authenticated Manager.
 - image type and size validation.
 - server-only API credentials.
 - deletion and public ID ownership handling.

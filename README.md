@@ -31,6 +31,12 @@ npm install
 
 The root `.env` contains backend settings and is ignored by Git. Update `MONGODB_URI` for a local MongoDB or development Atlas cluster. The client environment file contains only a public API base URL.
 
+Manager package image uploads require `CLOUDINARY_CLOUD_NAME`,
+`CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the root `.env`. The API
+can start without these optional integration values, but image upload requests
+will return an explicit unavailable response until configured. Never put these
+credentials in the client environment.
+
 ## Run the applications
 
 Run each app in its own terminal from the repository root.
@@ -79,4 +85,9 @@ npm test
 
 ## Current scope
 
-This phase initializes project infrastructure only. Business modules, authentication flows, and application features are not implemented yet. See the [docs](./docs/) folder for approved requirements and design documents.
+The current implementation includes BetterAuth authentication, public
+category/package discovery, manager-owned package and menu management,
+Cloudinary image uploads, Admin package moderation, and contact/newsletter
+submission storage. Booking, payment, notification, analytics, and AI business
+modules remain unimplemented. See the [docs](./docs/) folder for current API,
+architecture, and data contracts.
