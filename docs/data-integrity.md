@@ -177,6 +177,14 @@ Validation is a defense-in-depth layer and not a replacement for Zod and service
 
 ## 11. Archival and deletion
 
+### Public contact and newsletter records
+
+- Contact messages contain personal information and must be readable only by Admins.
+- Store message content as plain text, validate lengths, and do not log it.
+- Newsletter subscriptions require explicit consent; store the consent timestamp and version.
+- Do not send campaigns from the subscription endpoint.
+- Do not configure TTL deletion until a retention policy is approved.
+
 ### Categories
 
 - set `isActive: false`;

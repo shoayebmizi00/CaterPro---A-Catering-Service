@@ -140,6 +140,20 @@ Required server configuration:
 
 Public Next.js variables must contain only safe values. Secrets must never use a `NEXT_PUBLIC_` prefix.
 
+The public website also uses:
+
+- `NEXT_PUBLIC_API_BASE_URL`: the Express `/api/v1` base URL.
+- `NEXT_PUBLIC_SITE_URL`: the canonical HTTPS origin used for metadata and the
+  sitemap in production. Sitemap entries are omitted if it is not configured.
+- `NEXT_PUBLIC_INSTAGRAM_URL`, `NEXT_PUBLIC_FACEBOOK_URL`, and
+  `NEXT_PUBLIC_LINKEDIN_URL`: optional verified HTTPS links; unset links are not
+  rendered.
+
+Contact submissions and explicit newsletter subscriptions are stored in
+MongoDB for Admin review. These endpoints do not send email or newsletter
+campaigns; connect a delivery provider and define retention/unsubscribe policy
+before enabling outbound messaging.
+
 ## 8. CI/CD
 
 Minimum pipeline:

@@ -1,11 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowUpRight, Menu, Sprout } from "lucide-react";
+import {
+  ArrowUpRight,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Sprout,
+} from "lucide-react";
 import { toast } from "sonner";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Sheet,
   SheetContent,
@@ -17,8 +32,27 @@ import {
 import { cn } from "@/lib/utils";
 import { authClient } from "@/lib/auth-client";
 
+const navigationLinks = [
+  { href: "/", label: "Home" },
+  { href: "/packages", label: "Catering Services" },
+  { href: "/about", label: "About Us" },
+  { href: "/contact", label: "Contact" },
+];
+
+function initials(name: string | undefined) {
+  return (
+    name
+      ?.trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || "CP"
+  );
+}
+
 export function AuthNavbar() {
   const router = useRouter();
+  const pathname = usePathname();
   const { data: session, isPending } = authClient.useSession();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -42,6 +76,70 @@ export function AuthNavbar() {
     }
   }
 
+  function renderNavigationLinks(mobile = false) {
+    return navigationLinks.map(({ href, label }) => {
+      const active =
+        pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+      return (
+        <Link
+          key={href}
+          href={href}
+          aria-current={active ? "page" : undefined}
+          onClick={mobile ? () => setIsMenuOpen(false) : undefined}
+          className={cn(
+            mobile
+              ? "hover:bg-muted rounded-xl px-3 py-3 text-sm transition-colors"
+              : "text-muted-foreground hover:text-foreground text-sm transition-colors",
+            active && "text-brand-forest font-medium",
+          )}
+        >
+          {label}
+        </Link>
+      );
+    });
+  }
+
+  function accountMenu() {
+    if (!session) return null;
+
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={`Open account menu for ${session.user.name}`}
+          className="focus-visible:ring-ring rounded-full outline-none focus-visible:ring-3"
+        >
+          <Avatar size="default">
+            {session.user.image && (
+              <AvatarImage
+                src={session.user.image}
+                alt=""
+                referrerPolicy="no-referrer"
+              />
+            )}
+            <AvatarFallback>{initials(session.user.name)}</AvatarFallback>
+          </Avatar>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-60">
+          <DropdownMenuLabel>
+            <span className="block truncate">{session.user.name}</span>
+            <span className="text-muted-foreground block truncate text-xs font-normal">
+              {session.user.email}
+            </span>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem render={<Link href="/dashboard" />}>
+            <LayoutDashboard aria-hidden="true" />
+            Dashboard
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={isSigningOut} onClick={signOut}>
+            <LogOut aria-hidden="true" />
+            {isSigningOut ? "Signing out…" : "Sign out"}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
   return (
     <header className="border-border/80 bg-background/90 sticky top-0 z-40 border-b backdrop-blur-xl">
       <nav
@@ -62,24 +160,13 @@ export function AuthNavbar() {
           </span>
         </Link>
 
-        <div className="hidden items-center gap-7 md:flex">
-          <Link
-            href="/#our-approach"
-            className="text-muted-foreground hover:text-foreground text-sm transition-colors"
-          >
-            Our approach
-          </Link>
-          <Link
-            href="/design-system"
-            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm transition-colors"
-          >
-            Design guide <ArrowUpRight aria-hidden="true" size={13} />
-          </Link>
+        <div className="hidden items-center gap-6 lg:flex">
+          {renderNavigationLinks()}
         </div>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2 lg:flex">
           {isPending ? (
-            <span className="text-muted-foreground text-sm" role="status">
+            <span className="text-muted-foreground px-2 text-sm" role="status">
               Checking session…
             </span>
           ) : session ? (
@@ -91,17 +178,9 @@ export function AuthNavbar() {
                 className={buttonVariants({ variant: "outline", size: "sm" })}
                 href="/dashboard"
               >
-                Workspace
+                Dashboard
               </Link>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={isSigningOut}
-                onClick={signOut}
-              >
-                {isSigningOut ? "Signing out…" : "Sign out"}
-              </Button>
+              {accountMenu()}
             </>
           ) : (
             <>
@@ -109,22 +188,23 @@ export function AuthNavbar() {
                 className={buttonVariants({ variant: "ghost", size: "sm" })}
                 href="/login"
               >
-                Sign in
+                Login
               </Link>
               <Link className={buttonVariants({ size: "sm" })} href="/register">
-                Create an account
+                Register
               </Link>
             </>
           )}
         </div>
 
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
+          {!isPending && session && accountMenu()}
           {!isPending && !session && (
             <Link
               className={buttonVariants({ variant: "ghost", size: "sm" })}
               href="/login"
             >
-              Sign in
+              Login
             </Link>
           )}
           <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
@@ -144,49 +224,43 @@ export function AuthNavbar() {
                 </SheetDescription>
               </SheetHeader>
               <nav aria-label="Mobile navigation" className="grid gap-2">
-                <Link
-                  className="hover:bg-muted rounded-xl px-3 py-3 text-sm transition-colors"
-                  href="/#our-approach"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  Our approach
-                </Link>
-                <Link
-                  className="hover:bg-muted rounded-xl px-3 py-3 text-sm transition-colors"
-                  href="/design-system"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  Design guide
-                </Link>
-                {session ? (
-                  <>
-                    <Link
-                      className="hover:bg-muted rounded-xl px-3 py-3 text-sm transition-colors"
-                      href="/dashboard"
-                      onClick={() => setIsMenuOpen(false)}
-                    >
-                      Workspace
-                    </Link>
-                    <Button
-                      className="mt-2 w-full"
-                      disabled={isSigningOut}
-                      onClick={signOut}
-                      type="button"
-                      variant="outline"
-                    >
-                      {isSigningOut ? "Signing out…" : "Sign out"}
-                    </Button>
-                  </>
+                {renderNavigationLinks(true)}
+                {isPending ? (
+                  <p
+                    className="text-muted-foreground px-3 py-3 text-sm"
+                    role="status"
+                  >
+                    Checking session…
+                  </p>
+                ) : session ? (
+                  <Button
+                    className="mt-2 w-full"
+                    disabled={isSigningOut}
+                    onClick={signOut}
+                    type="button"
+                    variant="outline"
+                  >
+                    {isSigningOut ? "Signing out…" : "Sign out"}
+                  </Button>
                 ) : (
                   <Link
                     className={cn(buttonVariants(), "mt-2 w-full")}
                     href="/register"
                     onClick={() => setIsMenuOpen(false)}
                   >
-                    Create an account
+                    Register
                   </Link>
                 )}
               </nav>
+              <div className="text-muted-foreground mt-7 border-t pt-5 text-xs">
+                <Link
+                  href="/design-system"
+                  className="inline-flex items-center gap-1"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  Design guide <ArrowUpRight aria-hidden="true" size={13} />
+                </Link>
+              </div>
             </SheetContent>
           </Sheet>
         </div>

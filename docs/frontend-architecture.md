@@ -132,13 +132,17 @@ Each feature module should contain:
 ## 6. API service layer
 
 - Central base URL and server-origin configuration.
-- Credential and JWT Bearer transport.
+- Credential and JWT Bearer transport for private APIs; credential-free
+  requests for public APIs.
 - Standard success/error parsing.
 - Request IDs.
 - Typed endpoints.
 - 401 handling and sign-out coordination.
 - 403 handling without exposing unauthorized resource details.
 - Retry only for safe/idempotent operations.
+- Public catalog/category queries use the public package/category routes.
+- Contact and newsletter submissions use validated public endpoints; forms
+  report persistence success only after the backend confirms it.
 
 The API layer must not calculate authoritative package totals or payment amounts.
 

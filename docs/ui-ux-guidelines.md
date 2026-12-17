@@ -119,11 +119,12 @@ and trigger once. Dialog content uses a restrained entrance transition.
 
 ## API and feedback
 
-Use the shared typed `apiRequest` function from `client/src/lib/api-client.ts`.
-It acquires the session JWT, sends Bearer-authenticated requests, passes through
-`AbortSignal`, parses CaterPro error envelopes, and surfaces network or
-authentication failures as typed errors. Do not fetch business APIs directly
-from feature components.
+Use the shared typed API functions from `client/src/lib/api-client.ts`.
+`apiRequest` acquires the session JWT for private routes; `publicApiRequest`
+does not attach credentials for public catalog, contact, or newsletter routes.
+Both pass through `AbortSignal`, parse CaterPro error envelopes, and surface
+network or authentication failures as typed errors. Do not fetch business APIs
+directly from feature components.
 
 Use Sonner for transient action feedback. Keep persistent errors inline with
 the affected content and provide a recovery path where possible.

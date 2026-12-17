@@ -47,6 +47,18 @@ server/
         users.service.js
         users.repository.js
         users.validation.js
+      public-catalog/
+        public-catalog.routes.js
+        public-catalog.controller.js
+        public-catalog.service.js
+        public-catalog.repository.js
+        public-catalog.validation.js
+      contact/
+        contact.routes.js
+        contact.controller.js
+        contact.service.js
+        contact.repository.js
+        contact.validation.js
       <business-module>/
         <business-module>.routes.js
         <business-module>.controller.js
@@ -73,8 +85,9 @@ server/
     bootstrap-admin.js
 ```
 
-The authentication and admin-role modules are implemented. Other business
-modules remain out of scope for this phase.
+Authentication, Admin role management, read-only public catalog endpoints, and
+Admin-reviewed contact/newsletter endpoints are implemented. Booking, payment,
+package writes, and other business modules remain out of scope here.
 
 ## 3. Express application boundaries
 
@@ -218,6 +231,11 @@ the foundation has no business indexes registered yet.
 - API prefix: `/api/v1`.
 - Success responses contain `success`, `message`, `data`, and `meta`.
 - Error responses contain `success`, `message`, and `errors`.
+- Public catalog endpoints expose only active categories and published
+  packages; filtering, sorting, and pagination run in MongoDB.
+- Public contact messages and explicitly consented newsletter subscriptions
+  are validated, rate limited, and stored for Admin review. The API does not
+  send email campaigns or imply an email response.
 - Zod request schemas are applied by the shared validation middleware, which
   stores parsed values under `request.validated`.
 - Shared helpers cover safe ObjectId conversion, pagination, and allowlisted

@@ -7,6 +7,7 @@ import {
 } from "next/font/google";
 import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/layout/site-footer";
+import { publicSiteUrl } from "@/lib/site-config";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -35,12 +36,25 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: publicSiteUrl ? new URL(publicSiteUrl) : undefined,
   title: {
     default: "CaterPro | Gather beautifully",
     template: "%s | CaterPro",
   },
   description:
     "Thoughtful catering for gatherings worth remembering. Discover a more considered way to plan your next event.",
+  openGraph: {
+    type: "website",
+    title: "CaterPro | Gather beautifully",
+    description:
+      "Thoughtful catering for gatherings worth remembering. Discover a more considered way to plan your next event.",
+    images: [
+      {
+        url: "https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=1200&h=630&q=85",
+        alt: "A beautifully set table ready for a gathering",
+      },
+    ],
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -49,11 +49,12 @@ TTL behavior must not be assumed for sessions unless explicitly verified for the
 
 | Index | Keys | Options | Query support |
 |---|---|---|---|
-| category/publication | `{ categoryId: 1, publicationStatus: 1, createdAt: -1 }` | non-unique | Public catalog category |
+| category/publication | `{ publicationStatus: 1, categoryId: 1, createdAt: -1 }` | non-unique | Public catalog category |
+| public newest | `{ publicationStatus: 1, createdAt: -1, _id: -1 }` | non-unique | Public package newest sort |
 | manager ownership | `{ managerId: 1, publicationStatus: 1, updatedAt: -1 }` | non-unique | Manager package dashboard |
 | unique package slug | `{ slug: 1 }` | `unique: true` | Public package lookup |
 | price range | `{ publicationStatus: 1, pricePerPerson: 1 }` | non-unique | Public price filtering |
-| featured/public catalog | `{ isFeatured: 1, publicationStatus: 1, createdAt: -1 }` | non-unique | Featured packages |
+| featured/public catalog | `{ publicationStatus: 1, isFeatured: -1, createdAt: -1 }` | non-unique | Featured packages |
 | text search | `{ name: "text", description: "text", "menuItems.name": "text" }` | non-unique | Package text search |
 
 The text index is optional if search requirements require Atlas Search or language-token support. It should not be assumed to replace advanced search requirements.
@@ -102,7 +103,18 @@ The exact partial unique index for active booking payments must exclude terminal
 
 Optional TTL should not delete notifications unless retention policy is approved.
 
-## 7. Pagination strategy
+## 7. Contact and newsletter indexes
+
+| Collection | Index | Keys | Options | Query support |
+|---|---|---|---|---|
+| `contact_messages` | Admin review queue | `{ status: 1, createdAt: -1 }` | non-unique | Paginated status filtering |
+| `newsletter_subscriptions` | unique subscriber email | `{ email: 1 }` | `unique: true` | Idempotent subscription upsert |
+| `newsletter_subscriptions` | Admin subscriber list | `{ status: 1, createdAt: -1 }` | non-unique | Paginated status filtering |
+
+Contact message and subscription email data must be accessible only to Admin
+queries. Do not add a TTL index until a retention policy is approved.
+
+## 8. Pagination strategy
 
 ### Cursor pagination
 
@@ -138,7 +150,7 @@ For public package catalog, sort by `createdAt` or featured position. Avoid `ski
 
 Offset pagination may be used only for small Admin tables or export workflows. It must cap page size.
 
-## 8. Search and filtering
+## 9. Search and filtering
 
 - Exact category filter: `categoryId`.
 - Exact publication filter: `publicationStatus`.
@@ -151,7 +163,7 @@ Offset pagination may be used only for small Admin tables or export workflows. I
 
 Atlas Search should be considered instead of MongoDB text index if search needs stemming, typo tolerance, highlights, or faceting.
 
-## 9. Analytics indexes
+## 10. Analytics indexes
 
 | Collection | Candidate index |
 |---|---|

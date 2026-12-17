@@ -20,6 +20,8 @@ BetterAuth collection names and fields must remain compatible with the installed
 | `bookings`      | CaterPro                            | Customer bookings and immutable snapshots          |
 | `payments`      | CaterPro                            | Gateway payment attempts and verified outcomes     |
 | `notifications` | CaterPro                            | In-app notification records                        |
+| `contact_messages` | CaterPro                         | Public enquiries for Admin review                   |
+| `newsletter_subscriptions` | CaterPro                    | Explicitly consented newsletter email subscriptions |
 
 The proposed custom model names `users`, `sessions`, `accounts`, and `verifications` match the assignment and are supported by BetterAuth custom table names. These names must be configured in BetterAuth rather than changed by application repositories after auth initialization.
 
@@ -563,7 +565,73 @@ Example:
 }
 ```
 
-## 14. Embedded versus referenced decisions
+## 14. `contact_messages`
+
+Public contact form submissions are stored as plain text and are readable only
+through Admin-authorized endpoints. Message content must never be copied into
+logs or public API responses.
+
+| Field       | BSON type | Requirement |
+| ----------- | --------- | ----------- |
+| `_id`       | ObjectId  | Generated on insert |
+| `name`      | string    | 2–100 characters |
+| `email`     | string    | Trimmed and lowercase |
+| `subject`   | string    | 3–120 characters |
+| `message`   | string    | 20–3000 characters; plain text |
+| `status`    | string    | `new`, `reviewed`, or `resolved`; defaults to `new` |
+| `createdAt` | Date      | Set on insert |
+| `updatedAt` | Date      | Updated on Admin status change |
+
+No IP address, user-agent, payment data, or HTML is stored. No TTL is applied;
+retention/deletion requires an approved policy.
+
+Example:
+
+```javascript
+{
+  _id: ObjectId("66f000000000000000000501"),
+  name: "Amina Rahman",
+  email: "amina@example.test",
+  subject: "Package question",
+  message: "Could you share more details about this catering package?",
+  status: "new",
+  createdAt: ISODate("2026-12-17T10:00:00Z"),
+  updatedAt: ISODate("2026-12-17T10:00:00Z")
+}
+```
+
+## 15. `newsletter_subscriptions`
+
+Newsletter records are created only after explicit consent. The current API
+stores and exposes subscriptions to Admins; it does not send email campaigns.
+An Admin may mark a record `unsubscribed`; the public endpoint reactivates a
+subscription only after another explicit consent submission.
+
+| Field         | BSON type | Requirement |
+| ------------- | --------- | ----------- |
+| `_id`         | ObjectId  | Generated on insert |
+| `email`       | string    | Trimmed, lowercase, unique |
+| `status`      | string    | `active` or `unsubscribed` |
+| `consentAt`   | Date      | Timestamp of explicit consent |
+| `consentVersion` | string | Version of the consent wording |
+| `createdAt`   | Date      | Set on first subscription |
+| `updatedAt`   | Date      | Updated on subscription changes |
+
+Example:
+
+```javascript
+{
+  _id: ObjectId("66f000000000000000000502"),
+  email: "reader@example.test",
+  status: "active",
+  consentAt: ISODate("2026-12-17T10:05:00Z"),
+  consentVersion: "v1",
+  createdAt: ISODate("2026-12-17T10:05:00Z"),
+  updatedAt: ISODate("2026-12-17T10:05:00Z")
+}
+```
+
+## 16. Embedded versus referenced decisions
 
 ### Embedded
 
@@ -584,7 +652,7 @@ Embeds are used when data belongs only to the parent and must remain historicall
 
 References are used for independently queried or owned resources and to avoid duplicating mutable identity data.
 
-## 15. Collection validation summary
+## 17. Collection validation summary
 
 Apply `$jsonSchema` validators with `validationLevel: "strict"` for application collections where feasible. Use `validationAction: "error"` for new writes and migrations.
 

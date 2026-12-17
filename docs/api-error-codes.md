@@ -83,6 +83,8 @@ All `/api/v1` errors use:
 | `DUPLICATE_PACKAGE_SLUG`     |  409 | Package slug conflicts under unique scope            |
 | `PACKAGE_OWNERSHIP_REQUIRED` |  403 | Caller is not the package owner                      |
 | `IMAGE_VALIDATION_FAILED`    |  422 | Image type, size, URL, or ownership invalid          |
+| `CONTACT_MESSAGE_NOT_FOUND`  |  404 | Contact submission does not exist                    |
+| `NEWSLETTER_SUBSCRIPTION_NOT_FOUND` | 404 | Newsletter subscription does not exist              |
 
 ## 6. Booking and event errors
 

@@ -6,11 +6,19 @@ interface ApiErrorDetail {
   message?: string;
 }
 
+export interface ApiSuccessEnvelope<T> {
+  success: true;
+  message?: string;
+  data: T;
+  meta: Record<string, unknown>;
+}
+
 type ApiEnvelope<T> =
   | {
       success: true;
       message?: string;
       data: T;
+      meta?: Record<string, unknown>;
       errors?: ApiErrorDetail[];
     }
   | {
@@ -30,33 +38,39 @@ export class ApiRequestError extends Error {
   }
 }
 
-export async function apiRequest<T>(
+async function requestApi<T>(
   path: string,
   init: RequestInit = {},
-): Promise<T> {
-  let tokenResult: Awaited<ReturnType<typeof authClient.token>>;
-  try {
-    tokenResult = await authClient.token();
-  } catch {
-    throw new ApiRequestError(
-      "The authentication service is temporarily unavailable.",
-      503,
-      "AUTHENTICATION_UNAVAILABLE",
-    );
-  }
-
-  const { data, error } = tokenResult;
-  if (error || !data?.token) {
-    throw new ApiRequestError(
-      "Your session has expired. Please sign in again.",
-      401,
-      "UNAUTHENTICATED",
-    );
-  }
-
+  authenticated: boolean,
+): Promise<ApiSuccessEnvelope<T>> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
-  headers.set("Authorization", `Bearer ${data.token}`);
+
+  if (authenticated) {
+    let tokenResult: Awaited<ReturnType<typeof authClient.token>>;
+    try {
+      tokenResult = await authClient.token();
+    } catch {
+      throw new ApiRequestError(
+        "The authentication service is temporarily unavailable.",
+        503,
+        "AUTHENTICATION_UNAVAILABLE",
+      );
+    }
+
+    const { data, error } = tokenResult;
+    if (error || !data?.token) {
+      throw new ApiRequestError(
+        "Your session has expired. Please sign in again.",
+        401,
+        "UNAUTHENTICATED",
+      );
+    }
+    headers.set("Authorization", `Bearer ${data.token}`);
+  } else {
+    headers.delete("Authorization");
+  }
+
   if (init.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -110,5 +124,25 @@ export async function apiRequest<T>(
     );
   }
 
-  return envelope.data;
+  return {
+    success: true,
+    message: envelope.message,
+    data: envelope.data,
+    meta: envelope.meta ?? {},
+  };
+}
+
+export async function apiRequest<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const response = await requestApi<T>(path, init, true);
+  return response.data;
+}
+
+export function publicApiRequest<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<ApiSuccessEnvelope<T>> {
+  return requestApi<T>(path, init, false);
 }

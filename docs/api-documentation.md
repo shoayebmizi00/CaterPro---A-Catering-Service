@@ -198,6 +198,66 @@ GET /api/v1/packages?q=wedding&categoryId=66f000000000000000000001&minPrice=1000
 - **Success data:** package detail including embedded menu items and public manager profile.
 - **Possible errors:** `VALIDATION_ERROR`, `PACKAGE_NOT_FOUND`, `FORBIDDEN`.
 
+## 6.1 Public contact and newsletter
+
+### POST `/api/v1/contact`
+
+- **Roles/auth:** Public; no authentication required.
+- **Rate limit:** 5 submissions per client IP per 15 minutes.
+- **Body:**
+
+```json
+{
+  "name": "Amina Rahman",
+  "email": "amina@example.test",
+  "subject": "Package question",
+  "message": "Could you share more details about this catering package?"
+}
+```
+
+- **Validation:** strict allowlist; name 2–100 characters, valid email, subject 3–120 characters, message 20–3000 characters. The API trims text and lowercases email.
+- **Behavior:** stores a new contact message for Admin review. It does not send email or promise a response time.
+- **Success data:** `{ "id": "..." }`.
+- **Possible errors:** `VALIDATION_ERROR`, `RATE_LIMITED`, `DATABASE_UNAVAILABLE`, `INTERNAL_ERROR`.
+
+### GET `/api/v1/admin/contact-messages`
+
+- **Roles/auth:** Admin; authentication required.
+- **Query:** `page`, `limit` (maximum 100), optional `status` (`new|reviewed|resolved`).
+- **Success data:** safe contact fields and message text, paginated in `meta`.
+- **Possible errors:** `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `DATABASE_UNAVAILABLE`.
+
+### PATCH `/api/v1/admin/contact-messages/:messageId/status`
+
+- **Roles/auth:** Admin; authentication required.
+- **Body:** `{ "status": "reviewed" }` (allowed values: `new|reviewed|resolved`).
+- **Validation:** strict body allowlist and valid ObjectId.
+- **Possible errors:** `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `CONTACT_MESSAGE_NOT_FOUND`.
+
+### POST `/api/v1/newsletter`
+
+- **Roles/auth:** Public; no authentication required.
+- **Rate limit:** 5 submissions per client IP per 15 minutes.
+- **Body:** `{ "email": "reader@example.test", "consent": true }`.
+- **Validation:** valid email and explicit `consent: true`; unknown fields rejected.
+- **Behavior:** records or reactivates the email subscription. No newsletter email is sent by this endpoint.
+- **Success data:** `{ "subscribed": true }`.
+- **Possible errors:** `VALIDATION_ERROR`, `RATE_LIMITED`, `DATABASE_UNAVAILABLE`.
+
+### GET `/api/v1/admin/newsletter-subscriptions`
+
+- **Roles/auth:** Admin; authentication required.
+- **Query:** `page`, `limit` (maximum 100), optional `status` (`active|unsubscribed`).
+- **Success data:** subscription email, status, and timestamps; paginated in `meta`.
+- **Possible errors:** `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `DATABASE_UNAVAILABLE`.
+
+### PATCH `/api/v1/admin/newsletter-subscriptions/:subscriptionId/status`
+
+- **Roles/auth:** Admin; authentication required.
+- **Body:** `{ "status": "unsubscribed" }` (allowed values: `active|unsubscribed`).
+- **Validation:** strict body allowlist and valid ObjectId.
+- **Possible errors:** `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `NEWSLETTER_SUBSCRIPTION_NOT_FOUND`.
+
 ## 7. Current user and profiles
 
 ### GET `/api/v1/auth/me`

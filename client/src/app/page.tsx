@@ -1,42 +1,88 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowDown,
   ArrowRight,
+  CalendarDays,
   Check,
-  Heart,
+  ClipboardList,
+  CreditCard,
   Leaf,
-  Sparkles,
+  ShieldCheck,
+  UsersRound,
 } from "lucide-react";
-import { PageContainer, ResponsiveGrid } from "@/components/layout/containers";
+import {
+  PageContainer,
+  ResponsiveGrid,
+  SectionHeader,
+} from "@/components/layout/containers";
 import { Reveal } from "@/components/motion/reveal";
+import { CatalogSections } from "@/features/public-catalog/catalog-sections";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-const imageStyle = {
-  backgroundImage:
-    "linear-gradient(180deg, rgb(20 39 30 / 4%) 28%, rgb(20 39 30 / 64%) 100%), url('https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=1600&q=85')",
-};
+const heroImage =
+  "https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=1800&q=85";
 
-const principles = [
+const journey = [
   {
-    icon: Leaf,
-    title: "Rooted in good food",
+    icon: ClipboardList,
+    title: "Explore packages",
     description:
-      "A thoughtful menu sets the tone long before the first toast is made.",
+      "Compare published menus, guest minimums and clear per-person prices.",
   },
   {
-    icon: Heart,
-    title: "Made for your people",
+    icon: CalendarDays,
+    title: "Share your event details",
     description:
-      "The best gatherings feel personal, relaxed, and entirely your own.",
+      "Choose the package that suits your gathering and provide the event information.",
   },
   {
-    icon: Sparkles,
-    title: "Considered in every detail",
+    icon: Check,
+    title: "Receive booking confirmation",
     description:
-      "From the first idea to the final plate, care belongs in the plan.",
+      "Your catering manager reviews the request and confirms the next steps.",
+  },
+  {
+    icon: UsersRound,
+    title: "Enjoy the gathering",
+    description:
+      "Follow the event progress and focus on being with your guests.",
   },
 ];
+
+const advantages = [
+  {
+    icon: ShieldCheck,
+    title: "Admin-reviewed partners",
+    description:
+      "Catering manager access is approved by the CaterPro administration.",
+  },
+  {
+    icon: Leaf,
+    title: "Menus for your occasion",
+    description:
+      "Browse distinct packages and embedded menus for different kinds of events.",
+  },
+  {
+    icon: CreditCard,
+    title: "A clear payment policy",
+    description:
+      "Full payment is due only after the catering service is completed.",
+  },
+];
+
+export const metadata: Metadata = {
+  title: "Catering services for gatherings",
+  description:
+    "Discover catering packages, compare per-person prices, and plan a gathering with CaterPro.",
+  openGraph: {
+    title: "CaterPro | Gather beautifully",
+    description:
+      "Discover catering packages and plan your next gathering with care.",
+    images: [{ url: heroImage, alt: "A beautifully prepared catering table" }],
+  },
+};
 
 export default function Home() {
   return (
@@ -53,30 +99,33 @@ export default function Home() {
               </h1>
               <p className="text-muted-foreground mt-6 max-w-lg text-base leading-7 sm:text-lg sm:leading-8">
                 Bring your people together around food worth remembering.
-                CaterPro is a calmer place to begin planning a gathering that
-                feels like yours.
+                Discover thoughtful menus and clear package prices for your next
+                gathering.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link
                   className={buttonVariants({ size: "lg" })}
-                  href="/register"
+                  href="/packages"
                 >
-                  Start planning <ArrowRight aria-hidden="true" />
+                  Explore Catering Services <ArrowRight aria-hidden="true" />
                 </Link>
                 <Link
                   className={cn(
                     buttonVariants({ variant: "ghost", size: "lg" }),
                     "text-foreground",
                   )}
-                  href="#our-approach"
+                  href="/contact?subject=Become%20a%20Catering%20Partner"
                 >
-                  Our approach <ArrowDown aria-hidden="true" />
+                  Become a Catering Partner
                 </Link>
               </div>
-              <div className="text-muted-foreground mt-10 flex items-center gap-3 text-sm">
-                <span className="bg-brand-gold/65 block h-px w-9" />
-                Good gatherings begin with good company.
-              </div>
+              <a
+                href="#featured-packages"
+                className="text-muted-foreground mt-10 inline-flex min-h-11 w-fit items-center gap-2 text-sm"
+              >
+                See what’s on the table{" "}
+                <ArrowDown aria-hidden="true" size={16} />
+              </a>
             </Reveal>
 
             <Reveal
@@ -84,10 +133,12 @@ export default function Home() {
               className="relative min-h-[25rem] sm:min-h-[34rem]"
             >
               <div
-                className="bg-brand-forest shadow-lifted absolute inset-0 overflow-hidden rounded-[2rem] bg-cover bg-center"
+                className="shadow-lifted absolute inset-0 overflow-hidden rounded-[2rem] bg-cover bg-center"
                 role="img"
                 aria-label="An abundant, beautifully set table ready for a gathering"
-                style={imageStyle}
+                style={{
+                  backgroundImage: `linear-gradient(180deg, rgb(20 39 30 / 4%) 28%, rgb(20 39 30 / 68%) 100%), url('${heroImage}')`,
+                }}
               />
               <div className="bg-background/90 text-foreground shadow-soft absolute top-5 left-5 flex items-center gap-2 rounded-full border border-white/30 px-3 py-2 text-xs font-medium backdrop-blur-md sm:top-7 sm:left-7">
                 <span className="bg-brand-gold flex size-6 items-center justify-center rounded-full">
@@ -112,41 +163,68 @@ export default function Home() {
         </PageContainer>
       </section>
 
-      <section
-        id="our-approach"
-        className="border-border bg-card/65 py-section border-y"
-      >
-        <PageContainer>
-          <Reveal>
-            <div className="max-w-reading mx-auto mb-10 text-center sm:mb-14">
-              <p className="text-brand-forest text-xs font-semibold tracking-[0.2em] uppercase">
-                Our point of view
-              </p>
-              <h2 className="font-display mt-4 text-4xl tracking-tight sm:text-5xl">
-                The details make the feeling.
-              </h2>
-              <p className="text-muted-foreground mt-4 text-base leading-7">
-                A good gathering is never only about what’s on the table. It’s
-                about the care behind it, and the people around it.
-              </p>
-            </div>
-          </Reveal>
+      <div id="featured-packages" className="scroll-mt-24">
+        <CatalogSections />
+      </div>
 
-          <ResponsiveGrid columns={3}>
-            {principles.map(({ icon: Icon, title, description }, index) => (
-              <Reveal key={title} delay={index * 0.08}>
-                <article className="border-border bg-background rounded-card h-full border p-6 transition-transform duration-300 hover:-translate-y-1 sm:p-7">
-                  <span className="bg-brand-forest-soft text-brand-forest flex size-11 items-center justify-center rounded-full">
-                    <Icon aria-hidden="true" size={19} />
-                  </span>
-                  <h3 className="font-display mt-5 text-2xl tracking-tight">
+      <section className="py-section">
+        <PageContainer>
+          <SectionHeader
+            eyebrow="A simple way to start"
+            title="From first thought to the day itself."
+            description="A clear path keeps planning focused on what matters: the people coming together."
+          />
+          <ol className="border-border grid gap-0 border-y sm:grid-cols-2 lg:grid-cols-4">
+            {journey.map(({ icon: Icon, title, description }, index) => (
+              <li
+                key={title}
+                className="border-border flex gap-4 border-b py-6 last:border-b-0 sm:gap-0 sm:border-r sm:px-5 sm:py-7 sm:last:border-r-0 lg:flex-col lg:gap-5 lg:px-6 lg:first:pl-0 lg:last:pr-0 sm:[&:nth-last-child(-n+2)]:border-b-0"
+              >
+                <span className="bg-brand-forest-soft text-brand-forest flex size-11 shrink-0 items-center justify-center rounded-full">
+                  <Icon aria-hidden="true" size={19} />
+                </span>
+                <div>
+                  <p className="text-brand-forest text-xs font-semibold tracking-[0.14em] uppercase">
+                    Step {index + 1}
+                  </p>
+                  <h3 className="font-display mt-2 text-2xl tracking-tight">
                     {title}
                   </h3>
-                  <p className="text-muted-foreground mt-3 text-sm leading-6">
+                  <p className="text-muted-foreground mt-2 text-sm leading-6">
                     {description}
                   </p>
-                </article>
-              </Reveal>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </PageContainer>
+      </section>
+
+      <section className="border-border bg-card/60 py-section border-y">
+        <PageContainer>
+          <SectionHeader
+            eyebrow="Why CaterPro"
+            title="Thoughtful details make planning easier."
+            description="See the information you need before deciding what feels right for your gathering."
+          />
+          <ResponsiveGrid columns={3}>
+            {advantages.map(({ icon: Icon, title, description }) => (
+              <article
+                key={title}
+                className="border-border border-l pl-5 sm:pl-6"
+              >
+                <Icon
+                  aria-hidden="true"
+                  className="text-brand-forest"
+                  size={21}
+                />
+                <h3 className="font-display mt-4 text-2xl tracking-tight">
+                  {title}
+                </h3>
+                <p className="text-muted-foreground mt-2 text-sm leading-6">
+                  {description}
+                </p>
+              </article>
             ))}
           </ResponsiveGrid>
         </PageContainer>
@@ -154,33 +232,31 @@ export default function Home() {
 
       <section className="py-section">
         <PageContainer>
-          <Reveal>
-            <div className="bg-brand-forest text-primary-foreground relative overflow-hidden rounded-[2rem] px-6 py-10 sm:px-10 sm:py-14 lg:px-14">
-              <div className="absolute -top-20 right-0 size-64 rounded-full border border-white/10 sm:right-12" />
-              <div className="absolute -top-8 right-12 size-40 rounded-full border border-white/10 sm:right-24" />
-              <div className="relative max-w-2xl">
-                <p className="text-primary-foreground/70 text-xs font-semibold tracking-[0.2em] uppercase">
-                  Your next gathering starts here
-                </p>
-                <h2 className="font-display mt-4 text-4xl leading-tight tracking-tight sm:text-5xl">
-                  Make room for a little more together.
-                </h2>
-                <p className="text-primary-foreground/75 mt-4 max-w-xl text-sm leading-6 sm:text-base">
-                  Start with an idea, a date, or simply the people you want
-                  around the table.
-                </p>
-                <Link
-                  className={cn(
-                    buttonVariants({ variant: "secondary", size: "lg" }),
-                    "bg-background text-foreground hover:bg-background/90 mt-7",
-                  )}
-                  href="/register"
-                >
-                  Create your account <ArrowRight aria-hidden="true" />
-                </Link>
-              </div>
+          <div className="bg-brand-forest text-primary-foreground relative overflow-hidden rounded-[2rem] px-6 py-10 sm:px-10 sm:py-14 lg:px-14">
+            <div className="absolute -top-20 right-0 size-64 rounded-full border border-white/10 sm:right-12" />
+            <div className="absolute -top-8 right-12 size-40 rounded-full border border-white/10 sm:right-24" />
+            <div className="relative max-w-2xl">
+              <p className="text-primary-foreground/70 text-xs font-semibold tracking-[0.2em] uppercase">
+                For catering businesses
+              </p>
+              <h2 className="font-display mt-4 text-4xl leading-tight tracking-tight sm:text-5xl">
+                Bring your craft to the table.
+              </h2>
+              <p className="text-primary-foreground/75 mt-4 max-w-xl text-sm leading-6 sm:text-base">
+                Interested in offering your catering packages through CaterPro?
+                Tell us about your business and our team can follow up.
+              </p>
+              <Link
+                className={cn(
+                  buttonVariants({ variant: "secondary", size: "lg" }),
+                  "bg-background text-foreground hover:bg-background/90 mt-7",
+                )}
+                href="/contact?subject=Become%20a%20Catering%20Partner"
+              >
+                Contact us about partnering <ArrowRight aria-hidden="true" />
+              </Link>
             </div>
-          </Reveal>
+          </div>
         </PageContainer>
       </section>
     </main>

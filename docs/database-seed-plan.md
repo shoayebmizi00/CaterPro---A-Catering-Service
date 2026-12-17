@@ -28,6 +28,7 @@ No seed may claim to be a real operational or payment outcome.
 8. Test bookings are inserted in approved workflows.
 9. Payment records remain `Unpaid` or use sandbox-verification fixtures.
 10. Notifications are generated from domain events.
+11. Contact messages and newsletter subscriptions are never seeded as real user data.
 
 ## 4. BetterAuth seed identities
 
