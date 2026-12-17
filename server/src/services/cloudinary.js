@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { v2 as cloudinary } from "cloudinary";
 import { env } from "../config/env.js";
 import { AppError } from "../utils/app-error.js";
@@ -93,6 +94,66 @@ export async function deletePackageImage(publicId) {
       502,
       "IMAGE_DELETE_FAILED",
       "The unused image could not be removed from storage.",
+    );
+  }
+}
+
+export async function uploadProfileImage(buffer) {
+  requireCloudinary();
+  const publicId = `caterpro/profiles/${randomUUID()}`;
+  try {
+    const result = await new Promise((resolve, reject) => {
+      const upload = cloudinary.uploader.upload_stream(
+        {
+          public_id: publicId,
+          overwrite: false,
+          resource_type: "image",
+          unique_filename: false,
+        },
+        (error, uploaded) => {
+          if (error) reject(error);
+          else resolve(uploaded);
+        },
+      );
+      upload.end(buffer);
+    });
+    return { publicId: result.public_id, url: result.secure_url };
+  } catch (error) {
+    logger.error(
+      {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      },
+      "Cloudinary profile image upload failed",
+    );
+    throw new AppError(
+      502,
+      "IMAGE_UPLOAD_FAILED",
+      "The profile image could not be uploaded. Please try again.",
+    );
+  }
+}
+
+export async function deleteProfileImage(publicId) {
+  requireCloudinary();
+  try {
+    const result = await cloudinary.uploader.destroy(publicId, {
+      resource_type: "image",
+      invalidate: true,
+    });
+    if (result.result !== "ok" && result.result !== "not found") {
+      throw new Error("Cloudinary did not confirm image deletion.");
+    }
+  } catch (error) {
+    logger.error(
+      {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      },
+      "Cloudinary profile image cleanup failed",
+    );
+    throw new AppError(
+      502,
+      "IMAGE_DELETE_FAILED",
+      "The unused profile image could not be removed from storage.",
     );
   }
 }

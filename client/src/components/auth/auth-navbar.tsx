@@ -101,6 +101,8 @@ export function AuthNavbar() {
 
   function accountMenu() {
     if (!session) return null;
+    const dashboardHref =
+      session.user.role === "customer" ? "/dashboard/customer" : "/dashboard";
 
     return (
       <DropdownMenu>
@@ -127,7 +129,7 @@ export function AuthNavbar() {
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem render={<Link href="/dashboard" />}>
+          <DropdownMenuItem render={<Link href={dashboardHref} />}>
             <LayoutDashboard aria-hidden="true" />
             Dashboard
           </DropdownMenuItem>
@@ -176,7 +178,11 @@ export function AuthNavbar() {
               </span>
               <Link
                 className={buttonVariants({ variant: "outline", size: "sm" })}
-                href="/dashboard"
+                href={
+                  session.user.role === "customer"
+                    ? "/dashboard/customer"
+                    : "/dashboard"
+                }
               >
                 Dashboard
               </Link>

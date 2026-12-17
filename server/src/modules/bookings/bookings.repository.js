@@ -188,6 +188,11 @@ export async function insertBooking(booking, session) {
 export async function listCustomerBookings(customerId, query) {
   const filter = { customerId };
   if (query.bookingStatus) filter.bookingStatus = query.bookingStatus;
+  const search = query.q?.trim();
+  if (search) {
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter["packageSnapshot.name"] = { $regex: escapedSearch, $options: "i" };
+  }
 
   const bookings = getCollection("bookings");
   const [documents, total] = await Promise.all([

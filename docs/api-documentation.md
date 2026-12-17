@@ -5,10 +5,11 @@
 This is the approved API contract for the currently approved requirements.
 Authentication, public category/package discovery, manager package/menu
 management, Cloudinary package image uploads, Admin package moderation, and
-contact/newsletter intake, and Customer booking creation, history, and
-cancellation are implemented. Manager booking decisions, payment,
-notification, analytics, AI, and remaining profile endpoints are contracts
-only.
+contact/newsletter intake, Customer booking workflows, and the customer
+dashboard data APIs (profile, overview analytics, notifications, and payment
+history reads) are implemented. SSLCommerz checkout/callback processing,
+manager/admin analytics, AI, and non-customer payment operations remain
+contracts only.
 Assignment-specific fields not established by Phase 01 are marked as
 provisional and must be confirmed before implementation.
 
@@ -475,6 +476,15 @@ an active Admin identity.
 - **Success data:** updated safe profile.
 - **Possible errors:** `VALIDATION_ERROR`, `UNAUTHENTICATED`, `ACCOUNT_INACTIVE`, `USER_NOT_FOUND`.
 
+### POST `/api/v1/profiles/me/image`
+
+- **Roles/auth:** Any authenticated active user.
+- **Ownership:** Updates only the authenticated user's profile image.
+- **Body:** Multipart form with a single `file` field.
+- **Validation:** JPEG, PNG, or WebP content signature; configured upload size limit; uploaded through server-side Cloudinary credentials.
+- **Success data:** updated safe profile; Cloudinary credentials and asset identifiers are not returned.
+- **Possible errors:** `IMAGE_REQUIRED`, `INVALID_IMAGE`, `IMAGE_TOO_LARGE`, `IMAGE_STORAGE_UNAVAILABLE`, `IMAGE_UPLOAD_FAILED`.
+
 ## 8. Admin user management and Manager approval
 
 ### GET `/api/v1/admin/users`
@@ -582,7 +592,7 @@ manager ownership, price, totals, and status are derived server-side.
 
 - **Roles/auth:** Active Customer.
 - **Ownership:** Results are always filtered by the authenticated Customer ID.
-- **Query:** Optional `bookingStatus`, `page` (default 1), and `limit` (default 20, maximum 100).
+- **Query:** Optional `bookingStatus`, `q` (escaped package-name search), `page` (default 1), and `limit` (default 20, maximum 100).
 - **Body:** None.
 - **Success data:** own booking summaries and pagination metadata.
 - **Possible errors:** `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDDEN`, `DATABASE_UNAVAILABLE`.
@@ -674,12 +684,13 @@ manager ownership, price, totals, and status are derived server-side.
 
 ### GET `/api/v1/payments`
 
-- **Roles/auth:** Customer or Manager; Admin for authorized aggregate operations only.
-- **Ownership:** Customer sees own payment records; Manager sees records linked to own bookings; Admin access is read-only/role-scoped.
+- **Implementation status:** Customer history reads are implemented; other roles and payment mutations remain contract only.
+- **Roles/auth:** Active Customer.
+- **Ownership:** Customer sees only payment records whose `customerId` is the authenticated user.
 - **Query:** `paymentStatus`, `from`, `to`, `page`, `limit`.
 - **Body:** None.
 - **Validation:** status/date/pagination allowlists.
-- **Success data:** safe payment summaries with amount, currency, provider, status, transaction ID, timestamps; no raw gateway payload.
+- **Success data:** safe payment summaries with booking reference, amount, currency, provider, status, transaction ID, and timestamps; no raw gateway payload.
 - **Possible errors:** `VALIDATION_ERROR`, `FORBIDDEN`.
 
 ### GET `/api/v1/payments/:paymentId`
@@ -706,10 +717,10 @@ manager ownership, price, totals, and status are derived server-side.
 
 - **Roles/auth:** Any authenticated active role.
 - **Ownership:** `userId` is always current user.
-- **Query:** `isRead`, `type`, `page`, `limit`, `cursor`.
+- **Query:** `isRead` (`true|false`), `type`, `page`, `limit`; supported event types are booking accepted/rejected and event preparation/in-progress/completed.
 - **Body:** None.
 - **Validation:** type allowlist, strict boolean, pagination bounds.
-- **Success data:** notification list and pagination meta.
+- **Success data:** own notification list and pagination meta, including unread count.
 - **Possible errors:** `VALIDATION_ERROR`, `UNAUTHENTICATED`, `ACCOUNT_INACTIVE`.
 
 ### PATCH `/api/v1/notifications/:notificationId/read`
@@ -719,7 +730,7 @@ manager ownership, price, totals, and status are derived server-side.
 - **Body/query:** None.
 - **Validation:** valid ObjectId.
 - **Success data:** `{ id, isRead: true, readAt }`.
-- **Possible errors:** `NOTIFICATION_NOT_FOUND`, `FORBIDDEN`, `VALIDATION_ERROR`.
+- **Possible errors:** `NOTIFICATION_NOT_FOUND`, `VALIDATION_ERROR`.
 
 ### POST `/api/v1/notifications/read-all`
 
@@ -735,10 +746,11 @@ All analytics endpoints enforce server-side role scoping and aggregate persisted
 
 ### GET `/api/v1/analytics/customer`
 
-- **Roles/auth:** Customer.
+- **Implementation status:** Implemented.
+- **Roles/auth:** Active Customer.
 - **Ownership:** authenticated Customer only.
-- **Query:** `from`, `to`; optional period granularity (`day|week|month`) if supported.
-- **Success data:** own booking counts by status, upcoming events, verified paid total, and booking trend.
+- **Query:** None.
+- **Success data:** `{ totalBookings, pendingRequests, confirmedBookings, completedEvents, totalAmountPaid, recentBookings }`. Counts and recent bookings are aggregated from the authenticated Customer's bookings; paid total includes only verified paid records.
 - **Errors:** `VALIDATION_ERROR`, `FORBIDDEN`.
 
 ### GET `/api/v1/analytics/manager`
@@ -880,7 +892,7 @@ HTTP/1.1 400 Bad Request
 | Required capability                         | Endpoint(s)                                                                                                                                                                                      |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Authentication integration and current user | BetterAuth `/api/auth/*`; `GET /api/v1/auth/me`                                                                                                                                                  |
-| User profiles                               | `GET/PATCH /api/v1/profiles/me`                                                                                                                                                                  |
+| User profiles                               | `GET/PATCH /api/v1/profiles/me`, `POST /api/v1/profiles/me/image`                                                                                                                                 |
 | Admin user management                       | `GET /api/v1/admin/users`, `GET /api/v1/admin/users/:userId`, `PATCH /api/v1/admin/users/:userId/role`, `PATCH /api/v1/admin/users/:userId/status`                                               |
 | Manager approval and activation             | `POST /api/v1/admin/users/:userId/manager-approval`; `PATCH /api/v1/admin/users/:userId/status`                                                                                                  |
 | Categories                                  | `GET/POST /api/v1/categories`, `GET/PATCH/DELETE /api/v1/categories/:categoryId`                                                                                                                 |
@@ -891,11 +903,11 @@ HTTP/1.1 400 Bad Request
 | Customer bookings                           | `POST /api/v1/bookings`, `GET /api/v1/bookings/my`, `GET /api/v1/bookings/:id`, `PATCH /api/v1/bookings/:id/cancel`                                                                               |
 | Manager booking decisions                   | `GET /api/v1/manager/bookings`, `GET /api/v1/manager/bookings/:id`, `PATCH /api/v1/manager/bookings/:id/decision`                                                                                |
 | Event progress                              | `GET /api/v1/manager/events`, `PATCH /api/v1/bookings/:id/status`                                                                                                                                |
-| Payment initiation                          | `POST /api/v1/bookings/:bookingId/payment-session`                                                                                                                                               |
-| Payment verification                        | `POST /api/v1/payments/sslcommerz/callback`, read-only `GET /api/v1/payments/:paymentId/verification`                                                                                            |
-| Payment history                             | `GET /api/v1/payments`, `GET /api/v1/payments/:paymentId`                                                                                                                                        |
+| Payment initiation                          | `POST /api/v1/bookings/:bookingId/payment-session` (contract only; no active checkout UI/API)                                                                                                    |
+| Payment verification                        | `POST /api/v1/payments/sslcommerz/callback`, read-only `GET /api/v1/payments/:paymentId/verification` (contract only)                                                                              |
+| Payment history                             | Customer-owned `GET /api/v1/payments` implemented; payment detail reads remain contract only                                                                                                     |
 | Notifications                               | `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:notificationId/read`, `POST /api/v1/notifications/read-all`                                                                           |
-| Customer analytics                          | `GET /api/v1/analytics/customer`                                                                                                                                                                 |
+| Customer analytics                          | Customer-scoped MongoDB aggregation at `GET /api/v1/analytics/customer`                                                                                                                         |
 | Manager analytics                           | `GET /api/v1/analytics/manager`                                                                                                                                                                  |
 | Admin analytics                             | `GET /api/v1/admin/analytics`                                                                                                                                                                    |
 | AI assistant                                | `POST /api/v1/ai/recommendations`                                                                                                                                                                |

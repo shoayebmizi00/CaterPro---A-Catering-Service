@@ -9,11 +9,14 @@ import { DashboardContainer } from "@/components/layout/containers";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { authClient } from "@/lib/auth-client";
+import { CustomerDashboardShell } from "@/features/customer-dashboard/customer-dashboard-shell";
 
 interface CurrentUser {
   id: string;
   name: string;
   email: string;
+  image?: string | null;
+  phone?: string | null;
   role: "admin" | "manager" | "customer";
   status: "active" | "inactive";
 }
@@ -68,6 +71,12 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   const currentResult = result?.sessionUserId === sessionUserId ? result : null;
 
+  useEffect(() => {
+    if (pathname === "/dashboard" && currentResult?.user?.role === "customer") {
+      router.replace("/dashboard/customer");
+    }
+  }, [currentResult, pathname, router]);
+
   if (isPending || !sessionUserId || !currentResult) {
     return (
       <DashboardContainer className="text-muted-foreground flex flex-1 items-center justify-center">
@@ -110,10 +119,21 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  if (
-    pathname.startsWith("/dashboard/customer") &&
-    currentResult.user.role !== "customer"
-  ) {
+  if (currentResult.user.role === "customer") {
+    return (
+      <CustomerDashboardShell
+        user={{
+          name: currentResult.user.name,
+          email: currentResult.user.email,
+          image: currentResult.user.image,
+        }}
+      >
+        {children}
+      </CustomerDashboardShell>
+    );
+  }
+
+  if (pathname.startsWith("/dashboard/customer")) {
     return (
       <DashboardContainer className="flex flex-1 items-center justify-center">
         <section className="border-border w-full max-w-lg rounded-xl border p-6">
@@ -170,14 +190,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                 Manage packages
               </Link>
             </>
-          )}
-          {currentResult.user.role === "customer" && (
-            <Link
-              href="/dashboard/customer/bookings"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              My bookings
-            </Link>
           )}
         </div>
       </div>

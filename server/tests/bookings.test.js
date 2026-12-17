@@ -294,7 +294,7 @@ describe("customer bookings", () => {
 
     expect(mocks.listCustomerBookings).toHaveBeenCalledWith(
       authState.user.id,
-      { page: 1, limit: 10, bookingStatus: "Pending" },
+      { page: 1, limit: 10, q: "", bookingStatus: "Pending" },
     );
     expect(response.body.data).toHaveLength(1);
   });

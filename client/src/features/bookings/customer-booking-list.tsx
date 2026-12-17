@@ -1,14 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SectionHeader } from "@/components/layout/containers";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { fetchCustomerBookings, formatBdt } from "./api";
 
@@ -22,9 +32,21 @@ function formatEventDate(value: string) {
 export function CustomerBookingList() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("all");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setPage(1);
+      setSearch(searchInput.trim());
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [searchInput]);
+
   const bookingsQuery = useQuery({
-    queryKey: ["customer-bookings", page, status],
-    queryFn: ({ signal }) => fetchCustomerBookings({ page, status, signal }),
+    queryKey: ["customer-bookings", page, status, search],
+    queryFn: ({ signal }) =>
+      fetchCustomerBookings({ page, status, search, signal }),
   });
   const bookings = bookingsQuery.data?.data ?? [];
   const meta = bookingsQuery.data?.meta;
@@ -39,7 +61,17 @@ export function CustomerBookingList() {
         description="Review event details, track each request, and cancel a request while it is still Pending."
       />
 
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-5 grid gap-3 sm:grid-cols-[minmax(14rem,1fr)_auto_auto] sm:items-center">
+        <label className="sr-only" htmlFor="booking-search">
+          Search packages
+        </label>
+        <Input
+          id="booking-search"
+          type="search"
+          placeholder="Search package names"
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+        />
         <p className="text-muted-foreground text-sm" aria-live="polite">
           {total} {total === 1 ? "booking" : "bookings"}
         </p>
@@ -108,7 +140,7 @@ export function CustomerBookingList() {
         />
       ) : (
         <>
-          <div className="space-y-3">
+          <div className="space-y-3 md:hidden">
             {bookings.map((booking) => (
               <article
                 key={booking.id}
@@ -171,34 +203,77 @@ export function CustomerBookingList() {
               </article>
             ))}
           </div>
-
+          <div className="border-border bg-card hidden overflow-hidden rounded-2xl border md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Package and event</TableHead>
+                  <TableHead>Event date</TableHead>
+                  <TableHead>Guests</TableHead>
+                  <TableHead>Total</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>
+                    <span className="sr-only">Booking details</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {bookings.map((booking) => (
+                  <TableRow key={booking.id}>
+                    <TableCell>
+                      <p className="font-medium">
+                        {booking.packageSnapshot.name}
+                      </p>
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        {booking.eventType}
+                      </p>
+                    </TableCell>
+                    <TableCell>{formatEventDate(booking.eventDate)}</TableCell>
+                    <TableCell>{booking.guestCount}</TableCell>
+                    <TableCell>{formatBdt(booking.totalAmount)}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-col items-start gap-1">
+                        <Badge
+                          variant={
+                            booking.bookingStatus === "Pending"
+                              ? "secondary"
+                              : booking.bookingStatus === "Cancelled" ||
+                                  booking.bookingStatus === "Rejected"
+                                ? "destructive"
+                                : "default"
+                          }
+                        >
+                          {booking.bookingStatus}
+                        </Badge>
+                        <span className="text-muted-foreground text-xs">
+                          {booking.paymentStatus}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Link
+                        href={`/dashboard/customer/bookings/${booking.id}`}
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                        )}
+                      >
+                        Details
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
           {totalPages > 1 && (
-            <nav
-              className="mt-6 flex items-center justify-between gap-3"
-              aria-label="Booking pages"
-            >
-              <p className="text-muted-foreground text-sm">
-                Page {page} of {totalPages}
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page <= 1 || bookingsQuery.isFetching}
-                  onClick={() => setPage((current) => current - 1)}
-                >
-                  Previous
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page >= totalPages || bookingsQuery.isFetching}
-                  onClick={() => setPage((current) => current + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </nav>
+            <div className="mt-6">
+              <Pagination
+                currentPage={page}
+                totalPages={totalPages}
+                onPageChange={setPage}
+                label="Booking pages"
+              />
+            </div>
           )}
         </>
       )}

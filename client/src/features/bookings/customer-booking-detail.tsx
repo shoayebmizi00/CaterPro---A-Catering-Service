@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
@@ -38,10 +39,12 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
     mutationFn: () => cancelCustomerBooking(bookingId),
     onSuccess: async (booking) => {
       queryClient.setQueryData(["customer-booking", bookingId], booking);
+      toast.success("Booking request cancelled.");
       await queryClient.invalidateQueries({
         queryKey: ["customer-bookings"],
       });
     },
+    onError: (error) => toast.error(error.message),
   });
 
   if (!/^[a-f\d]{24}$/i.test(bookingId)) {
@@ -293,6 +296,19 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
               Cancel request
             </Button>
           )}
+          {booking.bookingStatus === "Completed" &&
+            booking.paymentStatus === "Unpaid" && (
+              <div className="mt-5">
+                <Button type="button" className="w-full" disabled>
+                  Pay Now
+                </Button>
+                <p className="text-muted-foreground mt-2 text-xs leading-5">
+                  Secure checkout is not available yet. Your booking is
+                  completed and ready for payment; no payment will be recorded
+                  until the payment gateway is connected.
+                </p>
+              </div>
+            )}
           {booking.bookingStatus === "Cancelled" &&
             booking.cancellation?.cancelledAt && (
               <p className="text-muted-foreground mt-4 text-xs">

@@ -83,8 +83,9 @@ The text index is optional if search requirements require Atlas Search or langua
 | package history        | `{ packageId: 1, createdAt: -1 }`            | non-unique | Package history and snapshot asset retention  |
 
 Customer, Manager, and package indexes are initialized by the booking module.
-Payment indexes are defined under the payment design and are not created by
-this phase.
+Customer booking search currently filters within the owner's history and
+escapes regular-expression metacharacters; it does not accept MongoDB query
+operators.
 
 Candidate date blocking can later add a compound availability index such as:
 
@@ -104,6 +105,11 @@ This should only enforce availability if the date-blocking rule is approved.
 | booking lookup               | `{ bookingId: 1, createdAt: -1 }`                    | non-unique                                                                               | Booking payment history                      |
 | customer/payment             | `{ customerId: 1, paymentStatus: 1, createdAt: -1 }` | non-unique                                                                               | Customer payment history                     |
 | provider/status              | `{ provider: 1, paymentStatus: 1, createdAt: -1 }`   | non-unique                                                                               | Reconciliation                               |
+
+The customer payment history index `{ customerId: 1, createdAt: -1, _id: -1 }`
+is initialized by the read-only customer payment module. Payment initiation,
+gateway callback, and reconciliation indexes remain to be added with the
+verified SSLCommerz integration.
 
 The exact partial unique index for active booking payments must exclude terminal retry states and should be reviewed against the provider-state model.
 
@@ -183,7 +189,7 @@ Atlas Search should be considered instead of MongoDB text index if search needs 
 | ---------- | ------------------------------------------------------- |
 | packages   | `{ managerId: 1, publicationStatus: 1, createdAt: -1 }` |
 | bookings   | `{ managerId: 1, bookingStatus: 1, eventDate: -1 }`     |
-| bookings   | `{ customerId: 1, paymentStatus: 1, createdAt: -1 }`    |
+| bookings   | `{ customerId: 1, bookingStatus: 1, createdAt: -1 }`    |
 | payments   | `{ paymentStatus: 1, currency: 1, verifiedAt: -1 }`     |
 | categories | `{ isActive: 1, createdAt: -1 }`                        |
 
