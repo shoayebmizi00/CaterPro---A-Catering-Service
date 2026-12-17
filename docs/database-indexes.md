@@ -1,0 +1,165 @@
+# CaterPro MongoDB Indexes
+
+## 1. BetterAuth-owned indexes
+
+The BetterAuth MongoDB adapter creates field and unique indexes according to core/plugin schema. The application must not remove or rename these indexes accidentally.
+
+### `users`
+
+| Index | Keys | Options |
+|---|---|---|
+| unique email | `{ email: 1 }` | `unique: true` |
+| role/status | `{ role: 1, status: 1 }` | non-unique |
+
+The adapter may use a separate name for the email index. Equivalent indexes are acceptable.
+
+### `sessions`
+
+| Index | Keys | Options |
+|---|---|---|
+| unique session token | `{ token: 1 }` | `unique: true` |
+| user sessions | `{ userId: 1, expiresAt: -1 }` | non-unique |
+| session expiry | `{ expiresAt: 1 }` | TTL |
+
+TTL behavior must not be assumed for sessions unless explicitly verified for the selected BetterAuth version.
+
+### `accounts`
+
+| Index | Keys | Options |
+|---|---|---|
+| unique provider identity | `{ providerId: 1, accountId: 1 }` | `unique: true` |
+| user accounts | `{ userId: 1 }` | non-unique |
+
+### `verifications`
+
+| Index | Keys | Options |
+|---|---|---|
+| identifier lookup | `{ identifier: 1 }` | non-unique |
+| verification expiry | `{ expiresAt: 1 }` | TTL |
+
+## 2. `categories` indexes
+
+| Index | Keys | Options | Query support |
+|---|---|---|---|
+| unique slug | `{ slug: 1 }` | `unique: true` | Public lookup |
+| active sort | `{ isActive: 1, name: 1 }` | non-unique | Active category listing |
+| active creation | `{ isActive: 1, createdAt: -1 }` | non-unique | Admin category listing |
+
+## 3. `packages` indexes
+
+| Index | Keys | Options | Query support |
+|---|---|---|---|
+| category/publication | `{ categoryId: 1, publicationStatus: 1, createdAt: -1 }` | non-unique | Public catalog category |
+| manager ownership | `{ managerId: 1, publicationStatus: 1, updatedAt: -1 }` | non-unique | Manager package dashboard |
+| unique package slug | `{ slug: 1 }` | `unique: true` | Public package lookup |
+| price range | `{ publicationStatus: 1, pricePerPerson: 1 }` | non-unique | Public price filtering |
+| featured/public catalog | `{ isFeatured: 1, publicationStatus: 1, createdAt: -1 }` | non-unique | Featured packages |
+| text search | `{ name: "text", description: "text", "menuItems.name": "text" }` | non-unique | Package text search |
+
+The text index is optional if search requirements require Atlas Search or language-token support. It should not be assumed to replace advanced search requirements.
+
+## 4. `bookings` indexes
+
+| Index | Keys | Options | Query support |
+|---|---|---|---|
+| customer/date | `{ customerId: 1, eventDate: -1 }` | non-unique | Customer booking history |
+| customer/status/date | `{ customerId: 1, bookingStatus: 1, eventDate: -1 }` | non-unique | Customer status filtering |
+| manager/date | `{ managerId: 1, eventDate: -1 }` | non-unique | Manager upcoming events |
+| manager/status/date | `{ managerId: 1, bookingStatus: 1, eventDate: -1 }` | non-unique | Manager workflow queues |
+| status/payment | `{ bookingStatus: 1, paymentStatus: 1, eventDate: -1 }` | non-unique | Admin/payment workflow |
+| package booking | `{ packageId: 1, createdAt: -1 }` | non-unique | Package history |
+| payment eligibility | `{ paymentStatus: 1, bookingStatus: 1, customerId: 1 }` | non-unique | Payment eligibility/reconciliation |
+| event progress | `{ managerId: 1, eventProgress.confirmedAt: -1 }` | non-unique | Confirmed event reporting |
+
+Candidate date blocking can later add a compound availability index such as:
+
+```javascript
+{ managerId: 1, eventDate: 1, bookingStatus: 1 }
+```
+
+This should only enforce availability if the date-blocking rule is approved.
+
+## 5. `payments` indexes
+
+| Index | Keys | Options | Query support |
+|---|---|---|---|
+| unique active payment | `{ bookingId: 1 }` | partial unique on `paymentStatus: { $in: ["Initiated", "PendingVerification", "Paid"] }` | Prevent duplicate active/paid payment states |
+| unique server transaction ID | `{ transactionId: 1 }` | `unique: true` | Session and reconciliation lookup |
+| unique gateway reference | `{ gatewayTransactionReference: 1 }` | partial unique | Callback lookup |
+| booking lookup | `{ bookingId: 1, createdAt: -1 }` | non-unique | Booking payment history |
+| customer/payment | `{ customerId: 1, paymentStatus: 1, createdAt: -1 }` | non-unique | Customer payment history |
+| provider/status | `{ provider: 1, paymentStatus: 1, createdAt: -1 }` | non-unique | Reconciliation |
+
+The exact partial unique index for active booking payments must exclude terminal retry states and should be reviewed against the provider-state model.
+
+## 6. `notifications` indexes
+
+| Index | Keys | Options | Query support |
+|---|---|---|---|
+| user unread | `{ userId: 1, isRead: 1, createdAt: -1 }` | non-unique | Inbox/unread count |
+| user creation | `{ userId: 1, createdAt: -1 }` | non-unique | Notification pagination |
+| related resource | `{ "relatedResource.type": 1, "relatedResource.id": 1 }` | non-unique | Resource notification lookup |
+
+Optional TTL should not delete notifications unless retention policy is approved.
+
+## 7. Pagination strategy
+
+### Cursor pagination
+
+Use cursor pagination for package, booking, payment, and notification lists.
+
+Recommended cursor fields:
+
+- sort key;
+- `_id`;
+- opaque base64-encoded compound cursor.
+
+Example sort:
+
+```javascript
+{ createdAt: -1, _id: -1 }
+```
+
+Query pattern:
+
+```javascript
+{
+  createdAt: { $lt: cursorCreatedAt },
+  $or: [
+    { createdAt: { $lt: cursorCreatedAt } },
+    { createdAt: cursorCreatedAt, _id: { $lt: cursorObjectId } }
+  ]
+}
+```
+
+For public package catalog, sort by `createdAt` or featured position. Avoid `skip/offset` for deep pagination.
+
+### Offset pagination
+
+Offset pagination may be used only for small Admin tables or export workflows. It must cap page size.
+
+## 8. Search and filtering
+
+- Exact category filter: `categoryId`.
+- Exact publication filter: `publicationStatus`.
+- Exact manager filter: `managerId`.
+- Price range: `pricePerPerson`.
+- Name/description search: text index or Atlas Search.
+- Booking status/date: status and event date compound indexes.
+- Payment status: booking/payment compound indexes.
+- Notification unread: user/read/date compound index.
+
+Atlas Search should be considered instead of MongoDB text index if search needs stemming, typo tolerance, highlights, or faceting.
+
+## 9. Analytics indexes
+
+| Collection | Candidate index |
+|---|---|
+| packages | `{ managerId: 1, publicationStatus: 1, createdAt: -1 }` |
+| bookings | `{ managerId: 1, bookingStatus: 1, eventDate: -1 }` |
+| bookings | `{ customerId: 1, paymentStatus: 1, createdAt: -1 }` |
+| payments | `{ paymentStatus: 1, currency: 1, verifiedAt: -1 }` |
+| categories | `{ isActive: 1, createdAt: -1 }` |
+
+MongoDB aggregation pipelines must remain role-scoped before grouping.
+

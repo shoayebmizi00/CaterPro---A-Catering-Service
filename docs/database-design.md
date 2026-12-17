@@ -1,0 +1,600 @@
+# CaterPro MongoDB Database Design
+
+## 1. Design scope
+
+This design uses the MongoDB Native Driver and MongoDB Atlas. It covers the BetterAuth-owned identity collections and CaterPro business collections.
+
+BetterAuth collection names and fields must remain compatible with the installed BetterAuth and MongoDB adapter versions. MongoDB does not require SQL-style migrations; however, runtime schema/index setup must be validated during implementation.
+
+## 2. Recommended collections
+
+| Collection | Owner | Purpose |
+|---|---|---|
+| `users` | BetterAuth plus CaterPro extensions | Accounts, core identity, role, status, and profile |
+| `sessions` | BetterAuth | Active login sessions |
+| `accounts` | BetterAuth | Credential and provider authentication methods |
+| `verifications` | BetterAuth | Email, password, and other verification records |
+| `jwks` | BetterAuth JWT plugin | JWT signing public/private key records |
+| `categories` | CaterPro | Public catering categories |
+| `packages` | CaterPro | Manager-owned fixed-price packages |
+| `bookings` | CaterPro | Customer bookings and immutable snapshots |
+| `payments` | CaterPro | Gateway payment attempts and verified outcomes |
+| `notifications` | CaterPro | In-app notification records |
+
+The proposed custom model names `users`, `sessions`, `accounts`, and `verifications` match the assignment and are supported by BetterAuth custom table names. These names must be configured in BetterAuth rather than changed by application repositories after auth initialization.
+
+## 3. Identifier strategy
+
+- BetterAuth-owned user references use BetterAuth's stable string `id`.
+- CaterPro application collections use MongoDB `ObjectId` for `_id`.
+- String references to BetterAuth users are stored in `customerId`, `managerId`, `actorUserId`, or `userId`.
+- ObjectId references are used for category, package, booking, and notification relations between CaterPro collections.
+- Monetary values use BSON `Decimal128`.
+- Dates use BSON `Date`.
+- Counts use BSON `Int32`.
+- Enums use BSON `string`.
+- Boolean values use BSON `bool`.
+
+MongoDB transactions require a replica set or MongoDB Atlas. The standalone MongoDB local topology does not support them.
+
+## 4. BetterAuth `users`
+
+### Core requirements
+
+BetterAuth core `User` fields are expected to include:
+
+| Field | BSON type | Requirement |
+|---|---|---|
+| `_id` | Driver-defined by adapter | Mongo physical identifier |
+| `id` | string | BetterAuth stable user identifier |
+| `name` | string | Required |
+| `email` | string | Required and unique |
+| `emailVerified` | bool | Required by BetterAuth |
+| `image` | string or null | Optional profile image |
+| `createdAt` | Date | Required |
+| `updatedAt` | Date | Required |
+
+### CaterPro additions
+
+| Field | BSON type | Requirement |
+|---|---|---|
+| `role` | string enum | `customer`, `manager`, or `admin`; server-controlled |
+| `status` | string enum | `active`, `inactive`, or `pending` |
+| `phone` | string or null | Assignment-dependent |
+| `profileImageUrl` | string or null | Optional application image |
+| `businessProfile` | embedded object or null | For a manager; or use an ObjectId reference if separate assignment fields require it |
+| `businessProfile.name` | string | Manager business name |
+| `businessProfile.slug` | string | Unique stable public slug |
+| `businessProfile.description` | string | Optional business description |
+| `businessProfile.imageUrl` | string or null | Optional business image |
+| `createdAt` | Date | Set once |
+| `updatedAt` | Date | Updated by app/auth |
+
+BetterAuth custom fields must configure `input: false` for `role`, `status`, and all role/ownership-sensitive fields.
+
+### Example document
+
+```javascript
+{
+  _id: "adapter-physical-id",
+  id: "usr_ba_01",
+  name: "Amina Rahman",
+  email: "amina@example.com",
+  emailVerified: true,
+  image: null,
+  role: "customer",
+  status: "active",
+  phone: "+8801700000000",
+  profileImageUrl: "https://res.cloudinary.com/demo/image/upload/customer-avatar.jpg",
+  businessProfile: null,
+  createdAt: ISODate("2026-01-10T09:00:00Z"),
+  updatedAt: ISODate("2026-01-10T09:00:00Z")
+}
+```
+
+## 5. BetterAuth `sessions`
+
+BetterAuth core session fields:
+
+| Field | BSON type | Requirement |
+|---|---|---|
+| `_id` | Adapter-defined | Mongo physical identifier |
+| `id` | string | Session ID |
+| `token` | string | Unique, never exposed in application APIs |
+| `userId` | string | BetterAuth user ID |
+| `expiresAt` | Date | Required |
+| `createdAt` | Date | Required |
+| `updatedAt` | Date | Required |
+| `ipAddress` | string or null | Optional |
+| `userAgent` | string or null | Optional |
+
+Custom model name: `sessions`.
+
+Index:
+
+- unique index on `token`;
+- index on `userId`;
+- TTL index on `expiresAt` if not already managed by BetterAuth.
+
+Do not store JWT private data or authorization role snapshots as the source of truth.
+
+Example session document:
+
+```javascript
+{
+  id: "sess_ba_01",
+  token: "SESSION_TOKEN_MANAGED_BY_BETTER_AUTH",
+  userId: "usr_ba_01",
+  expiresAt: ISODate("2026-01-17T09:00:00Z"),
+  createdAt: ISODate("2026-01-10T09:00:00Z"),
+  updatedAt: ISODate("2026-01-10T09:00:00Z"),
+  ipAddress: "203.0.113.10",
+  userAgent: "Example Browser"
+}
+```
+
+## 6. BetterAuth `accounts`
+
+BetterAuth core account fields:
+
+| Field | BSON type | Requirement |
+|---|---|---|
+| `_id` | Adapter-defined | Mongo physical identifier |
+| `id` | string | Local account ID |
+| `accountId` | string | Provider account identifier |
+| `providerId` | string | `credential` or provider name |
+| `userId` | string | BetterAuth user ID |
+| `accessToken` | string or null | Only provider-required |
+| `refreshToken` | string or null | Encrypted/secure handling if stored |
+| `idToken` | string or null | Optional |
+| `accessTokenExpiresAt` | Date or null | Optional |
+| `refreshTokenExpiresAt` | Date or null | Optional |
+| `scope` | string or null | Optional |
+| `password` | string or null | Credential hash only |
+| `createdAt` | Date | Required |
+| `updatedAt` | Date | Required |
+
+Custom model name: `accounts`.
+
+Indexes:
+
+- unique compound index on `providerId, accountId`;
+- index on `userId`.
+
+Never expose account tokens or password hashes in application APIs.
+
+Example credential account document:
+
+```javascript
+{
+  id: "acct_ba_01",
+  accountId: "usr_ba_01",
+  providerId: "credential",
+  userId: "usr_ba_01",
+  accessToken: null,
+  refreshToken: null,
+  idToken: null,
+  accessTokenExpiresAt: null,
+  refreshTokenExpiresAt: null,
+  scope: null,
+  password: "BETTER_AUTH_PASSWORD_HASH",
+  createdAt: ISODate("2026-01-10T09:00:00Z"),
+  updatedAt: ISODate("2026-01-10T09:00:00Z")
+}
+```
+
+## 7. BetterAuth `verifications`
+
+| Field | BSON type | Requirement |
+|---|---|---|
+| `_id` | Adapter-defined | Mongo physical identifier |
+| `id` | string | Record ID |
+| `identifier` | string | Email or verification key |
+| `value` | string | Verification secret/value |
+| `expiresAt` | Date | Required |
+| `createdAt` | Date | Optional/core supported |
+| `updatedAt` | Date | Optional/core supported |
+
+Custom model name: `verifications`.
+
+Use an index on `identifier` and a TTL index on `expiresAt`.
+
+Example verification document:
+
+```javascript
+{
+  id: "verify_ba_01",
+  identifier: "amina@example.com",
+  value: "ONE_TIME_VERIFICATION_VALUE",
+  expiresAt: ISODate("2026-01-10T10:00:00Z"),
+  createdAt: ISODate("2026-01-10T09:00:00Z"),
+  updatedAt: ISODate("2026-01-10T09:00:00Z")
+}
+```
+
+## 8. BetterAuth JWT `jwks`
+
+The JWT plugin may add a `jwks` collection. It must be created through BetterAuth's MongoDB adapter/plugin configuration. The application must not manually replace or write private keys.
+
+Fields and key storage details are BetterAuth/JWT-plugin-owned and may vary by installed version.
+
+## 9. `categories`
+
+| Field | BSON type | Requirement |
+|---|---|---|
+| `_id` | ObjectId | Generated on insert |
+| `name` | string | 2–100 characters |
+| `slug` | string | Lowercase unique URL key |
+| `description` | string | Required or validated optional |
+| `image` | object or null | Public image metadata |
+| `image.url` | string | Cloudinary/CDN URL |
+| `image.publicId` | string | Cloudinary public ID |
+| `icon` | string or null | Optional icon identifier |
+| `isActive` | bool | Controls category use |
+| `createdAt` | Date | Set once |
+| `updatedAt` | Date | Updated on changes |
+
+Example:
+
+```javascript
+{
+  _id: ObjectId("66f000000000000000000001"),
+  name: "Wedding",
+  slug: "wedding",
+  description: "Complete catering packages for weddings and receptions.",
+  image: {
+    url: "https://res.cloudinary.com/demo/image/upload/caterpro/categories/wedding.jpg",
+    publicId: "caterpro/categories/wedding"
+  },
+  icon: "heart",
+  isActive: true,
+  createdAt: ISODate("2026-01-10T10:00:00Z"),
+  updatedAt: ISODate("2026-01-10T10:00:00Z")
+}
+```
+
+Validation prohibits unknown enum or unsafe fields at write boundaries and is described in `data-integrity.md`.
+
+## 10. `packages`
+
+| Field | BSON type | Requirement |
+|---|---|---|
+| `_id` | ObjectId | Package ID |
+| `managerId` | string | BetterAuth/Users ID |
+| `categoryId` | ObjectId | Category reference |
+| `name` | string | 2–150 characters |
+| `slug` | string | Unique public package slug |
+| `description` | string | Required |
+| `images` | array of objects | Cloudinary image metadata |
+| `pricePerPerson` | Decimal128 | Greater than zero |
+| `currency` | string | e.g. `BDT` |
+| `minGuestCount` | Int32 | Greater than zero |
+| `maxGuestCount` | Int32 or null | Optional if limits are supported |
+| `menuItems` | array of embedded objects | Menu snapshot source |
+| `publicationStatus` | string enum | `draft`, `published`, `archived` |
+| `isFeatured` | bool | Admin/manager featured state |
+| `availability` | embedded object | Manager/package availability information |
+| `availability.type` | string enum | `none`, `blackoutDates`, or future assignment model |
+| `availability.blackoutDates` | array of Date | Optional provisional type |
+| `availability.minimumLeadDays` | Int32 | Optional |
+| `createdAt` | Date | Set once |
+| `updatedAt` | Date | Updated on change |
+
+Embedded menu item:
+
+| Field | BSON type | Requirement |
+|---|---|---|
+| `name` | string | Menu item name |
+| `description` | string | Optional |
+| `category` | string | Starter, main, dessert, beverage, or assignment-specific |
+| `isVegetarian` | bool | Optional |
+| `sortOrder` | Int32 | Display order |
+| `isIncluded` | bool | Included in fixed price |
+
+Example:
+
+```javascript
+{
+  _id: ObjectId("66f000000000000000000101"),
+  managerId: "usr_ba_manager_01",
+  categoryId: ObjectId("66f000000000000000000001"),
+  name: "Royal Wedding Feast",
+  slug: "royal-wedding-feast",
+  description: "A complete wedding menu for formal receptions.",
+  images: [
+    {
+      url: "https://res.cloudinary.com/demo/image/upload/caterpro/packages/royal-feast.jpg",
+      publicId: "caterpro/packages/royal-feast",
+      width: 1600,
+      height: 1000,
+      sortOrder: 1
+    }
+  ],
+  pricePerPerson: Decimal128("1850.00"),
+  currency: "BDT",
+  minGuestCount: Int32(50),
+  maxGuestCount: Int32(500),
+  menuItems: [
+    {
+      name: "Chicken Roast",
+      description: "Traditional roast with house sauce",
+      category: "main",
+      isVegetarian: false,
+      sortOrder: 1,
+      isIncluded: true
+    },
+    {
+      name: "Fruit Custard",
+      description: "Seasonal fruit custard",
+      category: "dessert",
+      isVegetarian: true,
+      sortOrder: 2,
+      isIncluded: true
+    }
+  ],
+  publicationStatus: "published",
+  isFeatured: true,
+  availability: {
+    type: "none",
+    blackoutDates: [],
+    minimumLeadDays: 7
+  },
+  createdAt: ISODate("2026-01-12T08:30:00Z"),
+  updatedAt: ISODate("2026-01-12T08:30:00Z")
+}
+```
+
+Menus are embedded because their access pattern is package-centric and booking snapshots must be self-contained. Only package/menu descriptions and items are copied at booking creation.
+
+## 11. `bookings`
+
+| Field | BSON type | Requirement |
+|---|---|---|
+| `_id` | ObjectId | Booking ID |
+| `customerId` | string | BetterAuth user ID |
+| `managerId` | string | BetterAuth user ID |
+| `packageId` | ObjectId | Historical package reference |
+| `packageSnapshot` | embedded object | Immutable package facts |
+| `eventType` | string | Wedding, corporate, birthday, or assignment-defined |
+| `eventDate` | Date | Event date/time |
+| `eventLocation` | embedded object | Address/location fields |
+| `guestCount` | Int32 | Positive |
+| `specialRequirements` | string or null | Customer optional text |
+| `pricePerPersonSnapshot` | Decimal128 | Price at booking creation |
+| `totalAmount` | Decimal128 | Server-calculated price × guests |
+| `currency` | string | Matches package snapshot |
+| `bookingStatus` | string enum | `Pending`, `Confirmed`, `Preparation`, `In Progress`, `Completed`, `Rejected`, `Cancelled` |
+| `paymentStatus` | string enum | `Unpaid`, `PaymentInitiated`, `Failed`, `Cancelled`, `Expired`, `Paid` |
+| `eventProgress` | embedded object | Status timestamps |
+| `cancellation` | embedded object or null | Cancellation details |
+| `createdAt` | Date | Set once |
+| `updatedAt` | Date | Updated on transitions |
+
+Package snapshot:
+
+| Field | BSON type |
+|---|---|
+| `name` | string |
+| `description` | string |
+| `pricePerPerson` | Decimal128 |
+| `currency` | string |
+| `categoryName` | string |
+| `images` | array |
+| `menuItems` | array |
+
+Example:
+
+```javascript
+{
+  _id: ObjectId("66f000000000000000000201"),
+  customerId: "usr_ba_01",
+  managerId: "usr_ba_manager_01",
+  packageId: ObjectId("66f000000000000000000101"),
+  packageSnapshot: {
+    name: "Royal Wedding Feast",
+    description: "A complete wedding menu for formal receptions.",
+    pricePerPerson: Decimal128("1850.00"),
+    currency: "BDT",
+    categoryName: "Wedding",
+    images: [
+      {
+        url: "https://res.cloudinary.com/demo/image/upload/caterpro/packages/royal-feast.jpg",
+        publicId: "caterpro/packages/royal-feast",
+        sortOrder: 1
+      }
+    ],
+    menuItems: [
+      {
+        name: "Chicken Roast",
+        description: "Traditional roast with house sauce",
+        category: "main",
+        isVegetarian: false,
+        sortOrder: 1,
+        isIncluded: true
+      }
+    ]
+  },
+  eventType: "Wedding",
+  eventDate: ISODate("2026-12-20T18:00:00Z"),
+  eventLocation: {
+    venueName: "Green Garden Hall",
+    addressLine: "12 Lake Road",
+    city: "Dhaka",
+    postalCode: "1207",
+    country: "Bangladesh"
+  },
+  guestCount: Int32(250),
+  specialRequirements: "Provide vegetarian meal for 20 guests.",
+  pricePerPersonSnapshot: Decimal128("1850.00"),
+  totalAmount: Decimal128("462500.00"),
+  currency: "BDT",
+  bookingStatus: "Pending",
+  paymentStatus: "Unpaid",
+  eventProgress: {
+    confirmedAt: null,
+    preparationAt: null,
+    inProgressAt: null,
+    completedAt: null,
+    rejectedAt: null
+  },
+  cancellation: null,
+  createdAt: ISODate("2026-11-15T09:15:00Z"),
+  updatedAt: ISODate("2026-11-15T09:15:00Z")
+}
+```
+
+On manager acceptance, set `bookingStatus: "Confirmed"` and `eventProgress.confirmedAt`. Rejection sets `Rejected` and `eventProgress.rejectedAt`.
+
+Cancellation document:
+
+```javascript
+cancellation: {
+  cancelledByUserId: "usr_ba_01",
+  reason: "Customer changed event plans.",
+  cancelledAt: ISODate("2026-11-16T11:00:00Z")
+}
+```
+
+## 12. `payments`
+
+| Field | BSON type | Requirement |
+|---|---|---|
+| `_id` | ObjectId | Payment record ID |
+| `bookingId` | ObjectId | Unique for successful/active constraints as documented |
+| `customerId` | string | BetterAuth user ID |
+| `managerId` | string | BetterAuth user ID |
+| `transactionId` | string | Server-generated unique ID |
+| `provider` | string | `sslcommerz-sandbox` or `sslcommerz` |
+| `gatewayTransactionReference` | string or null | Verified gateway reference |
+| `amount` | Decimal128 | Full booking amount |
+| `currency` | string | Matches booking |
+| `paymentStatus` | string enum | `Initiated`, `PendingVerification`, `Paid`, `Failed`, `Cancelled`, `Expired` |
+| `verification` | embedded object | Server verification result |
+| `gatewayResponseMetadata` | embedded object or null | Safely allowlisted provider metadata |
+| `failure` | embedded object or null | Safe failure code/message |
+| `refund` | embedded object or null | Deferred until refund requirement is approved |
+| `createdAt` | Date | Set once |
+| `updatedAt` | Date | Updated by callback |
+| `verifiedAt` | Date or null | Verified successful payment time |
+
+Verification:
+
+| Field | BSON type |
+|---|---|
+| `verified` | bool |
+| `verifiedBy` | string |
+| `bookingStatusAtVerification` | string |
+| `amountMatched` | bool |
+| `currencyMatched` | bool |
+| `callbackSignatureValid` | bool or null |
+| `providerTransactionValidated` | bool |
+
+Never store card numbers, CVVs, bank credentials, or raw tokenized secrets.
+
+Example:
+
+```javascript
+{
+  _id: ObjectId("66f000000000000000000301"),
+  bookingId: ObjectId("66f000000000000000000201"),
+  customerId: "usr_ba_01",
+  managerId: "usr_ba_manager_01",
+  transactionId: "CP-20261115-000201",
+  provider: "sslcommerz-sandbox",
+  gatewayTransactionReference: "SSLCZ_TEST_123456",
+  amount: Decimal128("462500.00"),
+  currency: "BDT",
+  paymentStatus: "Paid",
+  verification: {
+    verified: true,
+    verifiedBy: "sslcommerz-server-validation",
+    bookingStatusAtVerification: "Completed",
+    amountMatched: true,
+    currencyMatched: true,
+    callbackSignatureValid: true,
+    providerTransactionValidated: true
+  },
+  gatewayResponseMetadata: {
+    riskLevel: "low",
+    cardType: "visa",
+    paymentMethod: "card"
+  },
+  failure: null,
+  refund: null,
+  createdAt: ISODate("2026-12-21T10:00:00Z"),
+  updatedAt: ISODate("2026-12-21T10:02:00Z"),
+  verifiedAt: ISODate("2026-12-21T10:02:00Z")
+}
+```
+
+## 13. `notifications`
+
+| Field | BSON type | Requirement |
+|---|---|---|
+| `_id` | ObjectId | Notification ID |
+| `userId` | string | BetterAuth user ID |
+| `type` | string | Event type enum |
+| `title` | string | Notification title |
+| `message` | string | Resource-safe message |
+| `relatedResource` | embedded object | Type and ID |
+| `isRead` | bool | Default false |
+| `readAt` | Date or null | Set on read |
+| `createdAt` | Date | Set once |
+| `updatedAt` | Date | Updated on read |
+
+Example:
+
+```javascript
+{
+  _id: ObjectId("66f000000000000000000401"),
+  userId: "usr_ba_01",
+  type: "BOOKING_ACCEPTED",
+  title: "Booking accepted",
+  message: "Your Royal Wedding Feast booking has been accepted.",
+  relatedResource: {
+    type: "booking",
+    id: ObjectId("66f000000000000000000201")
+  },
+  isRead: false,
+  readAt: null,
+  createdAt: ISODate("2026-11-16T12:00:00Z"),
+  updatedAt: ISODate("2026-11-16T12:00:00Z")
+}
+```
+
+## 14. Embedded versus referenced decisions
+
+### Embedded
+
+- Package menu items.
+- Package snapshot and menu snapshot in bookings.
+- Booking event location and progress timestamps.
+- Category image and payment verification summaries.
+- Notification related resource.
+
+Embeds are used when data belongs only to the parent and must remain historically stable or is read with the parent.
+
+### Referenced
+
+- BetterAuth user ID in packages, bookings, payments, and notifications.
+- Category ID in packages.
+- Package ID in bookings.
+- Booking ID in payments.
+
+References are used for independently queried or owned resources and to avoid duplicating mutable identity data.
+
+## 15. Collection validation summary
+
+Apply `$jsonSchema` validators with `validationLevel: "strict"` for application collections where feasible. Use `validationAction: "error"` for new writes and migrations.
+
+Critical constraints:
+
+- package `pricePerPerson >= 0.01`;
+- positive `minGuestCount` and optional `maxGuestCount`;
+- booking guest count greater than zero;
+- booking `totalAmount == priceSnapshot × guestCount` in service validation;
+- status values in approved enum lists;
+- payment amount equals booking persisted amount;
+- no success payment state set outside service callback verification;
+- notification resource user relationship validated in service.
+

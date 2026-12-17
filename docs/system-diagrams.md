@@ -99,12 +99,13 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
+    state "In Progress" as InProgress
     [*] --> Pending: Customer creates booking
     Pending --> Confirmed: Manager accepts
     Pending --> Rejected: Manager rejects
     Pending --> Cancelled: Customer cancels
     Confirmed --> Preparation
-    Preparation --> InProgress
+    Preparation --> InProgress: In Progress
     InProgress --> Completed
     Rejected --> [*]
     Cancelled --> [*]
