@@ -10,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CustomerBookingCta } from "@/features/bookings/customer-booking-cta";
 import { ApiRequestError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { fetchPublicPackage, formatPrice, isCloudinaryImage } from "./api";
@@ -239,14 +240,17 @@ export function PackageDetail({ packageId }: { packageId: string }) {
                 </div>
               )}
               <div className="mt-7 flex flex-wrap gap-3">
+                <CustomerBookingCta packageId={packageItem.id} />
                 <Link
                   href={`/contact?subject=${contactSubject}`}
-                  className={cn(buttonVariants({ size: "lg" }))}
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "lg" }),
+                  )}
                 >
                   Ask about this package
                 </Link>
                 <p className="text-muted-foreground flex min-h-12 items-center text-xs">
-                  No booking is created by sending an enquiry.
+                  An enquiry does not submit a booking request.
                 </p>
               </div>
             </div>

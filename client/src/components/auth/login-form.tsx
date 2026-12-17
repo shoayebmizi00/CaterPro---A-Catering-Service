@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { getSafeCallbackPath } from "@/lib/auth-redirect";
 
 const loginSchema = z.object({
   email: z.email(),
@@ -22,6 +23,10 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const oauthFailed = searchParams.get("error") === "oauth";
+  const callbackURL = searchParams.get("callbackURL");
+  const registerHref = callbackURL
+    ? `/register?callbackURL=${encodeURIComponent(callbackURL)}`
+    : "/register";
   const [formError, setFormError] = useState(
     oauthFailed
       ? "Google sign-in failed. Please try again or use your email."
@@ -37,10 +42,14 @@ export function LoginForm() {
 
   async function submit(values: LoginValues) {
     setFormError("");
+    const callbackPath = getSafeCallbackPath(
+      callbackURL,
+      window.location.origin,
+    );
     try {
       const { error } = await authClient.signIn.email({
         ...values,
-        callbackURL: `${window.location.origin}/dashboard`,
+        callbackURL: `${window.location.origin}${callbackPath}`,
       });
 
       if (error) {
@@ -48,7 +57,7 @@ export function LoginForm() {
         return;
       }
 
-      router.replace("/dashboard");
+      router.replace(callbackPath);
       router.refresh();
     } catch {
       setFormError("Sign-in is temporarily unavailable. Please try again.");
@@ -57,11 +66,20 @@ export function LoginForm() {
 
   async function signInWithGoogle() {
     setFormError("");
+    const callbackPath = getSafeCallbackPath(
+      callbackURL,
+      window.location.origin,
+    );
+    const errorCallbackURL = new URL("/login", window.location.origin);
+    errorCallbackURL.searchParams.set("error", "oauth");
+    if (callbackPath !== "/dashboard") {
+      errorCallbackURL.searchParams.set("callbackURL", callbackPath);
+    }
     try {
       const { error } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: `${window.location.origin}/dashboard`,
-        errorCallbackURL: `${window.location.origin}/login?error=oauth`,
+        callbackURL: `${window.location.origin}${callbackPath}`,
+        errorCallbackURL: errorCallbackURL.toString(),
       });
 
       if (error) {
@@ -141,7 +159,7 @@ export function LoginForm() {
         New to CaterPro?{" "}
         <Link
           className="text-foreground font-medium underline"
-          href="/register"
+          href={registerHref}
         >
           Create an account
         </Link>

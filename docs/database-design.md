@@ -277,6 +277,7 @@ Validation prohibits unknown enum or unsafe fields at write boundaries and is de
 | `publicationStatus`     | string enum               | `draft`, `published`, `archived`       |
 | `isFeatured`            | bool                      | Admin-controlled featured state        |
 | `isActive`              | bool                      | False for drafts and archived packages |
+| `bookingRequestVersion` | Int32                     | Internal write-conflict counter for booking/archive transactions |
 | `createdAt`             | Date                      | Set once                               |
 | `updatedAt`             | Date                      | Updated on change                      |
 
@@ -295,7 +296,7 @@ The `publicId` uses the manager-scoped
 `caterpro/packages/<manager-id>/<uuid>` path. Package writes accept asset IDs,
 not arbitrary URLs; the repository resolves URLs and dimensions from the
 registered asset record. Assets referenced by a current package or historical
-booking snapshot are retained. Other unreferenced assets can be removed after
+package/menu booking snapshot are retained. Other unreferenced assets can be removed after
 package edits or with the manager upload-cleanup endpoint.
 
 Example:
@@ -357,11 +358,12 @@ Menus are embedded because their access pattern is package-centric and booking s
 | `managerId`              | string                  | BetterAuth user ID                                                                         |
 | `packageId`              | ObjectId                | Historical package reference                                                               |
 | `packageSnapshot`        | embedded object         | Immutable package facts                                                                    |
+| `menuSnapshot`           | embedded array          | Immutable menu items captured independently of the package document                         |
 | `eventType`              | string                  | Wedding, corporate, birthday, or assignment-defined                                        |
 | `eventDate`              | Date                    | Event date/time                                                                            |
 | `eventLocation`          | embedded object         | Address/location fields                                                                    |
 | `guestCount`             | Int32                   | Positive                                                                                   |
-| `specialRequirements`    | string or null          | Customer optional text                                                                     |
+| `specialInstructions`   | string                  | Customer optional text                                                                     |
 | `pricePerPersonSnapshot` | Decimal128              | Price at booking creation                                                                  |
 | `totalAmount`            | Decimal128              | Server-calculated price × guests                                                           |
 | `currency`               | string                  | Matches package snapshot                                                                   |
@@ -374,15 +376,19 @@ Menus are embedded because their access pattern is package-centric and booking s
 
 Package snapshot:
 
-| Field            | BSON type  |
-| ---------------- | ---------- |
-| `name`           | string     |
-| `description`    | string     |
-| `pricePerPerson` | Decimal128 |
-| `currency`       | string     |
-| `categoryName`   | string     |
-| `images`         | array      |
-| `menuItems`      | array      |
+| Field                   | BSON type |
+| ----------------------- | --------- |
+| `name`                  | string    |
+| `slug`                  | string    |
+| `description`           | string    |
+| `categoryName`          | string    |
+| `images`                | array     |
+| `additionalInformation` | string    |
+
+`menuSnapshot` holds copied menu entries (name, description, food category,
+image reference, included/optional flag, vegetarian flag, and order). Package
+price and currency are captured in `pricePerPersonSnapshot` and `currency` on
+the booking document.
 
 Example:
 
@@ -395,8 +401,6 @@ Example:
   packageSnapshot: {
     name: "Royal Wedding Feast",
     description: "A complete wedding menu for formal receptions.",
-    pricePerPerson: Decimal128("1850.00"),
-    currency: "BDT",
     categoryName: "Wedding",
     images: [
       {
@@ -405,16 +409,7 @@ Example:
         sortOrder: 1
       }
     ],
-    menuItems: [
-      {
-        name: "Chicken Roast",
-        description: "Traditional roast with house sauce",
-        category: "main",
-        isVegetarian: false,
-        sortOrder: 1,
-        isIncluded: true
-      }
-    ]
+    additionalInformation: "Seasonal ingredients and service details."
   },
   eventType: "Wedding",
   eventDate: ISODate("2026-12-20T18:00:00Z"),
@@ -426,7 +421,18 @@ Example:
     country: "Bangladesh"
   },
   guestCount: Int32(250),
-  specialRequirements: "Provide vegetarian meal for 20 guests.",
+  specialInstructions: "Provide vegetarian meal for 20 guests.",
+  menuSnapshot: [
+    {
+      name: "Chicken Roast",
+      description: "Traditional roast with house sauce",
+      category: "Main Course",
+      image: null,
+      isVegetarian: false,
+      isIncluded: true,
+      sortOrder: 1
+    }
+  ],
   pricePerPersonSnapshot: Decimal128("1850.00"),
   totalAmount: Decimal128("462500.00"),
   currency: "BDT",
@@ -444,6 +450,12 @@ Example:
   updatedAt: ISODate("2026-11-15T09:15:00Z")
 }
 ```
+
+Booking creation uses a MongoDB transaction and updates an internal
+`bookingRequestVersion` counter on the package in the same transaction. This
+serializes booking submission with concurrent package archival, but does not
+implement event-date availability or reserve capacity. MongoDB must run as a
+replica set (or Atlas) for this workflow.
 
 On manager acceptance, set `bookingStatus: "Confirmed"` and `eventProgress.confirmedAt`. Rejection sets `Rejected` and `eventProgress.rejectedAt`.
 

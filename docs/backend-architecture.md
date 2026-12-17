@@ -89,8 +89,9 @@ server/
 
 Authentication, Admin role management, public catalog discovery, manager
 package/menu management, Cloudinary image storage, and Admin package moderation
-are implemented. Booking, payment, and other business modules remain out of
-scope here.
+are implemented, as are Customer booking requests, Customer-owned booking reads,
+and Pending-only cancellation. Manager booking decisions, payment, and other
+business modules remain out of scope here.
 
 ## 3. Express application boundaries
 

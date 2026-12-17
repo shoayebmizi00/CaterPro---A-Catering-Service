@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { getSafeCallbackPath } from "@/lib/auth-redirect";
 
 const phonePattern = /^[0-9+() -]{7,20}$/;
 
@@ -33,7 +34,7 @@ const registerSchema = z.object({
 
 type RegisterValues = z.infer<typeof registerSchema>;
 
-export function RegisterForm() {
+export function RegisterForm({ callbackURL }: { callbackURL: string | null }) {
   const router = useRouter();
   const [formError, setFormError] = useState("");
   const {
@@ -47,6 +48,10 @@ export function RegisterForm() {
 
   async function submit(values: RegisterValues) {
     setFormError("");
+    const callbackPath = getSafeCallbackPath(
+      callbackURL,
+      window.location.origin,
+    );
     try {
       const { error } = await authClient.signUp.email({
         name: values.name,
@@ -54,7 +59,7 @@ export function RegisterForm() {
         password: values.password,
         image: values.image || undefined,
         ...(values.phone ? { phone: values.phone } : {}),
-        callbackURL: `${window.location.origin}/dashboard`,
+        callbackURL: `${window.location.origin}${callbackPath}`,
       });
 
       if (error) {
@@ -64,7 +69,7 @@ export function RegisterForm() {
         return;
       }
 
-      router.replace("/dashboard");
+      router.replace(callbackPath);
       router.refresh();
     } catch {
       setFormError(
@@ -189,7 +194,14 @@ export function RegisterForm() {
 
       <p className="text-muted-foreground mt-6 text-center text-sm">
         Already have an account?{" "}
-        <Link className="text-foreground font-medium underline" href="/login">
+        <Link
+          className="text-foreground font-medium underline"
+          href={
+            callbackURL
+              ? `/login?callbackURL=${encodeURIComponent(callbackURL)}`
+              : "/login"
+          }
+        >
           Sign in
         </Link>
       </p>

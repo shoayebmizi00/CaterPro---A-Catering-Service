@@ -144,11 +144,14 @@ Rules:
 - Historical snapshot data must be immutable after booking creation.
 - The booking total is calculated once and stored for financial consistency.
 - Archiving or deletion of a package must not delete or alter historical bookings.
+- Booking totals are calculated in BDT minor units using integer arithmetic and persisted as exact Decimal128 values.
+- Booking creation reads the package and inserts the booking in a MongoDB transaction; deployment and transaction tests require a replica set.
 
 ## 12. Date availability
 
 - The master instructions do not define whether availability is first-come-first-served, date-blocked, or assigned to a manager calendar.
 - Unavailability must not be assumed or silently invented.
+- A Pending booking is a request for manager review, not a reservation. The implementation does not claim that a date is available or block other requests for that date.
 - Until clarified, the system must:
   - validate event date format and future-date rules;
   - prevent obvious conflicting creation logic if a manager availability model is later supplied;

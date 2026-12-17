@@ -73,16 +73,17 @@ The text index is optional if search requirements require Atlas Search or langua
 
 ## 4. `bookings` indexes
 
-| Index                | Keys                                                    | Options    | Query support                      |
-| -------------------- | ------------------------------------------------------- | ---------- | ---------------------------------- |
-| customer/date        | `{ customerId: 1, eventDate: -1 }`                      | non-unique | Customer booking history           |
-| customer/status/date | `{ customerId: 1, bookingStatus: 1, eventDate: -1 }`    | non-unique | Customer status filtering          |
-| manager/date         | `{ managerId: 1, eventDate: -1 }`                       | non-unique | Manager upcoming events            |
-| manager/status/date  | `{ managerId: 1, bookingStatus: 1, eventDate: -1 }`     | non-unique | Manager workflow queues            |
-| status/payment       | `{ bookingStatus: 1, paymentStatus: 1, eventDate: -1 }` | non-unique | Admin/payment workflow             |
-| package booking      | `{ packageId: 1, createdAt: -1 }`                       | non-unique | Package history                    |
-| payment eligibility  | `{ paymentStatus: 1, bookingStatus: 1, customerId: 1 }` | non-unique | Payment eligibility/reconciliation |
-| event progress       | `{ managerId: 1, eventProgress.confirmedAt: -1 }`       | non-unique | Confirmed event reporting          |
+| Index                  | Keys                                         | Options    | Query support                                  |
+| ---------------------- | -------------------------------------------- | ---------- | ---------------------------------------------- |
+| customer history       | `{ customerId: 1, createdAt: -1, _id: -1 }` | non-unique | Customer booking history and stable paging     |
+| customer status        | `{ customerId: 1, bookingStatus: 1, createdAt: -1 }` | non-unique | Customer status filtering                 |
+| manager events         | `{ managerId: 1, eventDate: -1 }`            | non-unique | Future Manager booking workflows               |
+| package history        | `{ packageId: 1, createdAt: -1 }`            | non-unique | Package history and snapshot asset retention  |
+
+The customer and package indexes are initialized by the implemented booking
+module. The Manager index is groundwork for the separate Manager workflow.
+Payment indexes are defined under the payment design and are not created by
+this phase.
 
 Candidate date blocking can later add a compound availability index such as:
 

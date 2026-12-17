@@ -669,12 +669,14 @@ export async function findUnreferencedPackageAssets(managerId, publicIds) {
           $or: [
             { "packageSnapshot.images.publicId": { $in: publicIds } },
             { "packageSnapshot.menuItems.image.publicId": { $in: publicIds } },
+            { "menuSnapshot.image.publicId": { $in: publicIds } },
           ],
         },
         {
           projection: {
             "packageSnapshot.images.publicId": 1,
             "packageSnapshot.menuItems.image.publicId": 1,
+            "menuSnapshot.image.publicId": 1,
           },
         },
       )
@@ -686,9 +688,11 @@ export async function findUnreferencedPackageAssets(managerId, publicIds) {
         const packageData = referenceDocument.packageSnapshot
           ? referenceDocument.packageSnapshot
           : referenceDocument;
+        const menuItems =
+          referenceDocument.menuSnapshot ?? packageData.menuItems ?? [];
         return [
           ...(packageData.images ?? []).map((image) => image.publicId),
-          ...(packageData.menuItems ?? []).map((item) => item.image?.publicId),
+          ...menuItems.map((item) => item.image?.publicId),
         ];
       },
     ),

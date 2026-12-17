@@ -107,10 +107,13 @@ All `/api/v1` errors use:
 | `BOOKING_OWNERSHIP_REQUIRED` |  403 | Caller does not own/operate booking                                                                                            |
 | `INVALID_BOOKING_TRANSITION` |  409 | Current booking status does not permit action                                                                                  |
 | `INVALID_EVENT_TRANSITION`   |  409 | Event status skipped, reversed, or otherwise invalid                                                                           |
-| `BOOKING_NOT_CANCELLABLE`    |  422 | Only the Customer's Pending booking can be cancelled                                                                           |
+| `BOOKING_NOT_CANCELLABLE`    |  409 | Only the Customer's Pending booking can be cancelled                                                                           |
 | `GUEST_COUNT_OUT_OF_RANGE`   |  422 | Guest count violates package limits                                                                                            |
-| `DATE_UNAVAILABLE`           |  409 | Event date conflicts with confirmed availability policy, if implemented                                                        |
-| `DATE_POLICY_UNDEFINED`      |  503 | Availability policy has not been configured; implementation should normally prevent release rather than return this at runtime |
+| `INVALID_EVENT_DATE`        |  400 | Event date is invalid or is not in the future                                                                                  |
+| `BOOKING_AMOUNT_OUT_OF_RANGE`|  422 | Calculated total exceeds the supported BDT minor-unit limit                                                                     |
+| `BOOKING_TRANSACTIONS_REQUIRED` | 503 | Booking creation requires a replica-set or Atlas MongoDB deployment                                                        |
+| `DATE_UNAVAILABLE`           |  409 | Reserved for a future approved availability policy; not emitted by current booking APIs                                        |
+| `DATE_POLICY_UNDEFINED`      |  503 | Reserved for future availability configuration; no date-availability model is implemented                                      |
 | `CONCURRENT_UPDATE`          |  409 | Another request changed the resource state                                                                                     |
 
 ## 7. Payment errors

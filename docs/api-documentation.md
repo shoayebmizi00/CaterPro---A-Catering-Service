@@ -5,8 +5,10 @@
 This is the approved API contract for the currently approved requirements.
 Authentication, public category/package discovery, manager package/menu
 management, Cloudinary package image uploads, Admin package moderation, and
-contact/newsletter intake are implemented. Booking, payment, notification,
-analytics, AI, and remaining profile endpoints are contracts only.
+contact/newsletter intake, and Customer booking creation, history, and
+cancellation are implemented. Manager booking decisions, payment,
+notification, analytics, AI, and remaining profile endpoints are contracts
+only.
 Assignment-specific fields not established by Phase 01 are marked as
 provisional and must be confirmed before implementation.
 
@@ -545,6 +547,9 @@ and Admin moderation endpoints are documented in sections 6.1 and 6.2 above.
 
 ## 10. Customer bookings
 
+These endpoints require an authenticated, active Customer. Booking identity,
+manager ownership, price, totals, and status are derived server-side.
+
 ### POST `/api/v1/bookings`
 
 - **Roles/auth:** Active Customer.
@@ -564,43 +569,42 @@ and Admin moderation endpoints are documented in sections 6.1 and 6.2 above.
     "country": "Bangladesh"
   },
   "guestCount": 250,
-  "specialRequirements": "Provide vegetarian meals for 20 guests."
+  "specialInstructions": "Provide vegetarian meals for 20 guests."
 }
 ```
 
-- **Validation:** published package; active Manager/category; guest count meets package limits; valid future date and event details; special requirements length bounded. Reject or ignore client `customerId`, `managerId`, `pricePerPerson`, `totalAmount`, `bookingStatus`, and `paymentStatus`.
-- **Behavior:** server calculates exact `pricePerPerson × guestCount`, stores package/menu snapshots, and creates Pending/Unpaid booking. Availability conflict behavior is unresolved until policy is approved.
-- **Success data:** booking summary with snapshot-derived amount.
-- **Possible errors:** `VALIDATION_ERROR`, `PACKAGE_NOT_FOUND`, `PACKAGE_NOT_BOOKABLE`, `MANAGER_INACTIVE`, `DATE_UNAVAILABLE` (only after availability rules exist), `FORBIDDEN`, `CONFLICT`.
+- **Validation:** strict allowlist; published and active package, category, and Manager; guest count meets package limits; valid future event date; bounded event details/instructions. Client-supplied identity, manager, amount, and status fields are rejected.
+- **Behavior:** server calculates price in BDT minor units using integer arithmetic, stores immutable package/menu snapshots, and creates a Pending/Unpaid request. Creation uses a MongoDB transaction and requires a replica set (MongoDB Atlas in production). There is no availability/capacity model; submission does not reserve a date or guarantee acceptance.
+- **Success data:** booking detail with server-confirmed `pricePerPerson` and `totalAmount` decimal strings.
+- **Possible errors:** `VALIDATION_ERROR`, `PACKAGE_NOT_FOUND`, `PACKAGE_NOT_BOOKABLE`, `MANAGER_INACTIVE`, `INVALID_EVENT_DATE`, `GUEST_COUNT_OUT_OF_RANGE`, `BOOKING_AMOUNT_OUT_OF_RANGE`, `BOOKING_TRANSACTIONS_REQUIRED`, `UNAUTHENTICATED`, `FORBIDDEN`.
 
-### GET `/api/v1/bookings`
+### GET `/api/v1/bookings/my`
 
-- **Roles/auth:** Customer or Manager; Admin only if explicitly granted operational read scope.
-- **Ownership:** Customer results filtered by authenticated `customerId`; Manager results filtered by authenticated `managerId`.
-- **Query:** `bookingStatus`, `paymentStatus`, `from`, `to`, `page`, `limit`, `sort` (`eventDate|createdAt`).
+- **Roles/auth:** Active Customer.
+- **Ownership:** Results are always filtered by the authenticated Customer ID.
+- **Query:** Optional `bookingStatus`, `page` (default 1), and `limit` (default 20, maximum 100).
 - **Body:** None.
-- **Validation:** status enums, date range, pagination.
-- **Success data:** role-scoped booking summaries; exact pagination meta.
-- **Possible errors:** `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDDEN`.
+- **Success data:** own booking summaries and pagination metadata.
+- **Possible errors:** `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDDEN`, `DATABASE_UNAVAILABLE`.
 
-### GET `/api/v1/bookings/:bookingId`
+### GET `/api/v1/bookings/:id`
 
-- **Roles/auth:** Customer owner, Manager owner, Admin only under approved support scope.
-- **Ownership:** Must match `customerId` or `managerId`; Admin's read access is explicitly allowed only for operations/audit.
+- **Roles/auth:** Active Customer.
+- **Ownership:** The booking must belong to the authenticated Customer. Other customers receive `BOOKING_NOT_FOUND`.
 - **Query/body:** None.
 - **Validation:** valid ObjectId.
 - **Success data:** booking detail and immutable package/menu snapshot; payment summary may be included without gateway secrets.
-- **Possible errors:** `VALIDATION_ERROR`, `BOOKING_NOT_FOUND`, `FORBIDDEN`.
+- **Possible errors:** `VALIDATION_ERROR`, `BOOKING_NOT_FOUND`, `UNAUTHENTICATED`, `FORBIDDEN`.
 
-### POST `/api/v1/bookings/:bookingId/cancel`
+### PATCH `/api/v1/bookings/:id/cancel`
 
 - **Roles/auth:** Customer only.
 - **Ownership:** booking `customerId` must equal authenticated Customer.
-- **Body:** `{ "reason": "Plans changed." }` (reason optional, bounded).
+- **Body:** `{ "reason": "Plans changed." }` (optional, bounded); an empty object is valid.
 - **Validation:** current booking status must be Pending.
-- **Behavior:** atomically set Cancelled; no refund.
+- **Behavior:** atomically changes only Pending bookings to Cancelled; no refund or package/menu snapshot changes.
 - **Success data:** updated booking status and cancellation timestamp.
-- **Possible errors:** `BOOKING_NOT_FOUND`, `FORBIDDEN`, `INVALID_BOOKING_TRANSITION`, `VALIDATION_ERROR`, `CONFLICT`.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `BOOKING_NOT_CANCELLABLE`, `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`.
 
 ## 11. Manager booking decisions and event progress
 
@@ -812,14 +816,14 @@ Content-Type: application/json
     "totalAmount": "462500.00",
     "currency": "BDT",
     "packageSnapshot": {
-      "name": "Royal Wedding Feast",
-      "menuItems": [
-        {
-          "name": "Chicken Roast",
-          "category": "main"
-        }
-      ]
-    }
+      "name": "Royal Wedding Feast"
+    },
+    "menuSnapshot": [
+      {
+        "name": "Chicken Roast",
+        "category": "Main Course"
+      }
+    ]
   },
   "meta": {}
 }
@@ -871,7 +875,7 @@ HTTP/1.1 400 Bad Request
 | Package search/filter                       | `GET /api/v1/packages`, `GET /api/v1/packages/featured`                                                                                                                                          |
 | Package images                              | Manager `POST/DELETE /api/v1/manager/packages/uploads`; server-validated Cloudinary assets                                                                                                       |
 | Admin package moderation                    | `GET /api/v1/admin/packages`, `PATCH /api/v1/admin/packages/:packageId/status`                                                                                                                   |
-| Customer bookings                           | `POST/GET /api/v1/bookings`, `GET /api/v1/bookings/:bookingId`, `POST /api/v1/bookings/:bookingId/cancel`                                                                                        |
+| Customer bookings                           | `POST /api/v1/bookings`, `GET /api/v1/bookings/my`, `GET /api/v1/bookings/:id`, `PATCH /api/v1/bookings/:id/cancel`                                                                               |
 | Manager booking decisions                   | `GET /api/v1/manager/bookings`, `POST /api/v1/manager/bookings/:bookingId/decision`                                                                                                              |
 | Event progress                              | `POST /api/v1/manager/bookings/:bookingId/event-progress`                                                                                                                                        |
 | Payment initiation                          | `POST /api/v1/bookings/:bookingId/payment-session`                                                                                                                                               |

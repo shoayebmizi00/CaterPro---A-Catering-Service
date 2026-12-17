@@ -1,0 +1,165 @@
+import {
+  apiRequest,
+  authenticatedApiRequest,
+  publicApiRequest,
+  type ApiSuccessEnvelope,
+} from "@/lib/api-client";
+import type { PublicPackageDetail } from "@/features/public-catalog/types";
+
+export interface BookingMenuItem {
+  name: string;
+  description: string;
+  category: string;
+  image: {
+    url: string;
+    publicId?: string;
+    width?: number;
+    height?: number;
+  } | null;
+  isVegetarian: boolean;
+  isIncluded: boolean;
+  sortOrder: number;
+}
+
+export interface CustomerBooking {
+  id: string;
+  packageId: string;
+  eventType: string;
+  eventDate: string;
+  eventLocation: {
+    venueName: string;
+    addressLine: string;
+    city: string;
+    postalCode: string;
+    country: string;
+  };
+  guestCount: number;
+  specialInstructions: string;
+  packageSnapshot: {
+    name: string;
+    slug: string;
+    description: string;
+    categoryName: string;
+    images: Array<{
+      url: string;
+      publicId?: string;
+      width?: number;
+      height?: number;
+      sortOrder: number;
+    }>;
+    additionalInformation: string;
+  };
+  menuSnapshot: BookingMenuItem[];
+  pricePerPerson: string;
+  totalAmount: string;
+  currency: string;
+  bookingStatus: string;
+  paymentStatus: string;
+  eventProgress: {
+    confirmedAt: string | null;
+    preparationAt: string | null;
+    inProgressAt: string | null;
+    completedAt: string | null;
+    rejectedAt: string | null;
+  };
+  cancellation: {
+    reason: string | null;
+    cancelledAt: string | null;
+  } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateBookingInput {
+  packageId: string;
+  eventType: string;
+  eventDate: string;
+  eventLocation: CustomerBooking["eventLocation"];
+  guestCount: number;
+  specialInstructions: string;
+}
+
+interface CurrentUser {
+  id: string;
+  role: "admin" | "manager" | "customer";
+  status: "active" | "inactive";
+}
+
+export function fetchCurrentBookingUser(signal?: AbortSignal) {
+  return apiRequest<CurrentUser>("/auth/me", { signal });
+}
+
+export async function fetchBookablePackage(
+  packageId: string,
+  signal?: AbortSignal,
+) {
+  const response = await publicApiRequest<PublicPackageDetail>(
+    `/packages/${encodeURIComponent(packageId)}`,
+    { signal },
+  );
+  return response.data;
+}
+
+export function createCustomerBooking(input: CreateBookingInput) {
+  return apiRequest<CustomerBooking>("/bookings", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function fetchCustomerBookings(query: {
+  page: number;
+  status: string;
+  signal?: AbortSignal;
+}): Promise<ApiSuccessEnvelope<CustomerBooking[]>> {
+  const search = new URLSearchParams({
+    page: String(query.page),
+    limit: "10",
+  });
+  if (query.status !== "all") search.set("bookingStatus", query.status);
+  return authenticatedApiRequest<CustomerBooking[]>(
+    `/bookings/my?${search.toString()}`,
+    { signal: query.signal },
+  );
+}
+
+export function fetchCustomerBooking(bookingId: string, signal?: AbortSignal) {
+  return apiRequest<CustomerBooking>(
+    `/bookings/${encodeURIComponent(bookingId)}`,
+    { signal },
+  );
+}
+
+export function cancelCustomerBooking(bookingId: string) {
+  return apiRequest<CustomerBooking>(
+    `/bookings/${encodeURIComponent(bookingId)}/cancel`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({}),
+    },
+  );
+}
+
+export function formatBdt(amount: string) {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(amount);
+  if (!match) return `BDT ${amount}`;
+  const whole = new Intl.NumberFormat("en-BD", {
+    maximumFractionDigits: 0,
+  }).format(Number(match[1]));
+  const fraction = (match[2] ?? "").padEnd(2, "0");
+  return `BDT ${whole}.${fraction}`;
+}
+
+export function estimateTotal(pricePerPerson: string, guestCount: number) {
+  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(pricePerPerson);
+  if (!match || !Number.isSafeInteger(guestCount) || guestCount < 1) {
+    return null;
+  }
+  const perPersonMinor =
+    Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0") || "0");
+  const totalMinor = perPersonMinor * guestCount;
+  if (!Number.isSafeInteger(totalMinor)) return null;
+  return formatBdt(
+    `${Math.floor(totalMinor / 100)}.${String(totalMinor % 100).padStart(2, "0")}`,
+  );
+}

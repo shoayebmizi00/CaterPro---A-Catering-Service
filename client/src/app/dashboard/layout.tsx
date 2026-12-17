@@ -110,6 +110,26 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     );
   }
 
+  if (
+    pathname.startsWith("/dashboard/customer") &&
+    currentResult.user.role !== "customer"
+  ) {
+    return (
+      <DashboardContainer className="flex flex-1 items-center justify-center">
+        <section className="border-border w-full max-w-lg rounded-xl border p-6">
+          <h1 className="text-xl font-semibold">Customer access required</h1>
+          <p
+            className="text-muted-foreground mt-2 text-sm leading-6"
+            role="alert"
+          >
+            Customer booking history is available only to the Customer who
+            submitted each request.
+          </p>
+        </section>
+      </DashboardContainer>
+    );
+  }
+
   return (
     <DashboardContainer className="flex-1">
       <div className="border-border flex flex-wrap items-end justify-between gap-4 border-b pb-6">
@@ -129,6 +149,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
               className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
             >
               Manage packages
+            </Link>
+          )}
+          {currentResult.user.role === "customer" && (
+            <Link
+              href="/dashboard/customer/bookings"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              My bookings
             </Link>
           )}
         </div>

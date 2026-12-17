@@ -142,6 +142,13 @@ export async function apiRequest<T>(
   return response.data;
 }
 
+export function authenticatedApiRequest<T>(
+  path: string,
+  init: RequestInit = {},
+): Promise<ApiSuccessEnvelope<T>> {
+  return requestApi<T>(path, init, true);
+}
+
 export function publicApiRequest<T>(
   path: string,
   init: RequestInit = {},

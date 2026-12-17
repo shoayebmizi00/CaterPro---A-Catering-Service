@@ -88,6 +88,9 @@ npm test
 The current implementation includes BetterAuth authentication, public
 category/package discovery, manager-owned package and menu management,
 Cloudinary image uploads, Admin package moderation, and contact/newsletter
-submission storage. Booking, payment, notification, analytics, and AI business
-modules remain unimplemented. See the [docs](./docs/) folder for current API,
-architecture, and data contracts.
+submission storage. Customer booking requests, ownership-scoped history,
+immutable package/menu snapshots, and Pending-only cancellation are also
+implemented. Manager booking decisions, payment, notification, analytics, and
+AI business modules remain unimplemented. Booking creation requires a MongoDB
+replica set or Atlas because it uses a transaction. See the [docs](./docs/)
+folder for current API, architecture, and data contracts.

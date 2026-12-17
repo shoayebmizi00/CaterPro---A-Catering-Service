@@ -99,9 +99,7 @@ describe("manager package repository ownership", () => {
       find: vi.fn(() =>
         cursorWith([
           {
-            packageSnapshot: {
-              images: [{ publicId }],
-            },
+            menuSnapshot: [{ image: { publicId } }],
           },
         ]),
       ),
@@ -117,6 +115,9 @@ describe("manager package repository ownership", () => {
     ).resolves.toEqual([]);
     expect(bookings.find.mock.calls[0][0]).toMatchObject({
       managerId: "manager-one",
+    });
+    expect(bookings.find.mock.calls[0][0].$or).toContainEqual({
+      "menuSnapshot.image.publicId": { $in: [publicId] },
     });
   });
 });
