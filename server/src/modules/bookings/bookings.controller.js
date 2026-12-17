@@ -3,6 +3,7 @@ import {
   cancelCustomerBooking,
   createCustomerBooking,
   getCustomerBooking,
+  progressManagerBooking,
   searchCustomerBookings,
 } from "./bookings.service.js";
 
@@ -43,4 +44,13 @@ export async function cancelCustomerBookingController(request, response) {
     request.validated.body.reason,
   );
   sendSuccess(response, 200, "Booking cancelled.", booking);
+}
+
+export async function progressManagerBookingController(request, response) {
+  const booking = await progressManagerBooking(
+    request.authenticatedUser.id,
+    request.validated.params.id,
+    request.validated.body.status,
+  );
+  sendSuccess(response, 200, "Event status updated.", booking);
 }

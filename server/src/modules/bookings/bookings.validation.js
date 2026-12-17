@@ -45,6 +45,47 @@ export const customerBookingsQuerySchema = z
   })
   .strict();
 
+export const managerBookingsQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    bookingStatus: z
+      .enum([
+        "Pending",
+        "Confirmed",
+        "Preparation",
+        "In Progress",
+        "Completed",
+        "Rejected",
+        "Cancelled",
+      ])
+      .optional(),
+  })
+  .strict();
+
+export const managerEventsQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    bookingStatus: z
+      .enum(["Confirmed", "Preparation", "In Progress", "Completed"])
+      .optional(),
+  })
+  .strict();
+
+export const managerBookingDecisionSchema = z
+  .object({
+    decision: z.enum(["accept", "reject"]),
+    reason: z.string().trim().min(1).max(500).optional(),
+  })
+  .strict();
+
+export const managerEventStatusSchema = z
+  .object({
+    status: z.enum(["Preparation", "In Progress", "Completed"]),
+  })
+  .strict();
+
 export const cancelBookingBodySchema = z
   .object({
     reason: z.string().trim().min(1).max(500).optional(),

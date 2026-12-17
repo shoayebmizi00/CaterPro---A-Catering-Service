@@ -72,7 +72,11 @@
 - The owning/authorized manager performs acceptance or rejection.
 - Acceptance atomically changes the status to Confirmed.
 - Rejection atomically changes the status to Rejected and closes the booking workflow.
+- Each decision records the Manager, timestamp, optional reason, and append-only status history entry.
+- Acceptance and rejection create an in-app notification for the Customer in the same transaction.
 - Acceptance must not establish or change payment status.
+- Event completion records `paymentEligibleAt`; payment status remains `Unpaid` until a verified gateway confirmation.
+- Each event progression records a timestamp and Manager audit entry, and notifies the Customer transactionally.
 - A stale or duplicate action must not create inconsistent transitions.
 
 ## 6. Booking cancellation

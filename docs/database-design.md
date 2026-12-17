@@ -370,6 +370,9 @@ Menus are embedded because their access pattern is package-centric and booking s
 | `bookingStatus`          | string enum             | `Pending`, `Confirmed`, `Preparation`, `In Progress`, `Completed`, `Rejected`, `Cancelled` |
 | `paymentStatus`          | string enum             | `Unpaid`, `Paid`                                                                           |
 | `eventProgress`          | embedded object         | Status timestamps                                                                          |
+| `decision`               | embedded object or null | Manager decision, reason, actor, and timestamp                                             |
+| `statusHistory`          | embedded array          | Append-only status transition audit entries                                                |
+| `paymentEligibleAt`      | Date or null            | Set on Completed; does not mark the booking Paid                                           |
 | `cancellation`           | embedded object or null | Cancellation details                                                                       |
 | `createdAt`              | Date                    | Set once                                                                                   |
 | `updatedAt`              | Date                    | Updated on transitions                                                                     |
@@ -438,6 +441,18 @@ Example:
   currency: "BDT",
   bookingStatus: "Pending",
   paymentStatus: "Unpaid",
+  decision: null,
+  statusHistory: [
+    {
+      from: null,
+      to: "Pending",
+      actorRole: "customer",
+      changedByUserId: "usr_ba_01",
+      reason: null,
+      changedAt: ISODate("2026-11-15T09:15:00Z")
+    }
+  ],
+  paymentEligibleAt: null,
   eventProgress: {
     confirmedAt: null,
     preparationAt: null,
@@ -457,7 +472,10 @@ serializes booking submission with concurrent package archival, but does not
 implement event-date availability or reserve capacity. MongoDB must run as a
 replica set (or Atlas) for this workflow.
 
-On manager acceptance, set `bookingStatus: "Confirmed"` and `eventProgress.confirmedAt`. Rejection sets `Rejected` and `eventProgress.rejectedAt`.
+Manager acceptance/rejection records a `decision` object and appends a
+`statusHistory` entry. Event progression appends another history entry and
+sets the corresponding timestamp in `eventProgress`. The completed transition
+sets `paymentEligibleAt`; it never changes `paymentStatus` from `Unpaid`.
 
 The booking-level `paymentStatus` remains `Unpaid` during session initiation, failure, cancellation, and expiry. Attempt lifecycle belongs to the `payments` collection; only verified full payment changes booking-level state to `Paid`.
 
@@ -577,6 +595,11 @@ Example:
   updatedAt: ISODate("2026-11-16T12:00:00Z")
 }
 ```
+
+Booking workflow notifications use the event types `BOOKING_ACCEPTED`,
+`BOOKING_REJECTED`, `EVENT_PREPARATION`, `EVENT_IN_PROGRESS`, and
+`EVENT_COMPLETED`. They are inserted transactionally with the corresponding
+booking transition.
 
 ## 14. `contact_messages`
 

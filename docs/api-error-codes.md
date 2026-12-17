@@ -101,20 +101,20 @@ All `/api/v1` errors use:
 
 ## 6. Booking and event errors
 
-| Code                         | HTTP | Meaning                                                                                                                        |
-| ---------------------------- | ---: | ------------------------------------------------------------------------------------------------------------------------------ |
-| `BOOKING_NOT_FOUND`          |  404 | Booking missing or unavailable to caller                                                                                       |
-| `BOOKING_OWNERSHIP_REQUIRED` |  403 | Caller does not own/operate booking                                                                                            |
-| `INVALID_BOOKING_TRANSITION` |  409 | Current booking status does not permit action                                                                                  |
-| `INVALID_EVENT_TRANSITION`   |  409 | Event status skipped, reversed, or otherwise invalid                                                                           |
-| `BOOKING_NOT_CANCELLABLE`    |  409 | Only the Customer's Pending booking can be cancelled                                                                           |
-| `GUEST_COUNT_OUT_OF_RANGE`   |  422 | Guest count violates package limits                                                                                            |
-| `INVALID_EVENT_DATE`        |  400 | Event date is invalid or is not in the future                                                                                  |
-| `BOOKING_AMOUNT_OUT_OF_RANGE`|  422 | Calculated total exceeds the supported BDT minor-unit limit                                                                     |
-| `BOOKING_TRANSACTIONS_REQUIRED` | 503 | Booking creation requires a replica-set or Atlas MongoDB deployment                                                        |
-| `DATE_UNAVAILABLE`           |  409 | Reserved for a future approved availability policy; not emitted by current booking APIs                                        |
-| `DATE_POLICY_UNDEFINED`      |  503 | Reserved for future availability configuration; no date-availability model is implemented                                      |
-| `CONCURRENT_UPDATE`          |  409 | Another request changed the resource state                                                                                     |
+| Code                            | HTTP | Meaning                                                                                                      |
+| ------------------------------- | ---: | ------------------------------------------------------------------------------------------------------------ |
+| `BOOKING_NOT_FOUND`             |  404 | Booking missing or not owned by the authenticated Customer/Manager                                           |
+| `BOOKING_OWNERSHIP_REQUIRED`    |  403 | Reserved for ownership checks that explicitly reveal an authorization failure                               |
+| `INVALID_BOOKING_TRANSITION`    |  409 | Current booking status does not permit accept/reject                                                         |
+| `INVALID_EVENT_TRANSITION`      |  409 | Event status skipped, reversed, repeated, or otherwise invalid                                               |
+| `BOOKING_NOT_CANCELLABLE`       |  409 | Only the Customer's Pending booking can be cancelled                                                         |
+| `GUEST_COUNT_OUT_OF_RANGE`      |  422 | Guest count violates package limits                                                                          |
+| `INVALID_EVENT_DATE`            |  400 | Event date is invalid or is not in the future                                                                |
+| `BOOKING_AMOUNT_OUT_OF_RANGE`   |  422 | Calculated total exceeds the supported BDT minor-unit limit                                                  |
+| `BOOKING_TRANSACTIONS_REQUIRED` |  503 | Booking workflow operations require a replica-set or Atlas MongoDB deployment                                |
+| `DATE_UNAVAILABLE`              |  409 | Reserved for a future approved availability policy; not emitted by current booking APIs                      |
+| `DATE_POLICY_UNDEFINED`         |  503 | Reserved for future availability configuration; no date-availability model is implemented                    |
+| `CONCURRENT_UPDATE`             |  409 | Another request changed the resource state                                                                   |
 
 ## 7. Payment errors
 

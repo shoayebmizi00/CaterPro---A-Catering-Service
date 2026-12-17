@@ -90,8 +90,9 @@ server/
 Authentication, Admin role management, public catalog discovery, manager
 package/menu management, Cloudinary image storage, and Admin package moderation
 are implemented, as are Customer booking requests, Customer-owned booking reads,
-and Pending-only cancellation. Manager booking decisions, payment, and other
-business modules remain out of scope here.
+Pending-only cancellation, Manager booking decisions, event progression, and
+transactional in-app notification events. Payment, notification inbox APIs, and
+other business modules remain out of scope here.
 
 ## 3. Express application boundaries
 

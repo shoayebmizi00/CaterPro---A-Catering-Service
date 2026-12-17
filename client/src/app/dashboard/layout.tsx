@@ -144,12 +144,32 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             {currentResult.user.role}
           </span>
           {currentResult.user.role === "manager" && (
-            <Link
-              href="/dashboard/manager/packages"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Manage packages
-            </Link>
+            <>
+              <Link
+                href="/dashboard/manager/bookings"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                )}
+              >
+                Bookings
+              </Link>
+              <Link
+                href="/dashboard/manager/events"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                )}
+              >
+                Events
+              </Link>
+              <Link
+                href="/dashboard/manager/packages"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                )}
+              >
+                Manage packages
+              </Link>
+            </>
           )}
           {currentResult.user.role === "customer" && (
             <Link

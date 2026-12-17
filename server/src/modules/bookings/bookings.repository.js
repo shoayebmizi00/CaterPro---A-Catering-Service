@@ -19,6 +19,14 @@ registerCollectionIndexes("bookings", [
     name: "manager_booking_events",
   },
   {
+    key: { managerId: 1, bookingStatus: 1, createdAt: -1 },
+    name: "manager_booking_status",
+  },
+  {
+    key: { managerId: 1, bookingStatus: 1, eventDate: 1, _id: 1 },
+    name: "manager_event_workflow",
+  },
+  {
     key: { packageId: 1, createdAt: -1 },
     name: "package_booking_history",
   },
@@ -32,7 +40,7 @@ function serializeDate(value) {
   return value instanceof Date ? value.toISOString() : null;
 }
 
-function serializeBooking(booking) {
+export function serializeBooking(booking, customer) {
   return {
     id: String(booking._id),
     packageId: String(booking.packageId),
@@ -49,6 +57,21 @@ function serializeBooking(booking) {
     bookingStatus: booking.bookingStatus,
     paymentStatus: booking.paymentStatus,
     eventProgress: booking.eventProgress,
+    decision: booking.decision
+      ? {
+          value: booking.decision.value,
+          reason: booking.decision.reason ?? null,
+          decidedAt: serializeDate(booking.decision.decidedAt),
+        }
+      : null,
+    statusHistory: (booking.statusHistory ?? []).map((entry) => ({
+      from: entry.from ?? null,
+      to: entry.to,
+      actorRole: entry.actorRole,
+      reason: entry.reason ?? null,
+      changedAt: serializeDate(entry.changedAt),
+    })),
+    paymentEligibleAt: serializeDate(booking.paymentEligibleAt),
     cancellation: booking.cancellation
       ? {
           reason: booking.cancellation.reason ?? null,
@@ -57,6 +80,7 @@ function serializeBooking(booking) {
       : null,
     createdAt: serializeDate(booking.createdAt),
     updatedAt: serializeDate(booking.updatedAt),
+    ...(customer !== undefined ? { customer } : {}),
   };
 }
 
@@ -84,7 +108,7 @@ export async function withBookingTransaction(operation) {
       throw new AppError(
         503,
         "BOOKING_TRANSACTIONS_REQUIRED",
-        "Booking creation requires MongoDB transactions. Configure a replica set or MongoDB Atlas.",
+        "This booking operation requires MongoDB transactions. Configure a replica set or MongoDB Atlas.",
       );
     }
     throw error;
@@ -233,4 +257,187 @@ export async function cancelPendingCustomerBooking(
   return current
     ? { booking: serializeBooking(current), cancelled: false }
     : null;
+}
+
+async function findCustomerDetails(bookings) {
+  const userIds = [...new Set(bookings.map((booking) => booking.customerId))];
+  if (userIds.length === 0) return new Map();
+  const users = await getCollection("users")
+    .find(
+      { _id: { $in: userIds.map(toBetterAuthMongoId) } },
+      { projection: { name: 1, email: 1, phone: 1, image: 1 } },
+    )
+    .toArray();
+  return new Map(
+    users.map((user) => [
+      String(user._id),
+      {
+        id: String(user._id),
+        name: user.name,
+        email: user.email,
+        phone: user.phone ?? null,
+        image: user.image ?? null,
+      },
+    ]),
+  );
+}
+
+function serializeManagerBookings(bookings, customers) {
+  return bookings.map((booking) =>
+    serializeBooking(booking, customers.get(booking.customerId) ?? null),
+  );
+}
+
+async function listManagerBookingsByFilter(managerId, query, filter, sort) {
+  const managerFilter = { ...filter, managerId };
+  const bookings = getCollection("bookings");
+  const [documents, total] = await Promise.all([
+    bookings
+      .find(managerFilter)
+      .sort(sort)
+      .skip((query.page - 1) * query.limit)
+      .limit(query.limit)
+      .toArray(),
+    bookings.countDocuments(managerFilter),
+  ]);
+  const customers = await findCustomerDetails(documents);
+  return {
+    data: serializeManagerBookings(documents, customers),
+    meta: {
+      page: query.page,
+      limit: query.limit,
+      total,
+      totalPages: Math.ceil(total / query.limit),
+      hasNextPage: query.page * query.limit < total,
+      hasPreviousPage: query.page > 1,
+    },
+  };
+}
+
+export async function listManagerBookings(managerId, query) {
+  const filter = query.bookingStatus
+    ? { bookingStatus: query.bookingStatus }
+    : {};
+  return listManagerBookingsByFilter(managerId, query, filter, {
+    createdAt: -1,
+    _id: -1,
+  });
+}
+
+export async function listManagerEvents(managerId, query) {
+  const eventStatuses = ["Confirmed", "Preparation", "In Progress", "Completed"];
+  const filter = {
+    bookingStatus: query.bookingStatus ?? { $in: eventStatuses },
+  };
+  return listManagerBookingsByFilter(managerId, query, filter, {
+    eventDate: 1,
+    _id: 1,
+  });
+}
+
+export async function findManagerBooking(managerId, bookingId) {
+  const booking = await getCollection("bookings").findOne({
+    _id: toObjectId(bookingId, "id"),
+    managerId,
+  });
+  if (!booking) return null;
+  const customers = await findCustomerDetails([booking]);
+  return serializeBooking(booking, customers.get(booking.customerId) ?? null);
+}
+
+export async function findManagerBookingForUpdate(
+  managerId,
+  bookingId,
+  session,
+) {
+  return getCollection("bookings").findOne(
+    {
+      _id: toObjectId(bookingId, "id"),
+      managerId,
+    },
+    { session },
+  );
+}
+
+export async function transitionPendingManagerBooking(
+  managerId,
+  bookingId,
+  { decision, reason, now },
+  session,
+) {
+  const accepted = decision === "accept";
+  const nextStatus = accepted ? "Confirmed" : "Rejected";
+  const eventTimestamp = accepted
+    ? { "eventProgress.confirmedAt": now }
+    : { "eventProgress.rejectedAt": now };
+  return getCollection("bookings").findOneAndUpdate(
+    {
+      _id: toObjectId(bookingId, "id"),
+      managerId,
+      bookingStatus: "Pending",
+    },
+    {
+      $set: {
+        bookingStatus: nextStatus,
+        decision: {
+          value: decision,
+          reason: reason ?? null,
+          decidedByUserId: managerId,
+          decidedAt: now,
+        },
+        ...eventTimestamp,
+        updatedAt: now,
+      },
+      $push: {
+        statusHistory: {
+          from: "Pending",
+          to: nextStatus,
+          actorRole: "manager",
+          changedByUserId: managerId,
+          reason: reason ?? null,
+          changedAt: now,
+        },
+      },
+    },
+    { session, returnDocument: "after" },
+  );
+}
+
+export async function transitionManagerBookingEvent(
+  managerId,
+  bookingId,
+  { from, to, now },
+  session,
+) {
+  const progressField = {
+    Preparation: "preparationAt",
+    "In Progress": "inProgressAt",
+    Completed: "completedAt",
+  }[to];
+  return getCollection("bookings").findOneAndUpdate(
+    {
+      _id: toObjectId(bookingId, "id"),
+      managerId,
+      bookingStatus: from,
+    },
+    {
+      $set: {
+        bookingStatus: to,
+        [`eventProgress.${progressField}`]: now,
+        ...(to === "Completed" ? { paymentEligibleAt: now } : {}),
+        updatedAt: now,
+      },
+      $push: {
+        statusHistory: {
+          from,
+          to,
+          actorRole: "manager",
+          changedByUserId: managerId,
+          reason: null,
+          changedAt: now,
+        },
+      },
+    },
+    { session, returnDocument: "after" },
+  );
 }

@@ -1,13 +1,21 @@
 import { Decimal128 } from "mongodb";
 import { AppError } from "../../utils/app-error.js";
 import { toObjectId } from "../../utils/object-id.js";
+import { createNotificationEvent } from "../../services/notifications.js";
 import {
   cancelPendingCustomerBooking,
+  findManagerBooking,
+  findManagerBookingForUpdate,
   findBookingPackage,
   findCustomerBooking,
   insertBooking,
+  listManagerBookings,
+  listManagerEvents,
   listCustomerBookings,
   lockBookablePackage,
+  serializeBooking,
+  transitionManagerBookingEvent,
+  transitionPendingManagerBooking,
   withBookingTransaction,
 } from "./bookings.repository.js";
 
@@ -181,6 +189,18 @@ function createBookingDocument(customerId, input, context, eventDate) {
       completedAt: null,
       rejectedAt: null,
     },
+    decision: null,
+    statusHistory: [
+      {
+        from: null,
+        to: "Pending",
+        actorRole: "customer",
+        changedByUserId: customerId,
+        reason: null,
+        changedAt: now,
+      },
+    ],
+    paymentEligibleAt: null,
     cancellation: null,
     createdAt: now,
     updatedAt: now,
@@ -237,4 +257,158 @@ export async function cancelCustomerBooking(customerId, bookingId, reason) {
     );
   }
   return result.booking;
+}
+
+export async function searchManagerBookings(managerId, query) {
+  return listManagerBookings(managerId, query);
+}
+
+export async function getManagerBooking(managerId, bookingId) {
+  const booking = await findManagerBooking(managerId, bookingId);
+  if (!booking) {
+    throw new AppError(404, "BOOKING_NOT_FOUND", "The booking was not found.");
+  }
+  return booking;
+}
+
+export async function searchManagerEvents(managerId, query) {
+  return listManagerEvents(managerId, query);
+}
+
+function assertBookingOwnedByManager(booking) {
+  if (!booking) {
+    throw new AppError(404, "BOOKING_NOT_FOUND", "The booking was not found.");
+  }
+}
+
+export async function decideManagerBooking(
+  managerId,
+  bookingId,
+  { decision, reason },
+) {
+  const current = await findManagerBookingForUpdate(managerId, bookingId);
+  assertBookingOwnedByManager(current);
+  if (current.bookingStatus !== "Pending") {
+    throw new AppError(
+      409,
+      "INVALID_BOOKING_TRANSITION",
+      "Only Pending bookings can be accepted or rejected.",
+    );
+  }
+
+  return withBookingTransaction(async (session) => {
+    const now = new Date();
+    const updated = await transitionPendingManagerBooking(
+      managerId,
+      bookingId,
+      { decision, reason, now },
+      session,
+    );
+    if (!updated) {
+      const latest = await findManagerBookingForUpdate(
+        managerId,
+        bookingId,
+        session,
+      );
+      assertBookingOwnedByManager(latest);
+      throw new AppError(
+        409,
+        "INVALID_BOOKING_TRANSITION",
+        "This booking request has already been processed.",
+      );
+    }
+
+    const accepted = decision === "accept";
+    await createNotificationEvent(
+      {
+        userId: updated.customerId,
+        type: accepted ? "BOOKING_ACCEPTED" : "BOOKING_REJECTED",
+        title: accepted ? "Booking accepted" : "Booking update",
+        message: accepted
+          ? `Your ${updated.packageSnapshot.name} booking has been accepted.`
+          : `Your ${updated.packageSnapshot.name} booking was not accepted.`,
+        bookingId: String(updated._id),
+      },
+      session,
+    );
+    return serializeBooking(updated);
+  });
+}
+
+const expectedPreviousStatus = {
+  Preparation: "Confirmed",
+  "In Progress": "Preparation",
+  Completed: "In Progress",
+};
+
+const eventNotification = {
+  Preparation: {
+    type: "EVENT_PREPARATION",
+    title: "Event preparation started",
+    message: (name) => `Preparation has started for your ${name} event.`,
+  },
+  "In Progress": {
+    type: "EVENT_IN_PROGRESS",
+    title: "Your event is in progress",
+    message: (name) => `Your ${name} event is now in progress.`,
+  },
+  Completed: {
+    type: "EVENT_COMPLETED",
+    title: "Event completed",
+    message: (name) =>
+      `Your ${name} event has been completed. The booking is eligible for payment.`,
+  },
+};
+
+export async function progressManagerBooking(
+  managerId,
+  bookingId,
+  nextStatus,
+) {
+  const current = await findManagerBookingForUpdate(managerId, bookingId);
+  assertBookingOwnedByManager(current);
+  const previousStatus = expectedPreviousStatus[nextStatus];
+  if (current.bookingStatus !== previousStatus) {
+    throw new AppError(
+      409,
+      "INVALID_EVENT_TRANSITION",
+      `A booking in ${current.bookingStatus} cannot move to ${nextStatus}.`,
+    );
+  }
+
+  return withBookingTransaction(async (session) => {
+    const now = new Date();
+    const updated = await transitionManagerBookingEvent(
+      managerId,
+      bookingId,
+      { from: previousStatus, to: nextStatus, now },
+      session,
+    );
+    if (!updated) {
+      const latest = await findManagerBookingForUpdate(
+        managerId,
+        bookingId,
+        session,
+      );
+      assertBookingOwnedByManager(latest);
+      throw new AppError(
+        409,
+        "INVALID_EVENT_TRANSITION",
+        "The event status changed before this update could be applied.",
+      );
+    }
+
+    const notification = eventNotification[nextStatus];
+    await createNotificationEvent(
+      {
+        userId: updated.customerId,
+        type: notification.type,
+        title: notification.title,
+        message: notification.message(updated.packageSnapshot.name),
+        bookingId: String(updated._id),
+      },
+      session,
+    );
+    return serializeBooking(updated);
+  });
 }

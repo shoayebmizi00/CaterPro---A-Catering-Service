@@ -139,6 +139,15 @@ export function CustomerBookingList() {
                     {booking.eventLocation.venueName},{" "}
                     {booking.eventLocation.city} · {booking.guestCount} guests
                   </p>
+                  <p className="text-muted-foreground mt-2 text-xs">
+                    Progress:{" "}
+                    {booking.statusHistory.length > 0
+                      ? booking.statusHistory
+                          .map((entry) => entry.to)
+                          .join(" → ")
+                      : booking.bookingStatus}
+                    {booking.paymentEligibleAt ? " · Payment eligible" : ""}
+                  </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
                   <div className="sm:text-right">

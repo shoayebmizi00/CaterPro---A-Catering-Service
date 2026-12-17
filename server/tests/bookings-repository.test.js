@@ -21,8 +21,12 @@ vi.mock("../src/database/connection.js", () => ({
 
 const {
   cancelPendingCustomerBooking,
+  findManagerBooking,
   findCustomerBooking,
+  findManagerBookingForUpdate,
   lockBookablePackage,
+  transitionManagerBookingEvent,
+  transitionPendingManagerBooking,
   withBookingTransaction,
 } = await import("../src/modules/bookings/bookings.repository.js");
 
@@ -68,6 +72,78 @@ describe("booking repository ownership and transitions", () => {
     expect(filter.publicationStatus).toBe("published");
     expect(filter.isActive).toEqual({ $ne: false });
     expect(update).toEqual({ $inc: { bookingRequestVersion: 1 } });
+    expect(options.session).toBe(session);
+  });
+
+  it("scopes manager booking reads to the assigned manager", async () => {
+    const session = {};
+    await findManagerBookingForUpdate("manager-one", bookingId, session);
+    const [filter, options] = mocks.collection.findOne.mock.calls[0];
+
+    expect(filter.managerId).toBe("manager-one");
+    expect(filter._id).toBeInstanceOf(ObjectId);
+    expect(options.session).toBe(session);
+  });
+
+  it("uses the authenticated manager in booking detail queries", async () => {
+    await findManagerBooking("manager-two", bookingId);
+    const filter = mocks.collection.findOne.mock.calls[0][0];
+
+    expect(filter.managerId).toBe("manager-two");
+    expect(filter._id).toBeInstanceOf(ObjectId);
+  });
+
+  it("atomically decides only Pending bookings without changing the amount", async () => {
+    const now = new Date();
+    const session = {};
+    mocks.collection.findOneAndUpdate.mockResolvedValue({});
+
+    await transitionPendingManagerBooking(
+      "manager-one",
+      bookingId,
+      { decision: "accept", now },
+      session,
+    );
+
+    const [filter, update, options] =
+      mocks.collection.findOneAndUpdate.mock.calls[0];
+    expect(filter).toMatchObject({
+      managerId: "manager-one",
+      bookingStatus: "Pending",
+    });
+    expect(filter._id).toBeInstanceOf(ObjectId);
+    expect(update.$set.bookingStatus).toBe("Confirmed");
+    expect(update.$set.decision.decidedByUserId).toBe("manager-one");
+    expect(update.$push.statusHistory.to).toBe("Confirmed");
+    expect(update.$set).not.toHaveProperty("totalAmount");
+    expect(update.$set).not.toHaveProperty("pricePerPersonSnapshot");
+    expect(update.$set).not.toHaveProperty("paymentStatus");
+    expect(options.session).toBe(session);
+  });
+
+  it("makes Completed eligible for payment without marking it Paid", async () => {
+    const now = new Date();
+    const session = {};
+    mocks.collection.findOneAndUpdate.mockResolvedValue({});
+
+    await transitionManagerBookingEvent(
+      "manager-one",
+      bookingId,
+      { from: "In Progress", to: "Completed", now },
+      session,
+    );
+
+    const [filter, update, options] =
+      mocks.collection.findOneAndUpdate.mock.calls[0];
+    expect(filter).toMatchObject({
+      managerId: "manager-one",
+      bookingStatus: "In Progress",
+    });
+    expect(update.$set.bookingStatus).toBe("Completed");
+    expect(update.$set["eventProgress.completedAt"]).toBe(now);
+    expect(update.$set.paymentEligibleAt).toBe(now);
+    expect(update.$set).not.toHaveProperty("paymentStatus");
+    expect(update.$push.statusHistory.to).toBe("Completed");
     expect(options.session).toBe(session);
   });
 

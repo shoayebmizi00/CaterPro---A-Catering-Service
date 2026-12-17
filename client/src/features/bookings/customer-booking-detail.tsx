@@ -185,11 +185,17 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
               <p className="text-muted-foreground mt-3 text-sm leading-6">
                 Your request is waiting for the catering partner to review it.
               </p>
-            ) : booking.bookingStatus === "Rejected" ||
-              booking.bookingStatus === "Cancelled" ? (
+            ) : booking.bookingStatus === "Rejected" ? (
               <p className="text-muted-foreground mt-3 text-sm leading-6">
-                This request is {booking.bookingStatus.toLowerCase()} and will
-                not move through event preparation.
+                This request was rejected.
+                {booking.decision?.reason
+                  ? ` Partner note: ${booking.decision.reason}`
+                  : ""}
+              </p>
+            ) : booking.bookingStatus === "Cancelled" ? (
+              <p className="text-muted-foreground mt-3 text-sm leading-6">
+                This request was cancelled and will not move through event
+                preparation.
               </p>
             ) : (
               <ol className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -271,8 +277,10 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
             </div>
           </dl>
           <p className="text-muted-foreground mt-4 text-xs leading-5">
-            Payment is available only after the event is completed. This booking
-            request does not reserve event-date availability.
+            {booking.paymentEligibleAt
+              ? `Eligible for payment since ${formatEventDate(booking.paymentEligibleAt)}. Payment status remains ${booking.paymentStatus}.`
+              : "Payment is available only after the event is completed."}{" "}
+            This booking request does not reserve event-date availability.
           </p>
           {booking.bookingStatus === "Pending" && (
             <Button

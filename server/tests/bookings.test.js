@@ -5,11 +5,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   cancelPendingCustomerBooking: vi.fn(),
+  createNotificationEvent: vi.fn(),
   findBookingPackage: vi.fn(),
   findCustomerBooking: vi.fn(),
+  findManagerBooking: vi.fn(),
+  findManagerBookingForUpdate: vi.fn(),
   insertBooking: vi.fn(),
+  listManagerBookings: vi.fn(),
+  listManagerEvents: vi.fn(),
   listCustomerBookings: vi.fn(),
   lockBookablePackage: vi.fn(),
+  serializeBooking: vi.fn((booking) => booking),
+  transitionManagerBookingEvent: vi.fn(),
+  transitionPendingManagerBooking: vi.fn(),
   withBookingTransaction: vi.fn(),
 }));
 
@@ -21,6 +29,9 @@ const authState = vi.hoisted(() => ({
 }));
 
 vi.mock("../src/modules/bookings/bookings.repository.js", () => mocks);
+vi.mock("../src/services/notifications.js", () => ({
+  createNotificationEvent: mocks.createNotificationEvent,
+}));
 vi.mock("../src/middlewares/authentication.js", () => ({
   requireAuth: (request, response, next) => {
     request.authenticatedUser = authState.user;

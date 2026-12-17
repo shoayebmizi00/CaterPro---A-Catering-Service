@@ -612,30 +612,43 @@ manager ownership, price, totals, and status are derived server-side.
 
 - **Roles/auth:** Active Manager.
 - **Ownership:** only bookings whose `managerId` equals authenticated Manager.
-- **Query:** `bookingStatus`, `from`, `to`, `page`, `limit`, sort by `eventDate|createdAt`.
+- **Query:** optional `bookingStatus`, `page`, and `limit` (maximum 100).
 - **Body:** None.
-- **Validation:** allowlists and bounds.
+- **Validation:** allowlisted status and pagination bounds.
 - **Success data:** booking summaries and pagination meta.
 - **Possible errors:** `VALIDATION_ERROR`, `FORBIDDEN`, `ACCOUNT_INACTIVE`.
 
-### POST `/api/v1/manager/bookings/:bookingId/decision`
+### GET `/api/v1/manager/bookings/:id`
+
+- **Roles/auth:** Active Manager.
+- **Ownership:** only the assigned Manager can read the booking. Other managers receive `BOOKING_NOT_FOUND`.
+- **Success data:** booking, customer contact details, immutable snapshots, and status history.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `UNAUTHENTICATED`, `FORBIDDEN`.
+
+### PATCH `/api/v1/manager/bookings/:id/decision`
 
 - **Roles/auth:** Active Manager.
 - **Ownership:** booking manager must equal authenticated Manager.
-- **Body:** `{ "decision": "accept" }` or `{ "decision": "reject", "reason": "Unavailable capacity." }`.
-- **Validation:** Pending booking only; decision enum; reject reason bounded; cannot set payment status/amount.
-- **Behavior:** accept -> Confirmed and `confirmedAt`; reject -> Rejected and `rejectedAt`; update atomically.
-- **Success data:** updated booking status.
-- **Possible errors:** `BOOKING_NOT_FOUND`, `FORBIDDEN`, `INVALID_BOOKING_TRANSITION`, `VALIDATION_ERROR`, `CONFLICT`.
+- **Body:** `{ "decision": "accept" }` or `{ "decision": "reject", "reason": "Unavailable capacity." }` (reason optional and bounded).
+- **Validation:** only Pending bookings can be decided; unknown fields including price/payment fields are rejected.
+- **Behavior:** accept sets Confirmed; reject sets Rejected. Both store the decision, timestamp, actor, and status-history entry, and create an in-app Customer notification in the same MongoDB transaction. Neither operation changes package snapshots, price, total, or payment status.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `INVALID_BOOKING_TRANSITION`, `BOOKING_TRANSACTIONS_REQUIRED`, `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`.
 
-### POST `/api/v1/manager/bookings/:bookingId/event-progress`
+### GET `/api/v1/manager/events`
 
 - **Roles/auth:** Active Manager.
-- **Ownership:** booking manager must equal authenticated Manager.
+- **Ownership:** results include only bookings assigned to the authenticated Manager.
+- **Query:** optional event `bookingStatus` (`Confirmed|Preparation|In Progress|Completed`), `page`, and `limit`.
+- **Success data:** event summaries with customer details and pagination metadata, ordered by event date.
+
+### PATCH `/api/v1/bookings/:id/status`
+
+- **Roles/auth:** Active Manager.
+- **Ownership:** only the assigned Manager can progress the booking.
 - **Body:** `{ "status": "Preparation" }`, `{ "status": "In Progress" }`, or `{ "status": "Completed" }`.
-- **Validation:** only next allowed status from current state; Confirmed -> Preparation -> In Progress -> Completed. `Pending`, `Rejected`, `Cancelled`, and backward/skipped changes rejected.
-- **Success data:** `{ bookingId, bookingStatus, eventProgress, updatedAt }`.
-- **Possible errors:** `BOOKING_NOT_FOUND`, `FORBIDDEN`, `INVALID_EVENT_TRANSITION`, `VALIDATION_ERROR`, `CONFLICT`.
+- **Validation:** only the next allowed transition is accepted: Confirmed -> Preparation -> In Progress -> Completed. Pending, Rejected, Cancelled, skipped, repeated, and backward transitions are rejected.
+- **Behavior:** stores a timestamp and manager audit entry, then creates the corresponding in-app Customer notification in the same transaction. Completion sets `paymentEligibleAt`; `paymentStatus` remains `Unpaid`.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `INVALID_EVENT_TRANSITION`, `BOOKING_TRANSACTIONS_REQUIRED`, `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`.
 
 ## 12. Payments
 
@@ -876,8 +889,8 @@ HTTP/1.1 400 Bad Request
 | Package images                              | Manager `POST/DELETE /api/v1/manager/packages/uploads`; server-validated Cloudinary assets                                                                                                       |
 | Admin package moderation                    | `GET /api/v1/admin/packages`, `PATCH /api/v1/admin/packages/:packageId/status`                                                                                                                   |
 | Customer bookings                           | `POST /api/v1/bookings`, `GET /api/v1/bookings/my`, `GET /api/v1/bookings/:id`, `PATCH /api/v1/bookings/:id/cancel`                                                                               |
-| Manager booking decisions                   | `GET /api/v1/manager/bookings`, `POST /api/v1/manager/bookings/:bookingId/decision`                                                                                                              |
-| Event progress                              | `POST /api/v1/manager/bookings/:bookingId/event-progress`                                                                                                                                        |
+| Manager booking decisions                   | `GET /api/v1/manager/bookings`, `GET /api/v1/manager/bookings/:id`, `PATCH /api/v1/manager/bookings/:id/decision`                                                                                |
+| Event progress                              | `GET /api/v1/manager/events`, `PATCH /api/v1/bookings/:id/status`                                                                                                                                |
 | Payment initiation                          | `POST /api/v1/bookings/:bookingId/payment-session`                                                                                                                                               |
 | Payment verification                        | `POST /api/v1/payments/sslcommerz/callback`, read-only `GET /api/v1/payments/:paymentId/verification`                                                                                            |
 | Payment history                             | `GET /api/v1/payments`, `GET /api/v1/payments/:paymentId`                                                                                                                                        |

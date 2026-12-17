@@ -7,37 +7,56 @@ import {
   createBookingController,
   getCustomerBookingController,
   listCustomerBookingsController,
+  progressManagerBookingController,
 } from "./bookings.controller.js";
 import {
   bookingIdParamsSchema,
   cancelBookingBodySchema,
   createBookingBodySchema,
   customerBookingsQuerySchema,
+  managerEventStatusSchema,
 } from "./bookings.validation.js";
 
 export const bookingsRouter = Router();
 
-bookingsRouter.use(requireAuth, requireRole("customer"));
 bookingsRouter.post(
   "/",
+  requireAuth,
+  requireRole("customer"),
   validateRequest({ body: createBookingBodySchema }),
   createBookingController,
 );
 bookingsRouter.get(
   "/my",
+  requireAuth,
+  requireRole("customer"),
   validateRequest({ query: customerBookingsQuerySchema }),
   listCustomerBookingsController,
 );
 bookingsRouter.get(
   "/:id",
+  requireAuth,
+  requireRole("customer"),
   validateRequest({ params: bookingIdParamsSchema }),
   getCustomerBookingController,
 );
 bookingsRouter.patch(
   "/:id/cancel",
+  requireAuth,
+  requireRole("customer"),
   validateRequest({
     params: bookingIdParamsSchema,
     body: cancelBookingBodySchema,
   }),
   cancelCustomerBookingController,
+);
+bookingsRouter.patch(
+  "/:id/status",
+  requireAuth,
+  requireRole("manager"),
+  validateRequest({
+    params: bookingIdParamsSchema,
+    body: managerEventStatusSchema,
+  }),
+  progressManagerBookingController,
 );

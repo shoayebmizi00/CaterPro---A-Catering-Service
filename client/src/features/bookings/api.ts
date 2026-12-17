@@ -55,6 +55,19 @@ export interface CustomerBooking {
   currency: string;
   bookingStatus: string;
   paymentStatus: string;
+  decision: {
+    value: "accept" | "reject";
+    reason: string | null;
+    decidedAt: string | null;
+  } | null;
+  statusHistory: Array<{
+    from: string | null;
+    to: string;
+    actorRole: string;
+    reason: string | null;
+    changedAt: string | null;
+  }>;
+  paymentEligibleAt: string | null;
   eventProgress: {
     confirmedAt: string | null;
     preparationAt: string | null;
@@ -68,6 +81,16 @@ export interface CustomerBooking {
   } | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ManagerBooking extends CustomerBooking {
+  customer: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    image: string | null;
+  } | null;
 }
 
 export interface CreateBookingInput {
@@ -127,6 +150,67 @@ export function fetchCustomerBooking(bookingId: string, signal?: AbortSignal) {
   return apiRequest<CustomerBooking>(
     `/bookings/${encodeURIComponent(bookingId)}`,
     { signal },
+  );
+}
+
+export function fetchManagerBookings(query: {
+  page: number;
+  status: string;
+  signal?: AbortSignal;
+}): Promise<ApiSuccessEnvelope<ManagerBooking[]>> {
+  const search = new URLSearchParams({
+    page: String(query.page),
+    limit: "10",
+  });
+  if (query.status !== "all") search.set("bookingStatus", query.status);
+  return authenticatedApiRequest<ManagerBooking[]>(
+    `/manager/bookings?${search.toString()}`,
+    { signal: query.signal },
+  );
+}
+
+export function fetchManagerBooking(
+  bookingId: string,
+  signal?: AbortSignal,
+) {
+  return apiRequest<ManagerBooking>(
+    `/manager/bookings/${encodeURIComponent(bookingId)}`,
+    { signal },
+  );
+}
+
+export function fetchManagerEvents(
+  query: { page: number; signal?: AbortSignal },
+): Promise<ApiSuccessEnvelope<ManagerBooking[]>> {
+  return authenticatedApiRequest<ManagerBooking[]>(
+    `/manager/events?page=${query.page}&limit=10`,
+    { signal: query.signal },
+  );
+}
+
+export function decideManagerBooking(
+  bookingId: string,
+  decision: "accept" | "reject",
+) {
+  return apiRequest<ManagerBooking>(
+    `/manager/bookings/${encodeURIComponent(bookingId)}/decision`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ decision }),
+    },
+  );
+}
+
+export function updateManagerBookingStatus(
+  bookingId: string,
+  status: "Preparation" | "In Progress" | "Completed",
+) {
+  return apiRequest<ManagerBooking>(
+    `/bookings/${encodeURIComponent(bookingId)}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    },
   );
 }
 

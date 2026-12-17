@@ -78,10 +78,11 @@ The text index is optional if search requirements require Atlas Search or langua
 | customer history       | `{ customerId: 1, createdAt: -1, _id: -1 }` | non-unique | Customer booking history and stable paging     |
 | customer status        | `{ customerId: 1, bookingStatus: 1, createdAt: -1 }` | non-unique | Customer status filtering                 |
 | manager events         | `{ managerId: 1, eventDate: -1 }`            | non-unique | Future Manager booking workflows               |
+| manager status         | `{ managerId: 1, bookingStatus: 1, createdAt: -1 }` | non-unique | Manager booking queue and status filtering |
+| manager event workflow | `{ managerId: 1, bookingStatus: 1, eventDate: 1, _id: 1 }` | non-unique | Manager event list and progression |
 | package history        | `{ packageId: 1, createdAt: -1 }`            | non-unique | Package history and snapshot asset retention  |
 
-The customer and package indexes are initialized by the implemented booking
-module. The Manager index is groundwork for the separate Manager workflow.
+Customer, Manager, and package indexes are initialized by the booking module.
 Payment indexes are defined under the payment design and are not created by
 this phase.
 
