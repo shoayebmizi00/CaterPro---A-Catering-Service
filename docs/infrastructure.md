@@ -1,0 +1,171 @@
+# CaterPro Infrastructure
+
+## 1. Local development
+
+Recommended local topology:
+
+```text
+Browser
+  -> Next.js http://localhost:3000
+  -> Express http://localhost:5000
+  -> MongoDB local Docker or MongoDB Atlas dev cluster
+
+Express
+  -> BetterAuth auth handlers
+  -> SSLCommerz sandbox
+  -> Gemini development API
+  -> Cloudinary development credentials
+```
+
+Alternative: Next.js rewrites/proxy to Express for same-origin routing during development, while preserving explicit CORS configuration. Production remains separate origins.
+
+## 2. Environment profiles
+
+### Development
+
+- local MongoDB or dedicated Atlas development cluster;
+- sandbox SSLCommerz;
+- separate Cloudinary folder/preset;
+- Gemini development key;
+- HTTP allowed only on loopback;
+- verbose server logs;
+- test-friendly seed data only in development/test databases.
+
+### Test
+
+- isolated MongoDB database;
+- mocked or sandbox external services;
+- deterministic secrets;
+- no production credentials;
+- Supertest for API integration;
+- Playwright for browser flows.
+
+### Production
+
+- MongoDB Atlas;
+- SSLCommerz sandbox initially, then production credentials only after verification;
+- Vercel frontend;
+- Render or Railway backend;
+- production Cloudinary account/resources;
+- production Gemini key;
+- centralized structured logging;
+- HTTPS only.
+
+## 3. Production topology
+
+```text
+Internet
+  -> Vercel / Next.js
+  -> Render or Railway / Express
+  -> MongoDB Atlas
+
+Render/Railway -> SSLCommerz
+Render/Railway -> Gemini
+Render/Railway -> Cloudinary
+SSLCommerz -> Render/Railway callback endpoint
+```
+
+- Frontend and backend scale independently.
+- Express instances remain stateless except for database-backed provider records.
+- MongoDB sessions and application data provide shared state.
+- JWT JWKS is database-backed and public.
+- Callback and payment operations are safe across multiple instances.
+
+## 4. MongoDB Atlas
+
+- dedicated cluster per environment;
+- least-privilege database users;
+- TLS;
+- IP/network allowlists;
+- backup policy enabled;
+- read/write access isolated by environment;
+- indexes managed through startup migrations/index configuration;
+- transactions enabled where supported for multi-document state changes.
+
+## 5. Deployment configuration
+
+### Vercel
+
+- Next.js build.
+- public environment variables only.
+- server-only auth configuration not exposed in client bundles.
+- frontend callback/redirect URLs configured.
+- preview deployments use preview-specific allowed origins if applicable.
+
+### Render or Railway
+
+- Node ESM backend build/start command.
+- health endpoint.
+- environment variables set in platform secret store.
+- minimum instance policy appropriate to expected traffic.
+- Graceful shutdown:
+  - stop accepting new work;
+  - close HTTP server;
+  - close MongoDB client;
+  - flush logs.
+
+## 6. Health and readiness
+
+- `/health/live`: process liveness.
+- `/health/ready`: database, BetterAuth, and required configuration readiness.
+- callback endpoint must remain available independently of page availability.
+- provider credentials must not be reported in health responses.
+
+## 7. Environment variables
+
+Required server configuration:
+
+- `NODE_ENV`
+- `PORT`
+- `MONGODB_URI`
+- `BETTER_AUTH_SECRET`
+- `BETTER_AUTH_URL`
+- `JWT_ISSUER`
+- `JWT_AUDIENCE`
+- `CLIENT_ORIGIN`
+- `SSLCOMMERZ_STORE_ID`
+- `SSLCOMMERZ_STORE_PASSWORD`
+- `SSLCOMMERZ_SANDBOX_URL`
+- `SSLCOMMERZ_CALLBACK_URL`
+- `GEMINI_API_KEY`
+- `GEMINI_MODEL`
+- `CLOUDINARY_CLOUD_NAME`
+- `CLOUDINARY_API_KEY`
+- `CLOUDINARY_API_SECRET`
+
+Public Next.js variables must contain only safe values. Secrets must never use a `NEXT_PUBLIC_` prefix.
+
+## 8. CI/CD
+
+Minimum pipeline:
+
+1. install dependencies;
+2. lint;
+3. format check;
+4. server unit tests;
+5. Supertest integration tests;
+6. Playwright smoke/E2E tests;
+7. production build;
+8. deploy backend;
+9. deploy frontend;
+10. run post-deployment health checks.
+
+Payment callback tests must use sandbox/test provider behavior and never production money.
+
+## 9. Database migrations and indexes
+
+- BetterAuth migrations generate required auth/JWKS schema.
+- CaterPro indexes are version-controlled and reviewed.
+- Additive migrations run before feature release.
+- Destructive migrations require a separate rollback plan.
+- Package, booking, and payment indexes support ownership and workflow queries.
+
+## 10. Scalability
+
+- public catalog queries use MongoDB indexes and optional CDN/caching.
+- Express remains stateless.
+- TanStack Query reduces unnecessary frontend requests.
+- MongoDB indexes support role-owned and time-based queries.
+- AI and provider requests use limits and retries.
+- notification delivery can move to a queue later if volume requires it.
+- no in-memory-only rate-limit state across production instances.
