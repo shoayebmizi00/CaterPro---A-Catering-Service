@@ -106,7 +106,7 @@ export function AuthNavbar() {
         ? "/dashboard/customer"
         : session.user.role === "manager"
           ? "/dashboard/manager"
-          : "/dashboard";
+          : "/dashboard/admin";
 
     return (
       <DropdownMenu>
@@ -187,7 +187,7 @@ export function AuthNavbar() {
                     ? "/dashboard/customer"
                     : session.user.role === "manager"
                       ? "/dashboard/manager"
-                      : "/dashboard"
+                      : "/dashboard/admin"
                 }
               >
                 Dashboard

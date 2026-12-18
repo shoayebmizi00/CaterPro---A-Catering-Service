@@ -3,6 +3,7 @@ import { fileTypeFromBuffer } from "file-type";
 import { Decimal128 } from "mongodb";
 import { env } from "../../config/env.js";
 import { AppError } from "../../utils/app-error.js";
+import { recordAdminAudit } from "../admin/audit.repository.js";
 import { toObjectId } from "../../utils/object-id.js";
 import {
   deletePackageImage,
@@ -247,7 +248,15 @@ export async function searchAdminPackages(query) {
   return listAdminPackages(query);
 }
 
-export async function moderatePackageStatus(packageId, status) {
+export async function getAdminPackage(packageId) {
+  const packageDocument = await findPackageForAdmin(packageId);
+  if (!packageDocument) {
+    throw new AppError(404, "PACKAGE_NOT_FOUND", "The package was not found.");
+  }
+  return packageDocument;
+}
+
+export async function moderatePackageStatus(packageId, status, actorId) {
   const packageDocument = await findPackageForAdmin(packageId);
   if (!packageDocument) {
     throw new AppError(404, "PACKAGE_NOT_FOUND", "The package was not found.");
@@ -269,6 +278,16 @@ export async function moderatePackageStatus(packageId, status) {
   if (!updated) {
     throw new AppError(404, "PACKAGE_NOT_FOUND", "The package was not found.");
   }
+  await recordAdminAudit({
+    actorId,
+    action: "PACKAGE_MODERATION_CHANGED",
+    resourceType: "package",
+    resourceId: packageId,
+    details: {
+      previousStatus: packageDocument.publicationStatus,
+      status,
+    },
+  });
   return updated;
 }
 

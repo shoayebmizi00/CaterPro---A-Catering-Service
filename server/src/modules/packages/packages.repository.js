@@ -466,6 +466,10 @@ export async function listManagerPackages(managerId, query) {
 export async function listAdminPackages(query) {
   const filter = {};
   if (query.status) filter.publicationStatus = query.status;
+  if (query.categoryId) {
+    filter.categoryId = toObjectId(query.categoryId, "categoryId");
+  }
+  if (query.managerId) filter.managerId = query.managerId;
   if (query.q) {
     const escapedSearch = query.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     filter.name = { $regex: escapedSearch, $options: "i" };
@@ -494,13 +498,44 @@ export async function listAdminPackages(query) {
   const categoriesById = new Map(
     categories.map((category) => [String(category._id), category]),
   );
+  const managerIds = [
+    ...new Set(documents.map((document) => document.managerId).filter(Boolean)),
+  ];
+  const managers = await getCollection("users")
+    .find(
+      { _id: { $in: managerIds.map(toBetterAuthMongoId) } },
+      {
+        projection: {
+          name: 1,
+          email: 1,
+          status: 1,
+          businessProfile: 1,
+        },
+      },
+    )
+    .toArray();
+  const managersById = new Map(
+    managers.map((manager) => [String(manager._id), manager]),
+  );
   return {
-    data: documents.map((document) =>
-      serializeManagerPackage(
-        document,
-        categoriesById.get(String(document.categoryId)),
-      ),
-    ),
+    data: documents.map((document) => {
+      const manager = managersById.get(String(toBetterAuthMongoId(document.managerId)));
+      return {
+        ...serializeManagerPackage(
+          document,
+          categoriesById.get(String(document.categoryId)),
+        ),
+        manager: manager
+          ? {
+              id: String(manager._id),
+              name: manager.name,
+              email: manager.email,
+              status: manager.status ?? "active",
+              businessName: manager.businessProfile?.name ?? null,
+            }
+          : null,
+      };
+    }),
     meta: {
       page: query.page,
       limit: query.limit,
@@ -536,7 +571,23 @@ export async function findPackageForAdmin(packageId) {
     { _id: packageDocument.categoryId },
     { projection: { name: 1, slug: 1 } },
   );
-  return serializeManagerPackage(packageDocument, category);
+  const managerId = toBetterAuthMongoId(packageDocument.managerId);
+  const manager = await getCollection("users").findOne(
+    { _id: managerId },
+    { projection: { name: 1, email: 1, status: 1, businessProfile: 1 } },
+  );
+  return {
+    ...serializeManagerPackage(packageDocument, category),
+    manager: manager
+      ? {
+          id: String(manager._id),
+          name: manager.name,
+          email: manager.email,
+          status: manager.status ?? "active",
+          businessName: manager.businessProfile?.name ?? null,
+        }
+      : null,
+  };
 }
 
 export async function updateAdminPackageStatus(packageId, status) {

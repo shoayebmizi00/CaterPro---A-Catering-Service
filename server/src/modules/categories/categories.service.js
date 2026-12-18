@@ -1,5 +1,6 @@
 import { logger } from "../../config/logger.js";
 import { AppError } from "../../utils/app-error.js";
+import { recordAdminAudit } from "../admin/audit.repository.js";
 import {
   deactivateCategory,
   findCategoryById,
@@ -38,6 +39,13 @@ export async function createCategory(input, actorId) {
     { actorId, categoryId: category.id },
     "Administrator created a category",
   );
+  await recordAdminAudit({
+    actorId,
+    action: "CATEGORY_CREATED",
+    resourceType: "category",
+    resourceId: category.id,
+    details: { name: category.name },
+  });
   return category;
 }
 
@@ -63,6 +71,13 @@ export async function editCategory(categoryId, changes, actorId) {
     { actorId, categoryId, fields: Object.keys(changes) },
     "Administrator updated a category",
   );
+  await recordAdminAudit({
+    actorId,
+    action: "CATEGORY_UPDATED",
+    resourceType: "category",
+    resourceId: categoryId,
+    details: { fields: Object.keys(changes) },
+  });
   return category;
 }
 
@@ -72,9 +87,12 @@ export async function archiveCategory(categoryId, actorId) {
     throw new AppError(404, "CATEGORY_NOT_FOUND", "The category was not found.");
   }
 
-  logger.info(
-    { actorId, categoryId },
-    "Administrator deactivated a category",
-  );
+  logger.info({ actorId, categoryId }, "Administrator deactivated a category");
+  await recordAdminAudit({
+    actorId,
+    action: "CATEGORY_DEACTIVATED",
+    resourceType: "category",
+    resourceId: categoryId,
+  });
   return category;
 }

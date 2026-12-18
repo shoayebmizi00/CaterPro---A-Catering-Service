@@ -81,6 +81,16 @@ export const managerPackageListQuerySchema = z
   })
   .strict();
 
+export const adminPackageListQuerySchema = z
+  .object({
+    ...paginationSchema,
+    q: z.string().trim().min(1).max(100).optional(),
+    categoryId: objectIdSchema.optional(),
+    managerId: z.string().trim().min(1).max(128).optional(),
+    status: z.enum(["draft", "published", "archived"]).optional(),
+  })
+  .strict();
+
 export const packageMutationSchema = z
   .object({
     name: z.string().trim().min(2).max(100),

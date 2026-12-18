@@ -11,6 +11,7 @@ import {
   getPackage,
   listFeaturedPackages,
   listAdminPackagesController,
+  getAdminPackageController,
   listManagerPackagesController,
   moderatePackageStatusController,
   listPackages,
@@ -19,6 +20,7 @@ import {
 } from "./packages.controller.js";
 import {
   managerPackageListQuerySchema,
+  adminPackageListQuerySchema,
   packageAssetCleanupBodySchema,
   packageIdParamsSchema,
   packageListQuerySchema,
@@ -100,8 +102,13 @@ export const adminPackagesRouter = Router();
 adminPackagesRouter.use(requireAuth, requireRole("admin"));
 adminPackagesRouter.get(
   "/",
-  validateRequest({ query: managerPackageListQuerySchema }),
+  validateRequest({ query: adminPackageListQuerySchema }),
   listAdminPackagesController,
+);
+adminPackagesRouter.get(
+  "/:packageId",
+  validateRequest({ params: packageIdParamsSchema }),
+  getAdminPackageController,
 );
 adminPackagesRouter.patch(
   "/:packageId/status",

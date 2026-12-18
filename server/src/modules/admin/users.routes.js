@@ -2,21 +2,51 @@ import { Router } from "express";
 import { requireAuth } from "../../middlewares/authentication.js";
 import { requireRole } from "../../middlewares/authorization.js";
 import { validateRequest } from "../../middlewares/validate-request.js";
-import { updateUserRole } from "./users.controller.js";
 import {
+  approveManager,
+  getAdminUserController,
+  listAdminUsersController,
+  updateUserRole,
+  updateUserStatusController,
+} from "./users.controller.js";
+import {
+  adminUsersQuerySchema,
   updateUserRoleBodySchema,
+  updateUserStatusBodySchema,
   userIdParamsSchema,
 } from "./users.validation.js";
 
 export const adminUsersRouter = Router();
 
+adminUsersRouter.use(requireAuth, requireRole("admin"));
+adminUsersRouter.get(
+  "/",
+  validateRequest({ query: adminUsersQuerySchema }),
+  listAdminUsersController,
+);
+adminUsersRouter.get(
+  "/:userId",
+  validateRequest({ params: userIdParamsSchema }),
+  getAdminUserController,
+);
 adminUsersRouter.patch(
   "/:userId/role",
-  requireAuth,
-  requireRole("admin"),
   validateRequest({
     params: userIdParamsSchema,
     body: updateUserRoleBodySchema,
   }),
   updateUserRole,
+);
+adminUsersRouter.patch(
+  "/:userId/status",
+  validateRequest({
+    params: userIdParamsSchema,
+    body: updateUserStatusBodySchema,
+  }),
+  updateUserStatusController,
+);
+adminUsersRouter.post(
+  "/:userId/manager-approval",
+  validateRequest({ params: userIdParamsSchema }),
+  approveManager,
 );

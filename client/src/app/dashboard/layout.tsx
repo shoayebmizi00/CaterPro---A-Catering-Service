@@ -8,6 +8,7 @@ import { DashboardContainer } from "@/components/layout/containers";
 import { authClient } from "@/lib/auth-client";
 import { CustomerDashboardShell } from "@/features/customer-dashboard/customer-dashboard-shell";
 import { ManagerDashboardShell } from "@/features/manager-dashboard/manager-dashboard-shell";
+import { AdminDashboardShell } from "@/features/admin-dashboard/admin-dashboard-shell";
 
 interface CurrentUser {
   id: string;
@@ -77,6 +78,11 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       currentResult?.user?.role === "manager"
     ) {
       router.replace("/dashboard/manager");
+    } else if (
+      pathname === "/dashboard" &&
+      currentResult?.user?.role === "admin"
+    ) {
+      router.replace("/dashboard/admin");
     }
   }, [currentResult, pathname, router]);
 
@@ -102,6 +108,23 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   }
 
   if (!currentResult.user) return null;
+
+  if (
+    pathname.startsWith("/dashboard/admin") &&
+    currentResult.user.role !== "admin"
+  ) {
+    return (
+      <DashboardContainer className="flex flex-1 items-center justify-center">
+        <section className="border-border w-full max-w-lg rounded-xl border p-6">
+          <h1 className="text-xl font-semibold">Administrator access required</h1>
+          <p className="text-muted-foreground mt-2 text-sm leading-6" role="alert">
+            Platform administration is available only to authorized Admin
+            accounts.
+          </p>
+        </section>
+      </DashboardContainer>
+    );
+  }
 
   if (
     pathname.startsWith("/dashboard/manager") &&
@@ -164,6 +187,20 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       >
         {children}
       </ManagerDashboardShell>
+    );
+  }
+
+  if (currentResult.user.role === "admin") {
+    return (
+      <AdminDashboardShell
+        user={{
+          name: currentResult.user.name,
+          email: currentResult.user.email,
+          image: currentResult.user.image,
+        }}
+      >
+        {children}
+      </AdminDashboardShell>
     );
   }
 

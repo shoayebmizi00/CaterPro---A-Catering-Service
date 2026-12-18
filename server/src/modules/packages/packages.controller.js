@@ -5,6 +5,7 @@ import {
   editManagerPackage,
   getManagerPackage,
   moderatePackageStatus,
+  getAdminPackage,
   getPublicPackage,
   removeUnusedManagerPackageImages,
   searchAdminPackages,
@@ -124,10 +125,23 @@ export async function listAdminPackagesController(request, response) {
   );
 }
 
+export async function getAdminPackageController(request, response) {
+  const packageDocument = await getAdminPackage(
+    request.validated.params.packageId,
+  );
+  sendSuccess(
+    response,
+    200,
+    "Package retrieved for moderation.",
+    packageDocument,
+  );
+}
+
 export async function moderatePackageStatusController(request, response) {
   const packageDocument = await moderatePackageStatus(
     request.validated.params.packageId,
     request.validated.body.status,
+    request.authenticatedUser.id,
   );
   sendSuccess(
     response,
