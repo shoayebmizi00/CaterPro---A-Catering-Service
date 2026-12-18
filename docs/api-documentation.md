@@ -487,6 +487,37 @@ an active Admin identity.
 
 ## 8. Admin user management and Manager approval
 
+### POST `/api/v1/admin/users`
+
+- **Roles/auth:** Admin; authentication required.
+- **Ownership:** Admin authority. This is the supported way to authorize a new
+  Catering Manager; there is no public or self-service Manager registration.
+- **Body:**
+
+```json
+{
+  "name": "Rahim Uddin",
+  "email": "rahim@example.com",
+  "password": "a-strong-password-123",
+  "phone": "+8801700000000"
+}
+```
+
+- **Validation:** `name` 2-100 characters; `email` normalized to lowercase and
+  required to be unique; `password` 12-128 characters; `phone` optional and
+  must match the platform phone pattern. Extra fields (including `role` and
+  `status`) are rejected.
+- **Behavior:** creates an active `manager` account together with its
+  credential record in one flow (the user record is rolled back if the
+  credential write fails), then writes a `MANAGER_ACCOUNT_CREATED` audit entry.
+  The owner completes the business profile and publishes packages after signing
+  in. The initial password is never returned.
+- **Success data:** the safe user object for the new Manager
+  (`id`, `name`, `email`, `role`, `status`, `businessProfile`, `createdAt`,
+  `updatedAt`).
+- **Possible errors:** `VALIDATION_ERROR`, `FORBIDDEN`, `DUPLICATE_EMAIL`
+  (409), `INTERNAL_ERROR`.
+
 ### GET `/api/v1/admin/users`
 
 - **Roles/auth:** Admin; authentication required.
@@ -509,24 +540,21 @@ an active Admin identity.
 ### POST `/api/v1/admin/users/:userId/manager-approval`
 
 - **Roles/auth:** Admin; authentication required.
-- **Ownership:** Admin authority. Target user must exist and must not be the current Admin if self-promotion is prohibited by policy.
-- **Body:**
-
-```json
-{
-  "decision": "approve",
-  "businessProfile": {
-    "name": "Amina Catering",
-    "slug": "amina-catering",
-    "description": "Seasonal catering for celebrations."
-  }
-}
-```
-
-- **Validation:** `decision` is `approve` or `reject`; approval requires valid business profile fields and unique slug. User ID/role/status are never accepted as body fields.
-- **Behavior:** `approve` promotes target to Manager via server-controlled role update and activates only if the Admin explicitly requests activation through the account-status endpoint; `reject` leaves existing role/status unchanged. This approval route assumes the candidate is already registered. A separate application/request workflow is not defined by Phase 01.
-- **Success data:** `{ userId, decision, role }`; no sensitive data.
-- **Possible errors:** `VALIDATION_ERROR`, `USER_NOT_FOUND`, `DUPLICATE_BUSINESS_SLUG`, `FORBIDDEN`, `CONFLICT`.
+- **Ownership:** Admin authority.
+- **Body:** None (an empty object is accepted).
+- **Validation:** valid BetterAuth user ID only; no body fields are read.
+- **Behavior:** promotes an existing **Customer** account to `manager` inside a
+  transaction, records a `MANAGER_ACCOUNT_APPROVED` audit entry, and serializes
+  concurrent administrative role changes. It refuses targets that are not
+  currently Customers (`USER_ROLE_CHANGED`, 409), so Admin accounts cannot be
+  downgraded through this route. Account status is not changed; use
+  `PATCH /api/v1/admin/users/:userId/status` to activate or deactivate.
+- **Success data:** the updated safe user object (`id`, `name`, `email`,
+  `role`, `status`, `businessProfile`, `createdAt`, `updatedAt`).
+- **Possible errors:** `VALIDATION_ERROR`, `USER_NOT_FOUND`, `FORBIDDEN`,
+  `CONFLICT` (`USER_ROLE_CHANGED`, `USER_CHANGED`, `LAST_ACTIVE_ADMIN`).
+- **Note:** to authorize a Manager who does not have an account yet, use
+  `POST /api/v1/admin/users` instead.
 
 ### PATCH `/api/v1/admin/users/:userId/status`
 
@@ -542,11 +570,11 @@ an active Admin identity.
 
 - **Roles/auth:** Admin; authentication required.
 - **Ownership:** Admin authority.
-- **Body:** `{ "role": "customer" }` or `{ "role": "manager" }`.
-- **Validation:** strict role allowlist; reject extra fields; Admin cannot be assigned through this endpoint.
-- **Behavior:** Admin may assign Manager role; this operation does not change account status, and inactive accounts remain unable to authenticate. First Admin creation is only through the private bootstrap CLI.
-- **Success data:** `{ userId, role, updatedAt }`.
-- **Possible errors:** `VALIDATION_ERROR`, `USER_NOT_FOUND`, `FORBIDDEN`, `CONFLICT`.
+- **Body:** `{ "role": "customer" }`, `{ "role": "manager" }`, or `{ "role": "admin" }`.
+- **Validation:** strict role allowlist; reject extra fields.
+- **Behavior:** An Admin may promote an authorized account to Customer, Manager, or Admin. The change runs inside a MongoDB transaction that serializes concurrent administrative role changes, records a `USER_ROLE_CHANGED` audit entry, and refuses to demote or deactivate the last active administrator (`LAST_ACTIVE_ADMIN`). Promoting an existing Customer to Manager may also use `POST /api/v1/admin/users/:userId/manager-approval`, which requires the target to still be a Customer. The operation does not change account status, and inactive accounts remain unable to authenticate. The private `auth:bootstrap-admin` CLI remains the supported path for creating the very first Admin.
+- **Success data:** the updated user object (`id`, `name`, `email`, `role`, `status`, `businessProfile`, `createdAt`, `updatedAt`).
+- **Possible errors:** `VALIDATION_ERROR`, `USER_NOT_FOUND`, `FORBIDDEN`, `CONFLICT` (`USER_ROLE_CHANGED`, `USER_CHANGED`, `LAST_ACTIVE_ADMIN`), `ADMIN_TRANSACTIONS_REQUIRED`.
 
 ## 9. Manager package implementation note
 
@@ -781,13 +809,13 @@ All analytics endpoints enforce server-side role scoping and aggregate persisted
 - Personal name, phone, and profile image use the authenticated user's `/api/v1/profiles/me` endpoints.
 - **Errors:** `VALIDATION_ERROR`, `INVALID_IMAGE`, `FORBIDDEN`, `ACCOUNT_INACTIVE`.
 
-### GET `/api/v1/admin/analytics`
+### GET `/api/v1/analytics/admin`
 
 - **Roles/auth:** Admin.
 - **Ownership:** platform aggregate scope; avoid personally identifying details unless required.
-- **Query:** `from`, `to`, optional granularity.
-- **Success data:** aggregate users, packages, bookings, completion, and verified payments.
-- **Errors:** `VALIDATION_ERROR`, `FORBIDDEN`.
+- **Query:** none.
+- **Success data:** totals for customers, managers, packages, bookings, completed events, and verified revenue; monthly revenue, booking trends, booking status distribution, popular packages, and recent administrative activity.
+- **Errors:** `FORBIDDEN`, `DATABASE_UNAVAILABLE`.
 
 ## 15. AI assistant
 
@@ -930,5 +958,5 @@ HTTP/1.1 400 Bad Request
 | Customer analytics                          | Customer-scoped MongoDB aggregation at `GET /api/v1/analytics/customer`                                                                                                                          |
 | Manager dashboard                           | MongoDB analytics at `GET /api/v1/analytics/manager`; business profile at `GET/PATCH /api/v1/manager/business-profile` and `POST /api/v1/manager/business-profile/image`                         |
 | Manager analytics                           | `GET /api/v1/analytics/manager`                                                                                                                                                                  |
-| Admin analytics                             | `GET /api/v1/admin/analytics`                                                                                                                                                                    |
+| Admin analytics                             | `GET /api/v1/analytics/admin`                                                                                                                                                                   |
 | AI assistant                                | `POST /api/v1/ai/recommendations`                                                                                                                                                                |

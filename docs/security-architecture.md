@@ -260,5 +260,8 @@ Limit behavior must use a safe user-facing response and centralized logging.
   It requires an existing active customer, an empty Admin set, a one-time
   MongoDB state lock, and a transaction. No public Admin registration path
   exists.
-- The Admin role API can assign only `customer` or `manager`; it cannot create
-  another Admin.
+- The Admin role API can assign `customer`, `manager`, or `admin`, but only to
+  an existing account and only from an authenticated Admin session. The change
+  is transactional, writes a `USER_ROLE_CHANGED` audit entry, and refuses to
+  demote or deactivate the last active Administrator, so no public or
+  self-service path can create an Admin.

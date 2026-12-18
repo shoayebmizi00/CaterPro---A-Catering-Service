@@ -2,21 +2,33 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, ShieldCheck, UserRound, Users } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { SectionHeader } from "@/components/layout/containers";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import {
   approveAdminManager,
+  createAdminManager,
   fetchAdminUsers,
   updateAdminUserRole,
   updateAdminUserStatus,
@@ -25,17 +37,29 @@ import {
 
 type AdminUserRole = AdminUser["role"];
 
+const createManagerSchema = z.object({
+  name: z.string().trim().min(2, "Enter at least 2 characters.").max(100),
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+  password: z.string().min(12, "Use at least 12 characters.").max(128),
+  phone: z
+    .string()
+    .trim()
+    .max(20)
+    .refine(
+      (value) => value === "" || /^[0-9+() -]{7,20}$/.test(value),
+      "Enter a valid phone number.",
+    ),
+});
+
+type CreateManagerValues = z.infer<typeof createManagerSchema>;
+
 function statusVariant(status: string) {
   if (status === "active") return "default";
   if (status === "inactive") return "destructive";
   return "secondary";
 }
 
-export function AdminUsers({
-  role,
-}: {
-  role: "manager" | "customer";
-}) {
+export function AdminUsers({ role }: { role: "manager" | "customer" }) {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("all");
@@ -50,6 +74,32 @@ export function AdminUsers({
     role?: AdminUserRole;
     status?: "active" | "inactive";
   } | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const createForm = useForm<CreateManagerValues>({
+    resolver: zodResolver(createManagerSchema),
+    defaultValues: { name: "", email: "", password: "", phone: "" },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (values: CreateManagerValues) =>
+      createAdminManager({
+        name: values.name,
+        email: values.email,
+        password: values.password,
+        phone: values.phone.trim() || undefined,
+      }),
+    onSuccess: async (user) => {
+      toast.success(`Manager account created for ${user.name}.`);
+      setCreateOpen(false);
+      createForm.reset({ name: "", email: "", password: "", phone: "" });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
+      ]);
+    },
+    onError: (error) => toast.error(error.message),
+  });
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -98,8 +148,7 @@ export function AdminUsers({
 
   const users = usersQuery.data?.data ?? [];
   const meta = usersQuery.data?.meta;
-  const totalPages =
-    typeof meta?.totalPages === "number" ? meta.totalPages : 1;
+  const totalPages = typeof meta?.totalPages === "number" ? meta.totalPages : 1;
   const total = typeof meta?.total === "number" ? meta.total : users.length;
   const isManagerList = role === "manager";
 
@@ -112,6 +161,14 @@ export function AdminUsers({
           isManagerList
             ? "Review authorized manager accounts and manage access without deleting business history."
             : "Search customer accounts and promote only after confirming the requested role."
+        }
+        action={
+          isManagerList ? (
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus aria-hidden="true" />
+              New manager account
+            </Button>
+          ) : undefined
         }
       />
 
@@ -162,10 +219,7 @@ export function AdminUsers({
           title="Accounts could not be loaded"
           description={usersQuery.error.message}
           action={
-            <Button
-              variant="outline"
-              onClick={() => void usersQuery.refetch()}
-            >
+            <Button variant="outline" onClick={() => void usersQuery.refetch()}>
               Try again
             </Button>
           }
@@ -201,7 +255,7 @@ export function AdminUsers({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-border divide-y bg-card">
+                <tbody className="divide-border bg-card divide-y">
                   {users.map((user) => (
                     <tr key={user.id}>
                       <td className="px-4 py-4">
@@ -217,7 +271,8 @@ export function AdminUsers({
                       </td>
                       {isManagerList && (
                         <td className="px-4 py-4">
-                          {user.businessProfile?.name ?? "Business profile not set"}
+                          {user.businessProfile?.name ??
+                            "Business profile not set"}
                         </td>
                       )}
                       <td className="px-4 py-4">
@@ -246,7 +301,9 @@ export function AdminUsers({
                               })
                             }
                           >
-                            {user.status === "active" ? "Deactivate" : "Activate"}
+                            {user.status === "active"
+                              ? "Deactivate"
+                              : "Activate"}
                           </Button>
                         ) : (
                           <RoleControl
@@ -289,7 +346,7 @@ export function AdminUsers({
                     >
                       {user.name}
                     </Link>
-                    <p className="text-muted-foreground mt-1 break-all text-xs">
+                    <p className="text-muted-foreground mt-1 text-xs break-all">
                       {user.email}
                     </p>
                   </div>
@@ -353,6 +410,105 @@ export function AdminUsers({
           )}
         </>
       )}
+
+      <Dialog
+        open={createOpen}
+        onOpenChange={(open) => {
+          if (!open) setCreateOpen(false);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>New manager account</DialogTitle>
+            <DialogDescription>
+              Creates an active Catering Manager with sign-in credentials. The
+              owner completes the business profile and publishes packages after
+              signing in.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            className="space-y-4"
+            onSubmit={createForm.handleSubmit((values) =>
+              createMutation.mutate(values),
+            )}
+          >
+            <FormField
+              id="manager-name"
+              label="Full name"
+              error={createForm.formState.errors.name?.message}
+            >
+              <Input
+                id="manager-name"
+                autoComplete="name"
+                aria-invalid={Boolean(createForm.formState.errors.name)}
+                {...createForm.register("name")}
+              />
+            </FormField>
+            <FormField
+              id="manager-email"
+              label="Email address"
+              description="Used to sign in to the CaterPro manager dashboard."
+              error={createForm.formState.errors.email?.message}
+            >
+              <Input
+                id="manager-email"
+                type="email"
+                autoComplete="email"
+                aria-invalid={Boolean(createForm.formState.errors.email)}
+                {...createForm.register("email")}
+              />
+            </FormField>
+            <FormField
+              id="manager-password"
+              label="Initial password"
+              description="At least 12 characters. Share it securely and let the owner change it after first sign-in."
+              error={createForm.formState.errors.password?.message}
+            >
+              <Input
+                id="manager-password"
+                type="password"
+                autoComplete="new-password"
+                aria-invalid={Boolean(createForm.formState.errors.password)}
+                {...createForm.register("password")}
+              />
+            </FormField>
+            <FormField
+              id="manager-phone"
+              label="Phone number"
+              description="Optional. Include the country code when possible."
+              error={createForm.formState.errors.phone?.message}
+            >
+              <Input
+                id="manager-phone"
+                type="tel"
+                autoComplete="tel"
+                aria-invalid={Boolean(createForm.formState.errors.phone)}
+                {...createForm.register("phone")}
+              />
+            </FormField>
+
+            {createMutation.isError && (
+              <p className="text-destructive text-sm" role="alert">
+                {createMutation.error.message}
+              </p>
+            )}
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCreateOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={createMutation.isPending}>
+                {createMutation.isPending ? "Creating…" : "Create account"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmationDialog
         open={Boolean(action)}

@@ -230,7 +230,27 @@ Validation is a defense-in-depth layer and not a replacement for Zod and service
 
 ### Audit logs
 
-The final implementation should add append-only audit records for privileged and financial operations. This collection was not listed in the assignment but is needed for data integrity and accountability.
+The implementation records append-only audit entries in the `auditLogs`
+collection for privileged and financial operations. This collection was not
+listed in the assignment but is needed for data integrity and accountability.
+
+Recorded actions:
+
+| Action | Written when |
+| --- | --- |
+| `USER_ROLE_CHANGED` | Admin changes an account role (transactional; protects the last active Admin) |
+| `USER_STATUS_CHANGED` | Admin activates or deactivates an account |
+| `MANAGER_ACCOUNT_APPROVED` | Admin promotes an existing Customer to Manager |
+| `MANAGER_ACCOUNT_CREATED` | Admin creates an authorized Manager account |
+| `CATEGORY_CREATED` / `CATEGORY_UPDATED` / `CATEGORY_DEACTIVATED` | Admin category changes |
+| `PACKAGE_MODERATION_CHANGED` | Admin changes package moderation or visibility |
+| `BOOKING_INVESTIGATION_RECORDED` | Admin records a booking investigation note |
+| `PAYMENT_INVESTIGATION_RECORDED` | Admin records a transaction investigation note |
+
+Each entry stores `actorId`, `action`, `resourceType`, `resourceId`, `details`,
+and `createdAt`, is never updated or deleted by the API, and is surfaced on the
+admin Overview as recent activity. Investigation notes append to this trail;
+they never mutate booking or payment status.
 
 ## 12. Reconciliation
 

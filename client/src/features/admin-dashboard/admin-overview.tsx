@@ -37,6 +37,8 @@ const chartColors = [
 const activityLabels: Record<string, string> = {
   USER_ROLE_CHANGED: "Changed an account role",
   USER_STATUS_CHANGED: "Changed account status",
+  MANAGER_ACCOUNT_APPROVED: "Approved a Manager account",
+  MANAGER_ACCOUNT_CREATED: "Created a Manager account",
   CATEGORY_CREATED: "Created a category",
   CATEGORY_UPDATED: "Updated a category",
   CATEGORY_DEACTIVATED: "Deactivated a category",
@@ -223,7 +225,8 @@ export function AdminOverview() {
               <ChartPanel title="Monthly verified revenue">
                 {overview.monthlyRevenue.length === 0 ? (
                   <ChartEmpty>
-                    Verified revenue will appear when gateway transactions are recorded.
+                    Verified revenue will appear when gateway transactions are
+                    recorded.
                   </ChartEmpty>
                 ) : (
                   <ResponsiveContainer width="100%" height={260}>
@@ -274,7 +277,8 @@ export function AdminOverview() {
               <ChartPanel title="Booking trends">
                 {overview.bookingTrends.length === 0 ? (
                   <ChartEmpty>
-                    Booking trend data will appear after the first customer request.
+                    Booking trend data will appear after the first customer
+                    request.
                   </ChartEmpty>
                 ) : (
                   <ResponsiveContainer width="100%" height={260}>
@@ -319,7 +323,10 @@ export function AdminOverview() {
                     <PieChart>
                       <Pie
                         data={overview.bookingStatusDistribution.map(
-                          ({ status, count }) => ({ name: status, value: count }),
+                          ({ status, count }) => ({
+                            name: status,
+                            value: count,
+                          }),
                         )}
                         dataKey="value"
                         nameKey="name"

@@ -8,9 +8,7 @@ import {
   Bell,
   CalendarDays,
   ChartNoAxesCombined,
-  ClipboardList,
   CreditCard,
-  FolderKanban,
   LogOut,
   Menu,
   Package,
@@ -43,13 +41,33 @@ import { authClient } from "@/lib/auth-client";
 
 const navigation = [
   { href: "/dashboard/admin", label: "Overview", icon: ChartNoAxesCombined },
-  { href: "/dashboard/admin/managers", label: "Catering Managers", icon: Shield },
+  {
+    href: "/dashboard/admin/managers",
+    label: "Catering Managers",
+    icon: Shield,
+  },
   { href: "/dashboard/admin/customers", label: "Customers", icon: Users },
-  { href: "/dashboard/admin/packages", label: "Catering Packages", icon: Package },
+  {
+    href: "/dashboard/admin/packages",
+    label: "Catering Packages",
+    icon: Package,
+  },
   { href: "/dashboard/admin/categories", label: "Categories", icon: Tags },
-  { href: "/dashboard/admin/bookings", label: "All Bookings", icon: CalendarDays },
-  { href: "/dashboard/admin/transactions", label: "Transactions", icon: CreditCard },
-  { href: "/dashboard/admin/notifications", label: "Notifications", icon: Bell },
+  {
+    href: "/dashboard/admin/bookings",
+    label: "All Bookings",
+    icon: CalendarDays,
+  },
+  {
+    href: "/dashboard/admin/transactions",
+    label: "Transactions",
+    icon: CreditCard,
+  },
+  {
+    href: "/dashboard/admin/notifications",
+    label: "Notifications",
+    icon: Bell,
+  },
   { href: "/dashboard/admin/settings", label: "Settings", icon: Settings },
 ];
 
@@ -239,10 +257,7 @@ export function AdminDashboardShell({
           <nav aria-label="Breadcrumb" className="mb-6 text-sm">
             <ol className="text-muted-foreground flex items-center gap-2">
               <li>
-                <Link
-                  href="/dashboard/admin"
-                  className="hover:text-foreground"
-                >
+                <Link href="/dashboard/admin" className="hover:text-foreground">
                   Admin
                 </Link>
               </li>

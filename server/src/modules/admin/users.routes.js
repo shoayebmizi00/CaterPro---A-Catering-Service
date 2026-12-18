@@ -4,6 +4,7 @@ import { requireRole } from "../../middlewares/authorization.js";
 import { validateRequest } from "../../middlewares/validate-request.js";
 import {
   approveManager,
+  createManagerAccountController,
   getAdminUserController,
   listAdminUsersController,
   updateUserRole,
@@ -11,6 +12,7 @@ import {
 } from "./users.controller.js";
 import {
   adminUsersQuerySchema,
+  createManagerBodySchema,
   updateUserRoleBodySchema,
   updateUserStatusBodySchema,
   userIdParamsSchema,
@@ -19,6 +21,11 @@ import {
 export const adminUsersRouter = Router();
 
 adminUsersRouter.use(requireAuth, requireRole("admin"));
+adminUsersRouter.post(
+  "/",
+  validateRequest({ body: createManagerBodySchema }),
+  createManagerAccountController,
+);
 adminUsersRouter.get(
   "/",
   validateRequest({ query: adminUsersQuerySchema }),

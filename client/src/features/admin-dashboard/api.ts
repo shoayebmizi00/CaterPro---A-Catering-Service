@@ -3,7 +3,10 @@ import {
   authenticatedApiRequest,
   type ApiSuccessEnvelope,
 } from "@/lib/api-client";
-import type { CustomerNotification, CustomerProfile } from "@/features/customer-dashboard/api";
+import type {
+  CustomerNotification,
+  CustomerProfile,
+} from "@/features/customer-dashboard/api";
 import type { ManagerMenuItem } from "@/features/manager-packages/api";
 
 export interface AdminActivity {
@@ -143,6 +146,8 @@ export interface AdminBooking {
   currency: string;
   bookingStatus: string;
   paymentStatus: string;
+  createdAt: string | null;
+  updatedAt: string | null;
   statusHistory: Array<{
     from: string | null;
     to: string;
@@ -227,16 +232,12 @@ export function fetchAdminUsers(query: {
 }
 
 export function fetchAdminUser(userId: string, signal?: AbortSignal) {
-  return apiRequest<AdminUser>(
-    `/admin/users/${encodeURIComponent(userId)}`,
-    { signal },
-  );
+  return apiRequest<AdminUser>(`/admin/users/${encodeURIComponent(userId)}`, {
+    signal,
+  });
 }
 
-export function updateAdminUserRole(
-  userId: string,
-  role: AdminUser["role"],
-) {
+export function updateAdminUserRole(userId: string, role: AdminUser["role"]) {
   return apiRequest<AdminUser>(
     `/admin/users/${encodeURIComponent(userId)}/role`,
     { method: "PATCH", body: JSON.stringify({ role }) },
@@ -258,6 +259,18 @@ export function approveAdminManager(userId: string) {
     `/admin/users/${encodeURIComponent(userId)}/manager-approval`,
     { method: "POST", body: JSON.stringify({}) },
   );
+}
+
+export function createAdminManager(input: {
+  name: string;
+  email: string;
+  password: string;
+  phone?: string;
+}) {
+  return apiRequest<AdminUser>("/admin/users", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }
 
 export function fetchAdminPackages(query: {

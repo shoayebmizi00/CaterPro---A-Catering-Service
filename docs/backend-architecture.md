@@ -189,8 +189,11 @@ configured plural names. New users receive `role: "customer"` and
 cannot grant privileged roles.
 
 `GET /api/v1/auth/me` returns the verified current identity. The Admin-only
-`PATCH /api/v1/admin/users/:userId/role` operation can assign only `customer`
-or `manager`; Admin assignment is reserved for the one-time bootstrap script.
+`PATCH /api/v1/admin/users/:userId/role` operation can assign `customer`,
+`manager`, or `admin`; it runs in a transaction that records an audit entry and
+refuses to demote or deactivate the last active Administrator. Public
+registration still cannot grant any privileged role, and the one-time
+bootstrap script remains the supported path for creating the first Admin.
 
 ## 6. Database architecture
 

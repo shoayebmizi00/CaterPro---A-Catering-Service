@@ -1,3 +1,4 @@
+import { hashPassword } from "better-auth/crypto";
 import { getCollection, getMongoClient } from "../../database/connection.js";
 import { toBetterAuthMongoId } from "../../utils/better-auth-id.js";
 import { AppError } from "../../utils/app-error.js";
@@ -298,4 +299,59 @@ export function approveManagerAccount(userId, actorId) {
     { role: "manager" },
     { expectedRole: "customer" },
   );
+}
+
+function isDuplicateKeyError(error) {
+  return error?.code === 11000;
+}
+
+export async function insertManagerAccount({
+  name,
+  email,
+  password,
+  phone,
+}) {
+  const users = getCollection("users");
+  const existing = await users.findOne(
+    { email },
+    { projection: { _id: 1 } },
+  );
+  if (existing) return { duplicate: true };
+
+  const passwordHash = await hashPassword(password);
+  const now = new Date();
+
+  let result;
+  try {
+    result = await users.insertOne({
+      name,
+      email,
+      emailVerified: false,
+      role: "manager",
+      status: "active",
+      ...(phone ? { phone } : {}),
+      createdAt: now,
+      updatedAt: now,
+    });
+  } catch (error) {
+    if (isDuplicateKeyError(error)) return { duplicate: true };
+    throw error;
+  }
+
+  const userId = String(result.insertedId);
+  try {
+    await getCollection("accounts").insertOne({
+      accountId: userId,
+      providerId: "credential",
+      userId,
+      password: passwordHash,
+      createdAt: now,
+      updatedAt: now,
+    });
+  } catch (error) {
+    await users.deleteOne({ _id: result.insertedId });
+    throw error;
+  }
+
+  return { duplicate: false, userId };
 }

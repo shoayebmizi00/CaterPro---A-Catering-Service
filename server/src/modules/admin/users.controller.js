@@ -1,9 +1,10 @@
 import { sendSuccess } from "../../utils/api-response.js";
 import {
+  approveUserAsManager,
   changeUserRole,
   changeUserStatus,
+  createManagerAccount,
   getAdminUser,
-  approveUserAsManager,
   searchAdminUsers,
 } from "./users.service.js";
 
@@ -39,6 +40,15 @@ export async function approveManager(request, response) {
     actorId: request.authenticatedUser.id,
   });
   sendSuccess(response, 200, "Manager account approved.", user);
+}
+
+export async function createManagerAccountController(request, response) {
+  const user = await createManagerAccount({
+    ...request.validated.body,
+    actorId: request.authenticatedUser.id,
+  });
+
+  sendSuccess(response, 201, "Manager account created.", user);
 }
 
 export async function updateUserStatusController(request, response) {
