@@ -1,13 +1,22 @@
 import { Router } from "express";
 import { requireAuth } from "../../middlewares/authentication.js";
 import { requireRole } from "../../middlewares/authorization.js";
-import { getCustomerAnalyticsController } from "./analytics.controller.js";
+import {
+  getCustomerAnalyticsController,
+  getManagerAnalyticsController,
+} from "./analytics.controller.js";
 
-export const customerAnalyticsRouter = Router();
+export const analyticsRouter = Router();
 
-customerAnalyticsRouter.get(
+analyticsRouter.get(
   "/customer",
   requireAuth,
   requireRole("customer"),
   getCustomerAnalyticsController,
+);
+analyticsRouter.get(
+  "/manager",
+  requireAuth,
+  requireRole("manager"),
+  getManagerAnalyticsController,
 );

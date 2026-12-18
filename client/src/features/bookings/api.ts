@@ -158,6 +158,7 @@ export function fetchCustomerBooking(bookingId: string, signal?: AbortSignal) {
 export function fetchManagerBookings(query: {
   page: number;
   status: string;
+  search?: string;
   signal?: AbortSignal;
 }): Promise<ApiSuccessEnvelope<ManagerBooking[]>> {
   const search = new URLSearchParams({
@@ -165,6 +166,7 @@ export function fetchManagerBookings(query: {
     limit: "10",
   });
   if (query.status !== "all") search.set("bookingStatus", query.status);
+  if (query.search) search.set("q", query.search);
   return authenticatedApiRequest<ManagerBooking[]>(
     `/manager/bookings?${search.toString()}`,
     { signal: query.signal },
@@ -180,10 +182,18 @@ export function fetchManagerBooking(bookingId: string, signal?: AbortSignal) {
 
 export function fetchManagerEvents(query: {
   page: number;
+  status?: string;
   signal?: AbortSignal;
 }): Promise<ApiSuccessEnvelope<ManagerBooking[]>> {
+  const search = new URLSearchParams({
+    page: String(query.page),
+    limit: "10",
+  });
+  if (query.status && query.status !== "all") {
+    search.set("bookingStatus", query.status);
+  }
   return authenticatedApiRequest<ManagerBooking[]>(
-    `/manager/events?page=${query.page}&limit=10`,
+    `/manager/events?${search.toString()}`,
     { signal: query.signal },
   );
 }

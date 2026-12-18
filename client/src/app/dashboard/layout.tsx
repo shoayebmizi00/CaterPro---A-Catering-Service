@@ -3,13 +3,11 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import Link from "next/link";
 import { ApiRequestError, apiRequest } from "@/lib/api-client";
 import { DashboardContainer } from "@/components/layout/containers";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { authClient } from "@/lib/auth-client";
 import { CustomerDashboardShell } from "@/features/customer-dashboard/customer-dashboard-shell";
+import { ManagerDashboardShell } from "@/features/manager-dashboard/manager-dashboard-shell";
 
 interface CurrentUser {
   id: string;
@@ -74,6 +72,11 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (pathname === "/dashboard" && currentResult?.user?.role === "customer") {
       router.replace("/dashboard/customer");
+    } else if (
+      pathname === "/dashboard" &&
+      currentResult?.user?.role === "manager"
+    ) {
+      router.replace("/dashboard/manager");
     }
   }, [currentResult, pathname, router]);
 
@@ -150,6 +153,20 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     );
   }
 
+  if (currentResult.user.role === "manager") {
+    return (
+      <ManagerDashboardShell
+        user={{
+          name: currentResult.user.name,
+          email: currentResult.user.email,
+          image: currentResult.user.image,
+        }}
+      >
+        {children}
+      </ManagerDashboardShell>
+    );
+  }
+
   return (
     <DashboardContainer className="flex-1">
       <div className="border-border flex flex-wrap items-end justify-between gap-4 border-b pb-6">
@@ -163,34 +180,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           <span className="bg-muted text-muted-foreground rounded-full px-3 py-1 text-xs font-medium capitalize">
             {currentResult.user.role}
           </span>
-          {currentResult.user.role === "manager" && (
-            <>
-              <Link
-                href="/dashboard/manager/bookings"
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" }),
-                )}
-              >
-                Bookings
-              </Link>
-              <Link
-                href="/dashboard/manager/events"
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" }),
-                )}
-              >
-                Events
-              </Link>
-              <Link
-                href="/dashboard/manager/packages"
-                className={cn(
-                  buttonVariants({ variant: "outline", size: "sm" }),
-                )}
-              >
-                Manage packages
-              </Link>
-            </>
-          )}
         </div>
       </div>
       <div className="py-8">{children}</div>

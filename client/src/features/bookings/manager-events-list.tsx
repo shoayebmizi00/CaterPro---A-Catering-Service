@@ -21,9 +21,10 @@ function formatEventDate(value: string) {
 
 export function ManagerEventsList() {
   const [page, setPage] = useState(1);
+  const [status, setStatus] = useState("all");
   const eventsQuery = useQuery({
-    queryKey: ["manager-events", page],
-    queryFn: ({ signal }) => fetchManagerEvents({ page, signal }),
+    queryKey: ["manager-events", page, status],
+    queryFn: ({ signal }) => fetchManagerEvents({ page, status, signal }),
   });
   const events = eventsQuery.data?.data ?? [];
   const meta = eventsQuery.data?.meta;
@@ -36,6 +37,33 @@ export function ManagerEventsList() {
         title="Upcoming and completed events"
         description="Track confirmed bookings and progress each assigned event through its service stages."
       />
+
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-muted-foreground text-sm" aria-live="polite">
+          {typeof eventsQuery.data?.meta?.total === "number"
+            ? eventsQuery.data.meta.total
+            : 0}{" "}
+          events
+        </p>
+        <label className="flex items-center gap-3 text-sm">
+          <span className="text-muted-foreground">Stage</span>
+          <select
+            className="border-input bg-card h-11 min-w-44 rounded-xl border px-3 text-sm"
+            value={status}
+            onChange={(event) => {
+              setPage(1);
+              setStatus(event.target.value);
+            }}
+            aria-label="Filter events by stage"
+          >
+            <option value="all">All stages</option>
+            <option value="Confirmed">Confirmed</option>
+            <option value="Preparation">Preparation</option>
+            <option value="In Progress">In progress</option>
+            <option value="Completed">Completed</option>
+          </select>
+        </label>
+      </div>
 
       {eventsQuery.isPending ? (
         <div className="space-y-3" role="status" aria-label="Loading events">
@@ -98,7 +126,9 @@ export function ManagerEventsList() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-                  <p className="font-semibold">{formatBdt(booking.totalAmount)}</p>
+                  <p className="font-semibold">
+                    {formatBdt(booking.totalAmount)}
+                  </p>
                   <Link
                     href={`/dashboard/manager/bookings/${booking.id}`}
                     className={cn(

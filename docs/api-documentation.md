@@ -757,9 +757,29 @@ All analytics endpoints enforce server-side role scoping and aggregate persisted
 
 - **Roles/auth:** Active Manager.
 - **Ownership:** authenticated Manager only.
-- **Query:** `from`, `to`, optional granularity.
-- **Success data:** own package counts, booking counts/statuses, event schedule, and verified payment totals.
+- **Query:** None.
+- **Success data:** own package and booking counts, monthly booking trends, status distribution, popular packages, completed unpaid events, and transaction summaries. Revenue and monthly revenue include only verified `Paid` transactions; pending and failed amounts are reported separately.
 - **Errors:** `VALIDATION_ERROR`, `FORBIDDEN`, `ACCOUNT_INACTIVE`.
+
+### Manager payment history
+
+#### GET `/api/v1/manager/payments`
+
+- **Roles/auth:** Active Manager.
+- **Ownership:** only payments joined to bookings assigned to the authenticated Manager; customer identity is included only for those records.
+- **Query:** optional `page`, `limit`, `paymentStatus`, `from`, and `to`.
+- **Success data:** sanitized, paginated transaction IDs, booking references, customer names, amounts, providers, payment methods, statuses, and timestamps.
+- **Mutation:** None. Managers cannot mark a payment as paid.
+- **Errors:** `VALIDATION_ERROR`, `FORBIDDEN`, `ACCOUNT_INACTIVE`.
+
+### Manager business profile
+
+- **Roles/auth:** Active Manager.
+- `GET /api/v1/manager/business-profile` returns only the authenticated Manager's profile (or `null` before setup).
+- `PATCH /api/v1/manager/business-profile` accepts an allowlisted business name, description, contact number, and address. Role, status, image URL, and other fields are rejected.
+- `POST /api/v1/manager/business-profile/image` accepts a server-validated JPEG, PNG, or WebP image up to the configured upload limit and stores it in the current Manager's Cloudinary profile.
+- Personal name, phone, and profile image use the authenticated user's `/api/v1/profiles/me` endpoints.
+- **Errors:** `VALIDATION_ERROR`, `INVALID_IMAGE`, `FORBIDDEN`, `ACCOUNT_INACTIVE`.
 
 ### GET `/api/v1/admin/analytics`
 
@@ -892,7 +912,7 @@ HTTP/1.1 400 Bad Request
 | Required capability                         | Endpoint(s)                                                                                                                                                                                      |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Authentication integration and current user | BetterAuth `/api/auth/*`; `GET /api/v1/auth/me`                                                                                                                                                  |
-| User profiles                               | `GET/PATCH /api/v1/profiles/me`, `POST /api/v1/profiles/me/image`                                                                                                                                 |
+| User profiles                               | `GET/PATCH /api/v1/profiles/me`, `POST /api/v1/profiles/me/image`                                                                                                                                |
 | Admin user management                       | `GET /api/v1/admin/users`, `GET /api/v1/admin/users/:userId`, `PATCH /api/v1/admin/users/:userId/role`, `PATCH /api/v1/admin/users/:userId/status`                                               |
 | Manager approval and activation             | `POST /api/v1/admin/users/:userId/manager-approval`; `PATCH /api/v1/admin/users/:userId/status`                                                                                                  |
 | Categories                                  | `GET/POST /api/v1/categories`, `GET/PATCH/DELETE /api/v1/categories/:categoryId`                                                                                                                 |
@@ -900,14 +920,15 @@ HTTP/1.1 400 Bad Request
 | Package search/filter                       | `GET /api/v1/packages`, `GET /api/v1/packages/featured`                                                                                                                                          |
 | Package images                              | Manager `POST/DELETE /api/v1/manager/packages/uploads`; server-validated Cloudinary assets                                                                                                       |
 | Admin package moderation                    | `GET /api/v1/admin/packages`, `PATCH /api/v1/admin/packages/:packageId/status`                                                                                                                   |
-| Customer bookings                           | `POST /api/v1/bookings`, `GET /api/v1/bookings/my`, `GET /api/v1/bookings/:id`, `PATCH /api/v1/bookings/:id/cancel`                                                                               |
+| Customer bookings                           | `POST /api/v1/bookings`, `GET /api/v1/bookings/my`, `GET /api/v1/bookings/:id`, `PATCH /api/v1/bookings/:id/cancel`                                                                              |
 | Manager booking decisions                   | `GET /api/v1/manager/bookings`, `GET /api/v1/manager/bookings/:id`, `PATCH /api/v1/manager/bookings/:id/decision`                                                                                |
 | Event progress                              | `GET /api/v1/manager/events`, `PATCH /api/v1/bookings/:id/status`                                                                                                                                |
 | Payment initiation                          | `POST /api/v1/bookings/:bookingId/payment-session` (contract only; no active checkout UI/API)                                                                                                    |
-| Payment verification                        | `POST /api/v1/payments/sslcommerz/callback`, read-only `GET /api/v1/payments/:paymentId/verification` (contract only)                                                                              |
-| Payment history                             | Customer-owned `GET /api/v1/payments` implemented; payment detail reads remain contract only                                                                                                     |
+| Payment verification                        | `POST /api/v1/payments/sslcommerz/callback`, read-only `GET /api/v1/payments/:paymentId/verification` (contract only)                                                                            |
+| Payment history                             | Customer-owned `GET /api/v1/payments` and read-only Manager-owned `GET /api/v1/manager/payments` implemented; payment detail reads remain contract only                                          |
 | Notifications                               | `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:notificationId/read`, `POST /api/v1/notifications/read-all`                                                                           |
-| Customer analytics                          | Customer-scoped MongoDB aggregation at `GET /api/v1/analytics/customer`                                                                                                                         |
+| Customer analytics                          | Customer-scoped MongoDB aggregation at `GET /api/v1/analytics/customer`                                                                                                                          |
+| Manager dashboard                           | MongoDB analytics at `GET /api/v1/analytics/manager`; business profile at `GET/PATCH /api/v1/manager/business-profile` and `POST /api/v1/manager/business-profile/image`                         |
 | Manager analytics                           | `GET /api/v1/analytics/manager`                                                                                                                                                                  |
 | Admin analytics                             | `GET /api/v1/admin/analytics`                                                                                                                                                                    |
 | AI assistant                                | `POST /api/v1/ai/recommendations`                                                                                                                                                                |

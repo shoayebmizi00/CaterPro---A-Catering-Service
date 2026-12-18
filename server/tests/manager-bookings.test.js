@@ -29,11 +29,8 @@ vi.mock("../src/middlewares/authentication.js", () => ({
   },
 }));
 
-const {
-  decideManagerBooking,
-  getManagerBooking,
-  progressManagerBooking,
-} = await import("../src/modules/bookings/bookings.service.js");
+const { decideManagerBooking, getManagerBooking, progressManagerBooking } =
+  await import("../src/modules/bookings/bookings.service.js");
 const { apiRouter } = await import("../src/routes/index.js");
 const { errorHandler } = await import("../src/middlewares/error-handler.js");
 
@@ -166,11 +163,7 @@ describe("manager booking decisions and event workflow", () => {
     };
     mocks.transitionManagerBookingEvent.mockResolvedValue(completed);
 
-    const result = await progressManagerBooking(
-      "manager-one",
-      bookingId,
-      to,
-    );
+    const result = await progressManagerBooking("manager-one", bookingId, to);
 
     expect(result.bookingStatus).toBe(to);
     expect(result.paymentStatus).toBe("Unpaid");
@@ -225,14 +218,15 @@ describe("manager booking decisions and event workflow", () => {
     await request(testApi).get("/api/v1/manager/bookings").expect(200);
     await request(testApi).get("/api/v1/manager/events").expect(200);
 
-    expect(mocks.listManagerBookings).toHaveBeenCalledWith(
-      "manager-one",
-      { page: 1, limit: 20 },
-    );
-    expect(mocks.listManagerEvents).toHaveBeenCalledWith(
-      "manager-one",
-      { page: 1, limit: 20 },
-    );
+    expect(mocks.listManagerBookings).toHaveBeenCalledWith("manager-one", {
+      page: 1,
+      limit: 20,
+      q: "",
+    });
+    expect(mocks.listManagerEvents).toHaveBeenCalledWith("manager-one", {
+      page: 1,
+      limit: 20,
+    });
   });
 
   it("routes accept and event-progress changes to the transactional workflow", async () => {

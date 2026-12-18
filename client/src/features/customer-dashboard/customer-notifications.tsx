@@ -26,12 +26,19 @@ function formatNotificationDate(value: string | null) {
   }).format(new Date(value));
 }
 
-export function CustomerNotifications() {
+export function CustomerNotifications({
+  audience = "customer",
+}: {
+  audience?: "customer" | "manager";
+}) {
+  const dashboardPath =
+    audience === "manager" ? "/dashboard/manager" : "/dashboard/customer";
+  const bookingPath = `${dashboardPath}/bookings`;
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [readFilter, setReadFilter] = useState("all");
   const notificationsQuery = useQuery({
-    queryKey: ["customer-notifications", page, readFilter],
+    queryKey: [audience, "notifications", page, readFilter],
     queryFn: ({ signal }) =>
       fetchCustomerNotifications({ page, isRead: readFilter, signal }),
   });
@@ -40,7 +47,7 @@ export function CustomerNotifications() {
     onSuccess: async () => {
       toast.success("Notification marked as read.");
       await queryClient.invalidateQueries({
-        queryKey: ["customer-notifications"],
+        queryKey: [audience, "notifications"],
       });
     },
     onError: (error) => toast.error(error.message),
@@ -54,7 +61,7 @@ export function CustomerNotifications() {
           : "All notifications marked as read.",
       );
       await queryClient.invalidateQueries({
-        queryKey: ["customer-notifications"],
+        queryKey: [audience, "notifications"],
       });
     },
     onError: (error) => toast.error(error.message),
@@ -69,9 +76,15 @@ export function CustomerNotifications() {
   return (
     <section>
       <SectionHeader
-        eyebrow="Stay in the loop"
+        eyebrow={
+          audience === "manager" ? "Business updates" : "Stay in the loop"
+        }
         title="Notifications"
-        description="Important updates from your booking and event journey."
+        description={
+          audience === "manager"
+            ? "Booking decisions and event progress for your catering business."
+            : "Important updates from your booking and event journey."
+        }
         action={
           unreadCount > 0 ? (
             <Button
@@ -137,7 +150,7 @@ export function CustomerNotifications() {
           description="Booking decisions and event progress updates will appear here."
           action={
             <Link
-              href="/dashboard/customer/bookings"
+              href={bookingPath}
               className={buttonVariants({ variant: "outline" })}
             >
               View bookings
@@ -177,7 +190,7 @@ export function CustomerNotifications() {
                     <div className="mt-4 flex flex-wrap items-center gap-3">
                       {notification.relatedResource?.type === "booking" && (
                         <Link
-                          href={`/dashboard/customer/bookings/${notification.relatedResource.id}`}
+                          href={`${bookingPath}/${notification.relatedResource.id}`}
                           className={buttonVariants({
                             variant: "outline",
                             size: "sm",

@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SectionHeader } from "@/components/layout/containers";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { fetchManagerBookings, formatBdt } from "./api";
@@ -28,9 +29,19 @@ function statusVariant(status: string) {
 export function ManagerBookingList() {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("Pending");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setPage(1);
+      setSearch(searchInput.trim());
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [searchInput]);
   const bookingsQuery = useQuery({
-    queryKey: ["manager-bookings", page, status],
-    queryFn: ({ signal }) => fetchManagerBookings({ page, status, signal }),
+    queryKey: ["manager-bookings", page, status, search],
+    queryFn: ({ signal }) =>
+      fetchManagerBookings({ page, status, search, signal }),
   });
   const bookings = bookingsQuery.data?.data ?? [];
   const meta = bookingsQuery.data?.meta;
@@ -44,7 +55,14 @@ export function ManagerBookingList() {
         title="Booking requests"
         description="Review customer event details and make a decision on each Pending request."
       />
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+        <Input
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          placeholder="Search package, event, or city"
+          aria-label="Search booking requests"
+          className="sm:max-w-sm"
+        />
         <p className="text-muted-foreground text-sm" aria-live="polite">
           {total} {total === 1 ? "booking" : "bookings"}
         </p>
@@ -130,7 +148,9 @@ export function ManagerBookingList() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-                  <p className="font-semibold">{formatBdt(booking.totalAmount)}</p>
+                  <p className="font-semibold">
+                    {formatBdt(booking.totalAmount)}
+                  </p>
                   <Link
                     href={`/dashboard/manager/bookings/${booking.id}`}
                     className={cn(

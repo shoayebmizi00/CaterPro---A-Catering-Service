@@ -158,6 +158,69 @@ export async function deleteProfileImage(publicId) {
   }
 }
 
+export async function uploadBusinessProfileImage(buffer, managerId) {
+  requireCloudinary();
+  const safeManagerId =
+    managerId.replace(/[^a-zA-Z0-9_-]/g, "").slice(-64) || "manager";
+  const publicId = `caterpro/business-profiles/${safeManagerId}/${randomUUID()}`;
+  try {
+    const result = await new Promise((resolve, reject) => {
+      const upload = cloudinary.uploader.upload_stream(
+        {
+          public_id: publicId,
+          overwrite: false,
+          resource_type: "image",
+          unique_filename: false,
+        },
+        (error, uploaded) => {
+          if (error) reject(error);
+          else resolve(uploaded);
+        },
+      );
+      upload.end(buffer);
+    });
+    return { publicId: result.public_id, url: result.secure_url };
+  } catch (error) {
+    logger.error(
+      {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        managerId,
+      },
+      "Cloudinary business image upload failed",
+    );
+    throw new AppError(
+      502,
+      "IMAGE_UPLOAD_FAILED",
+      "The business image could not be uploaded. Please try again.",
+    );
+  }
+}
+
+export async function deleteBusinessProfileImage(publicId) {
+  requireCloudinary();
+  try {
+    const result = await cloudinary.uploader.destroy(publicId, {
+      resource_type: "image",
+      invalidate: true,
+    });
+    if (result.result !== "ok" && result.result !== "not found") {
+      throw new Error("Cloudinary did not confirm image deletion.");
+    }
+  } catch (error) {
+    logger.error(
+      {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      },
+      "Cloudinary business image cleanup failed",
+    );
+    throw new AppError(
+      502,
+      "IMAGE_DELETE_FAILED",
+      "The unused business image could not be removed from storage.",
+    );
+  }
+}
+
 export function isCloudinaryConfigured() {
   return isConfigured;
 }

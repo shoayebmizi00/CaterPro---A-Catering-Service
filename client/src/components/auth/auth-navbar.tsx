@@ -102,7 +102,11 @@ export function AuthNavbar() {
   function accountMenu() {
     if (!session) return null;
     const dashboardHref =
-      session.user.role === "customer" ? "/dashboard/customer" : "/dashboard";
+      session.user.role === "customer"
+        ? "/dashboard/customer"
+        : session.user.role === "manager"
+          ? "/dashboard/manager"
+          : "/dashboard";
 
     return (
       <DropdownMenu>
@@ -181,7 +185,9 @@ export function AuthNavbar() {
                 href={
                   session.user.role === "customer"
                     ? "/dashboard/customer"
-                    : "/dashboard"
+                    : session.user.role === "manager"
+                      ? "/dashboard/manager"
+                      : "/dashboard"
                 }
               >
                 Dashboard

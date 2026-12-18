@@ -5,7 +5,7 @@ import { bookingsRouter } from "../modules/bookings/bookings.routes.js";
 import { managerBookingsRouter } from "../modules/bookings/manager-bookings.routes.js";
 import { managerEventsRouter } from "../modules/bookings/manager-events.routes.js";
 import { categoriesRouter } from "../modules/categories/categories.routes.js";
-import { customerAnalyticsRouter } from "../modules/analytics/analytics.routes.js";
+import { analyticsRouter } from "../modules/analytics/analytics.routes.js";
 import {
   adminContactMessagesRouter,
   adminNewsletterSubscriptionsRouter,
@@ -19,17 +19,21 @@ import {
 } from "../modules/packages/packages.routes.js";
 import { notificationsRouter } from "../modules/notifications/notifications.routes.js";
 import { customerPaymentsRouter } from "../modules/payments/payments.routes.js";
+import { managerPaymentsRouter } from "../modules/payments/manager-payments.routes.js";
 import { profilesRouter } from "../modules/profiles/profiles.routes.js";
+import { managerBusinessProfileRouter } from "../modules/profiles/business-profile.routes.js";
 import { healthRouter } from "./health.routes.js";
 
 export const apiRouter = Router();
 
 apiRouter.use("/health", healthRouter);
 apiRouter.use("/auth", authApiRouter);
-apiRouter.use("/analytics", customerAnalyticsRouter);
+apiRouter.use("/analytics", analyticsRouter);
 apiRouter.use("/bookings", bookingsRouter);
 apiRouter.use("/manager/bookings", managerBookingsRouter);
 apiRouter.use("/manager/events", managerEventsRouter);
+apiRouter.use("/manager/payments", managerPaymentsRouter);
+apiRouter.use("/manager/business-profile", managerBusinessProfileRouter);
 apiRouter.use("/categories", categoriesRouter);
 apiRouter.use("/notifications", notificationsRouter);
 apiRouter.use("/payments", customerPaymentsRouter);

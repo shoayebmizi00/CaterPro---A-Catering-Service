@@ -320,9 +320,18 @@ async function listManagerBookingsByFilter(managerId, query, filter, sort) {
 }
 
 export async function listManagerBookings(managerId, query) {
-  const filter = query.bookingStatus
-    ? { bookingStatus: query.bookingStatus }
-    : {};
+  const filter = {};
+  if (query.bookingStatus) filter.bookingStatus = query.bookingStatus;
+  const search = query.q?.trim();
+  if (search) {
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const expression = { $regex: escapedSearch, $options: "i" };
+    filter.$or = [
+      { "packageSnapshot.name": expression },
+      { eventType: expression },
+      { "eventLocation.city": expression },
+    ];
+  }
   return listManagerBookingsByFilter(managerId, query, filter, {
     createdAt: -1,
     _id: -1,

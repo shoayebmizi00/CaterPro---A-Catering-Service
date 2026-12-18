@@ -6,6 +6,10 @@ registerCollectionIndexes("payments", [
     key: { customerId: 1, createdAt: -1, _id: -1 },
     name: "customer_payment_history",
   },
+  {
+    key: { managerId: 1, createdAt: -1, _id: -1 },
+    name: "manager_payment_history",
+  },
 ]);
 
 function serializePayment(payment) {
