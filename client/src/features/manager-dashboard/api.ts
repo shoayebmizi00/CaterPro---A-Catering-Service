@@ -11,8 +11,14 @@ export interface ManagerOverview {
   confirmedBookings: number;
   completedEvents: number;
   completedEventsAwaitingPayment: number;
+  /** Contracted value of Completed bookings — money received is totalRevenueReceived. */
+  completedBookingAmount: string;
+  /** Net received = grossCollected - refundedTransactions.amount. */
   totalRevenueReceived: string;
+  netRevenueReceived: string;
+  grossCollected: string;
   successfulTransactions: { count: number; amount: string };
+  refundedTransactions: { count: number; amount: string };
   pendingPayments: { count: number; amount: string };
   failedTransactions: { count: number; amount: string };
   monthlyRevenue: Array<{ month: string; amount: string }>;

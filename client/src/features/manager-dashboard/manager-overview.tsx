@@ -170,7 +170,7 @@ export function ManagerOverview() {
             <MetricCard
               label="Revenue received"
               value={formatBdt(overview.totalRevenueReceived)}
-              detail="Verified, successful transactions only"
+              detail="Verified and net of refunds"
               icon={<CreditCard aria-hidden="true" />}
               href="/dashboard/manager/payments"
             />
@@ -192,7 +192,7 @@ export function ManagerOverview() {
                 Revenue is not the same as payment attempts
               </h2>
             </div>
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
               <TransactionMetric
                 label="Successful transactions"
                 count={overview.successfulTransactions.count}
@@ -211,7 +211,19 @@ export function ManagerOverview() {
                 amount={overview.failedTransactions.amount}
                 detail="Never included in revenue received."
               />
+              <TransactionMetric
+                label="Refunded transactions"
+                count={overview.refundedTransactions.count}
+                amount={overview.refundedTransactions.amount}
+                detail="Subtracted from gross exactly once."
+              />
             </div>
+            <p className="text-muted-foreground mt-4 text-sm">
+              Gross collected {formatBdt(overview.grossCollected)} · Net revenue{" "}
+              {formatBdt(overview.netRevenueReceived)} · Completed event value{" "}
+              {formatBdt(overview.completedBookingAmount)} (contracted, not yet
+              money)
+            </p>
           </section>
 
           <section className="mt-10">

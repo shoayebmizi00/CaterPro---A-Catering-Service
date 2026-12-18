@@ -25,10 +25,12 @@ import { adminPaymentsRouter } from "../modules/payments/admin-payments.routes.j
 import { profilesRouter } from "../modules/profiles/profiles.routes.js";
 import { managerBusinessProfileRouter } from "../modules/profiles/business-profile.routes.js";
 import { healthRouter } from "./health.routes.js";
+import { aiRouter } from "../modules/ai/ai.routes.js";
 
 export const apiRouter = Router();
 
 apiRouter.use("/health", healthRouter);
+apiRouter.use("/ai", aiRouter);
 apiRouter.use("/auth", authApiRouter);
 apiRouter.use("/analytics", analyticsRouter);
 apiRouter.use("/bookings", bookingsRouter);

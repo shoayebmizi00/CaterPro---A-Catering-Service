@@ -117,6 +117,26 @@ function ChartEmpty({ children }: { children: string }) {
   );
 }
 
+function FinancialStat({
+  label,
+  value,
+  detail,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+}) {
+  return (
+    <div className="border-border rounded-xl border p-4">
+      <dt className="text-muted-foreground text-sm">{label}</dt>
+      <dd className="mt-1 text-lg font-semibold tracking-tight">{value}</dd>
+      <dd className="text-muted-foreground mt-0.5 text-xs leading-5">
+        {detail}
+      </dd>
+    </div>
+  );
+}
+
 export function AdminOverview() {
   const analyticsQuery = useQuery({
     queryKey: ["admin-overview"],
@@ -206,10 +226,44 @@ export function AdminOverview() {
             <MetricCard
               label="Revenue received"
               value={formatBdt(overview.totalRevenueReceived)}
-              detail="Verified Paid transactions only"
+              detail="Verified and net of refunds"
               href="/dashboard/admin/transactions?paymentStatus=Paid"
               icon={<Activity aria-hidden="true" />}
             />
+          </div>
+
+          <div className="border-border bg-card mt-4 rounded-2xl border p-5">
+            <p className="text-brand-forest text-xs font-semibold tracking-[0.18em] uppercase">
+              Financial health
+            </p>
+            <dl className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <FinancialStat
+                label="Gross collected"
+                value={formatBdt(overview.grossCollected)}
+                detail="Every verified capture, before refunds"
+              />
+              <FinancialStat
+                label="Refunded"
+                value={formatBdt(overview.refundedTransactions.amount)}
+                detail={`${overview.refundedTransactions.count} refunded transactions`}
+              />
+              <FinancialStat
+                label="Pending payments"
+                value={formatBdt(overview.pendingPayments.amount)}
+                detail={`${overview.pendingPayments.count} awaiting verification`}
+              />
+              <FinancialStat
+                label="Failed / expired"
+                value={formatBdt(overview.failedTransactions.amount)}
+                detail={`${overview.failedTransactions.count} never counted as revenue`}
+              />
+            </dl>
+            <p className="text-muted-foreground mt-4 text-sm">
+              Completed event value {formatBdt(overview.completedBookingAmount)}{" "}
+              is contracted work, not money received · Successful captures{" "}
+              {overview.successfulTransactions.count} totalling{" "}
+              {formatBdt(overview.successfulTransactions.amount)}
+            </p>
           </div>
 
           <section className="mt-10">
@@ -344,6 +398,51 @@ export function AdminOverview() {
                         )}
                       </Pie>
                       <Tooltip />
+                      <Legend />
+                    </PieChart>
+                  </ResponsiveContainer>
+                )}
+              </ChartPanel>
+              <ChartPanel title="Payment status distribution">
+                {overview.paymentStatusDistribution.length === 0 ? (
+                  <ChartEmpty>
+                    Payment status breakdown will appear after the first gateway
+                    transaction.
+                  </ChartEmpty>
+                ) : (
+                  <ResponsiveContainer width="100%" height={260}>
+                    <PieChart>
+                      <Pie
+                        data={overview.paymentStatusDistribution.map(
+                          (entry) => ({
+                            name: entry.status,
+                            value: entry.count,
+                            amount: entry.amount,
+                          }),
+                        )}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={55}
+                        outerRadius={90}
+                        paddingAngle={3}
+                      >
+                        {overview.paymentStatusDistribution.map(
+                          (entry, index) => (
+                            <Cell
+                              key={entry.status}
+                              fill={chartColors[index % chartColors.length]}
+                            />
+                          ),
+                        )}
+                      </Pie>
+                      <Tooltip
+                        formatter={(value, _name, item) => [
+                          `${value} · ${formatBdt(
+                            String(item?.payload?.amount ?? "0"),
+                          )}`,
+                          "Transactions",
+                        ]}
+                      />
                       <Legend />
                     </PieChart>
                   </ResponsiveContainer>

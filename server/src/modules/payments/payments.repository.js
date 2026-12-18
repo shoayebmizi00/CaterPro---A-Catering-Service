@@ -14,6 +14,18 @@ registerCollectionIndexes("payments", [
     key: { paymentStatus: 1, createdAt: -1, _id: -1 },
     name: "admin_payment_history",
   },
+  {
+    key: { customerId: 1, paymentStatus: 1, verifiedAt: -1 },
+    name: "customer_payment_revenue",
+  },
+  {
+    key: { managerId: 1, paymentStatus: 1, verifiedAt: -1 },
+    name: "manager_payment_revenue",
+  },
+  {
+    key: { paymentStatus: 1, verifiedAt: -1, _id: -1 },
+    name: "admin_payment_revenue",
+  },
 ]);
 
 function serializePayment(payment) {

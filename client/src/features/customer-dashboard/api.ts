@@ -10,7 +10,20 @@ export interface CustomerOverview {
   pendingRequests: number;
   confirmedBookings: number;
   completedEvents: number;
+  cancelledBookings: number;
+  /** Contracted value of Completed bookings — money received is totalAmountPaid. */
+  completedBookingAmount: string;
+  /** Net received = grossAmountCollected - totalAmountRefunded. */
   totalAmountPaid: string;
+  grossAmountCollected: string;
+  totalAmountRefunded: string;
+  paymentBreakdown: {
+    received: { count: number; amount: string };
+    refunded: { count: number; amount: string };
+    pending: { count: number; amount: string };
+    failed: { count: number; amount: string };
+    total: number;
+  };
   recentBookings: CustomerBooking[];
 }
 

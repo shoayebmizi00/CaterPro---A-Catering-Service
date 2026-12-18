@@ -4,10 +4,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   ArrowUpRight,
+  Ban,
   CalendarDays,
   CalendarClock,
   ClipboardList,
   CircleCheck,
+  Undo2,
   Wallet,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -48,11 +50,11 @@ export function CustomerOverview() {
 
       {overviewQuery.isPending ? (
         <div
-          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5"
+          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6"
           role="status"
           aria-label="Loading customer overview"
         >
-          {[0, 1, 2, 3, 4].map((item) => (
+          {[0, 1, 2, 3, 4, 5].map((item) => (
             <Skeleton className="h-32 rounded-2xl" key={item} />
           ))}
         </div>
@@ -74,7 +76,7 @@ export function CustomerOverview() {
         />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
             <MetricCard
               label="Total bookings"
               value={String(overview.totalBookings)}
@@ -100,11 +102,57 @@ export function CustomerOverview() {
               detail="Catered and completed"
             />
             <MetricCard
+              label="Cancelled"
+              value={String(overview.cancelledBookings)}
+              icon={<Ban aria-hidden="true" />}
+              detail="Cancelled booking requests"
+            />
+            <MetricCard
               label="Total paid"
               value={formatBdt(overview.totalAmountPaid)}
               icon={<Wallet aria-hidden="true" />}
-              detail="Verified payment records only"
+              detail="Net of refunds, verified only"
             />
+          </div>
+
+          <div className="border-border bg-card mt-4 rounded-2xl border p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-brand-forest text-xs font-semibold tracking-[0.18em] uppercase">
+                  Payment breakdown
+                </p>
+                <p className="text-muted-foreground mt-1 text-sm">
+                  Received money is net of refunds ·{" "}
+                  {overview.paymentBreakdown.total} payment records
+                </p>
+              </div>
+              <span className="text-muted-foreground inline-flex items-center gap-1.5 text-xs">
+                <Undo2 aria-hidden="true" className="size-3.5" />
+                Refunded {formatBdt(overview.totalAmountRefunded)}
+              </span>
+            </div>
+            <dl className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <BreakdownStat
+                label="Received"
+                value={formatBdt(overview.paymentBreakdown.received.amount)}
+                count={overview.paymentBreakdown.received.count}
+              />
+              <BreakdownStat
+                label="Pending"
+                value={formatBdt(overview.paymentBreakdown.pending.amount)}
+                count={overview.paymentBreakdown.pending.count}
+              />
+              <BreakdownStat
+                label="Failed"
+                value={formatBdt(overview.paymentBreakdown.failed.amount)}
+                count={overview.paymentBreakdown.failed.count}
+              />
+              <BreakdownStat
+                label="Refunded"
+                value={formatBdt(overview.paymentBreakdown.refunded.amount)}
+                count={overview.paymentBreakdown.refunded.count}
+              />
+            </dl>
           </div>
 
           <section className="mt-10">
@@ -208,5 +256,25 @@ function MetricCard({
       <p className="mt-4 text-2xl font-semibold tracking-tight">{value}</p>
       <p className="text-muted-foreground mt-1 text-xs">{detail}</p>
     </article>
+  );
+}
+
+function BreakdownStat({
+  label,
+  value,
+  count,
+}: {
+  label: string;
+  value: string;
+  count: number;
+}) {
+  return (
+    <div className="border-border rounded-xl border p-4">
+      <dt className="text-muted-foreground text-sm">{label}</dt>
+      <dd className="mt-1 text-lg font-semibold tracking-tight">{value}</dd>
+      <dd className="text-muted-foreground mt-0.5 text-xs">
+        {count} {count === 1 ? "payment" : "payments"}
+      </dd>
+    </div>
   );
 }

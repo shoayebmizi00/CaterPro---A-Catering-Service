@@ -116,8 +116,13 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     return (
       <DashboardContainer className="flex flex-1 items-center justify-center">
         <section className="border-border w-full max-w-lg rounded-xl border p-6">
-          <h1 className="text-xl font-semibold">Administrator access required</h1>
-          <p className="text-muted-foreground mt-2 text-sm leading-6" role="alert">
+          <h1 className="text-xl font-semibold">
+            Administrator access required
+          </h1>
+          <p
+            className="text-muted-foreground mt-2 text-sm leading-6"
+            role="alert"
+          >
             Platform administration is available only to authorized Admin
             accounts.
           </p>

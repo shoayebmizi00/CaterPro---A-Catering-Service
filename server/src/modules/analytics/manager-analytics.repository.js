@@ -1,14 +1,41 @@
 import { getCollection } from "../../database/connection.js";
+import {
+  amountString,
+  monthWindow,
+  paymentSummaryStages,
+  verifiedPaidMatch,
+} from "./payment-metrics.js";
 
-const pendingPaymentStatuses = ["Initiated", "PendingVerification"];
-const failedPaymentStatuses = ["Failed", "Cancelled", "Expired"];
-
-function amountString(value) {
-  return value?.toString?.() ?? "0.00";
-}
-
-function monthWindow(now = new Date()) {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1));
+/**
+ * Manager revenue is scoped to payments that (a) carry this managerId and
+ * (b) still resolve to a booking owned by this manager, so a mis-attributed
+ * payment can never inflate a business's revenue.
+ */
+function scopedPaymentsPipeline(managerId) {
+  return [
+    { $match: { managerId } },
+    {
+      $lookup: {
+        from: "bookings",
+        let: { paymentBookingId: "$bookingId" },
+        pipeline: [
+          {
+            $match: {
+              $expr: {
+                $and: [
+                  { $eq: ["$_id", "$$paymentBookingId"] },
+                  { $eq: ["$managerId", { $literal: managerId }] },
+                ],
+              },
+            },
+          },
+          { $project: { _id: 1 } },
+        ],
+        as: "booking",
+      },
+    },
+    { $match: { "booking.0": { $exists: true } } },
+  ];
 }
 
 export async function getManagerAnalytics(managerId, now = new Date()) {
@@ -53,6 +80,15 @@ export async function getManagerAnalytics(managerId, now = new Date()) {
                       ],
                     },
                   },
+                  completedBookingAmount: {
+                    $sum: {
+                      $cond: [
+                        { $eq: ["$bookingStatus", "Completed"] },
+                        "$totalAmount",
+                        0,
+                      ],
+                    },
+                  },
                 },
               },
             ],
@@ -92,70 +128,14 @@ export async function getManagerAnalytics(managerId, now = new Date()) {
       .toArray(),
     getCollection("payments")
       .aggregate([
-        { $match: { managerId } },
-        {
-          $lookup: {
-            from: "bookings",
-            let: { paymentBookingId: "$bookingId" },
-            pipeline: [
-              {
-                $match: {
-                  $expr: {
-                    $and: [
-                      { $eq: ["$_id", "$$paymentBookingId"] },
-                      { $eq: ["$managerId", { $literal: managerId }] },
-                    ],
-                  },
-                },
-              },
-              { $project: { _id: 1 } },
-            ],
-            as: "booking",
-          },
-        },
-        { $match: { "booking.0": { $exists: true } } },
+        ...scopedPaymentsPipeline(managerId),
         {
           $facet: {
-            received: [
-              {
-                $match: {
-                  paymentStatus: "Paid",
-                  "verification.verified": true,
-                },
-              },
-              {
-                $group: {
-                  _id: null,
-                  count: { $sum: 1 },
-                  amount: { $sum: "$amount" },
-                },
-              },
-            ],
-            pending: [
-              { $match: { paymentStatus: { $in: pendingPaymentStatuses } } },
-              {
-                $group: {
-                  _id: null,
-                  count: { $sum: 1 },
-                  amount: { $sum: "$amount" },
-                },
-              },
-            ],
-            failed: [
-              { $match: { paymentStatus: { $in: failedPaymentStatuses } } },
-              {
-                $group: {
-                  _id: null,
-                  count: { $sum: 1 },
-                  amount: { $sum: "$amount" },
-                },
-              },
-            ],
+            summary: paymentSummaryStages(),
             monthlyRevenue: [
               {
                 $match: {
-                  paymentStatus: "Paid",
-                  "verification.verified": true,
+                  ...verifiedPaidMatch(),
                   verifiedAt: { $gte: monthStart },
                 },
               },
@@ -181,10 +161,12 @@ export async function getManagerAnalytics(managerId, now = new Date()) {
 
   const bookings = bookingResults[0] ?? {};
   const bookingSummary = bookings.summary?.[0] ?? {};
-  const payments = paymentResults[0] ?? {};
-  const received = payments.received?.[0] ?? {};
-  const pending = payments.pending?.[0] ?? {};
-  const failed = payments.failed?.[0] ?? {};
+  const payments = (paymentResults[0]?.summary ?? [])[0] ?? {};
+  const receivedAmount = payments.receivedAmount;
+  const refundedAmount = payments.refundedAmount;
+  const monthlyRevenue = (paymentResults[0]?.monthlyRevenue ?? []).map(
+    (entry) => ({ month: entry._id, amount: amountString(entry.amount) }),
+  );
 
   return {
     totalPackages: packageCount,
@@ -193,23 +175,27 @@ export async function getManagerAnalytics(managerId, now = new Date()) {
     completedEvents: bookingSummary.completedEvents ?? 0,
     completedEventsAwaitingPayment:
       bookingSummary.completedEventsAwaitingPayment ?? 0,
-    totalRevenueReceived: amountString(received.amount),
+    completedBookingAmount: amountString(bookingSummary.completedBookingAmount),
+    totalRevenueReceived: amountString(payments.netRevenueReceived),
+    netRevenueReceived: amountString(payments.netRevenueReceived),
+    grossCollected: amountString(payments.grossAmount),
+    refundedTransactions: {
+      count: payments.refundedCount ?? 0,
+      amount: amountString(refundedAmount),
+    },
     successfulTransactions: {
-      count: received.count ?? 0,
-      amount: amountString(received.amount),
+      count: payments.receivedCount ?? 0,
+      amount: amountString(receivedAmount),
     },
     pendingPayments: {
-      count: pending.count ?? 0,
-      amount: amountString(pending.amount),
+      count: payments.pendingCount ?? 0,
+      amount: amountString(payments.pendingAmount),
     },
     failedTransactions: {
-      count: failed.count ?? 0,
-      amount: amountString(failed.amount),
+      count: payments.failedCount ?? 0,
+      amount: amountString(payments.failedAmount),
     },
-    monthlyRevenue: (payments.monthlyRevenue ?? []).map((entry) => ({
-      month: entry._id,
-      amount: amountString(entry.amount),
-    })),
+    monthlyRevenue,
     bookingTrends: (bookings.bookingTrends ?? []).map((entry) => ({
       month: entry._id,
       count: entry.count,

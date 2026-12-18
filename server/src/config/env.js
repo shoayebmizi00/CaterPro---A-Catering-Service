@@ -30,6 +30,20 @@ const envSchema = z.object({
     .min(1024)
     .max(10 * 1024 * 1024)
     .default(5 * 1024 * 1024),
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  GEMINI_MODEL: z.string().trim().min(1).default("gemini-flash-lite-latest"),
+  GEMINI_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(60000)
+    .default(15000),
+  GEMINI_MAX_REQUESTS_PER_WINDOW: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(10),
   MONGODB_URI: z
     .string()
     .min(1, "must not be empty")

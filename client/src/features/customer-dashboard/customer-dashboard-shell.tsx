@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   Search,
+  Sparkles,
   UserRound,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -38,6 +39,11 @@ import { authClient } from "@/lib/auth-client";
 
 const navigation = [
   { href: "/dashboard/customer", label: "Overview", icon: LayoutDashboard },
+  {
+    href: "/dashboard/customer/assistant",
+    label: "CaterPro Assistant",
+    icon: Sparkles,
+  },
   { href: "/packages", label: "Explore Packages", icon: Search },
   {
     href: "/dashboard/customer/bookings",
@@ -79,6 +85,12 @@ function initials(name: string) {
 }
 
 function currentSection(pathname: string) {
+  if (pathname.startsWith("/dashboard/customer/assistant")) {
+    return {
+      label: "CaterPro Assistant",
+      href: "/dashboard/customer/assistant",
+    };
+  }
   if (pathname.startsWith("/dashboard/customer/bookings")) {
     return { label: "My Bookings", href: "/dashboard/customer/bookings" };
   }

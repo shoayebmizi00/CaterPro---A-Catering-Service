@@ -838,6 +838,9 @@ All analytics endpoints enforce server-side role scoping and aggregate persisted
 
 - **Validation:** message length bounded; guest count positive; budget decimal string; strict context allowlist; no credentials, payment data, or cross-user IDs.
 - **Behavior:** Gemini response is advisory; no booking/payment mutation; candidate results must be retrieved from published packages and filtered server-side.
+- **Grounding:** Package and menu candidates are loaded by the Express package retrieval service. Gemini receives only sanitized package data and safe conversation context. Package IDs and menu names returned by Gemini are validated against the retrieved records. Unverified or fabricated IDs are dropped.
+- **Missing requirements:** The API returns a clear clarification response when event type, guest count, or budget is missing.
+- **No match:** When no package meets the supplied guest minimum and budget, the API returns no recommendations and does not claim date availability.
 - **Success data:** `{ answer, recommendations: [{ packageId, name, pricePerPerson, reason }] }`.
 - **Possible errors:** `VALIDATION_ERROR`, `RATE_LIMITED`, `AI_PROVIDER_UNAVAILABLE`, `FORBIDDEN`.
 

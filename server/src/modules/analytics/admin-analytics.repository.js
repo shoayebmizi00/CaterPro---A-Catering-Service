@@ -1,16 +1,14 @@
 import { getCollection } from "../../database/connection.js";
 import { listRecentAdminActivity } from "../admin/audit.repository.js";
-
-function amountString(value) {
-  return value?.toString?.() ?? "0.00";
-}
+import {
+  amountString,
+  monthWindow,
+  paymentSummaryStages,
+  verifiedPaidMatch,
+} from "./payment-metrics.js";
 
 function countValue(rows) {
   return rows?.[0]?.count ?? 0;
-}
-
-function monthWindow(now = new Date()) {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1));
 }
 
 export async function getAdminAnalytics(now = new Date()) {
@@ -33,9 +31,7 @@ export async function getAdminAnalytics(now = new Date()) {
           },
         ])
         .toArray(),
-      getCollection("packages")
-        .aggregate([{ $count: "count" }])
-        .toArray(),
+      getCollection("packages").aggregate([{ $count: "count" }]).toArray(),
       getCollection("bookings")
         .aggregate([
           {
@@ -50,6 +46,15 @@ export async function getAdminAnalytics(now = new Date()) {
                         $cond: [
                           { $eq: ["$bookingStatus", "Completed"] },
                           1,
+                          0,
+                        ],
+                      },
+                    },
+                    completedBookingAmount: {
+                      $sum: {
+                        $cond: [
+                          { $eq: ["$bookingStatus", "Completed"] },
+                          "$totalAmount",
                           0,
                         ],
                       },
@@ -95,26 +100,21 @@ export async function getAdminAnalytics(now = new Date()) {
         .aggregate([
           {
             $facet: {
-              received: [
-                {
-                  $match: {
-                    paymentStatus: "Paid",
-                    "verification.verified": true,
-                  },
-                },
+              summary: paymentSummaryStages(),
+              paymentStatusDistribution: [
                 {
                   $group: {
-                    _id: null,
+                    _id: "$paymentStatus",
                     count: { $sum: 1 },
                     amount: { $sum: "$amount" },
                   },
                 },
+                { $sort: { _id: 1 } },
               ],
               monthlyRevenue: [
                 {
                   $match: {
-                    paymentStatus: "Paid",
-                    "verification.verified": true,
+                    ...verifiedPaidMatch(),
                     verifiedAt: { $gte: monthStart },
                   },
                 },
@@ -143,7 +143,7 @@ export async function getAdminAnalytics(now = new Date()) {
   const bookings = bookingResults[0] ?? {};
   const payments = paymentResults[0] ?? {};
   const bookingSummary = bookings.summary?.[0] ?? {};
-  const received = payments.received?.[0] ?? {};
+  const summary = (payments.summary ?? [])[0] ?? {};
 
   return {
     totalCustomers: countValue(users.customers),
@@ -151,7 +151,34 @@ export async function getAdminAnalytics(now = new Date()) {
     totalPackages: countValue(packageResults),
     totalBookings: bookingSummary.totalBookings ?? 0,
     completedEvents: bookingSummary.completedEvents ?? 0,
-    totalRevenueReceived: amountString(received.amount),
+    completedBookingAmount: amountString(bookingSummary.completedBookingAmount),
+    // net = gross - refunds, computed by the pipeline (payment-metrics.js)
+    totalRevenueReceived: amountString(summary.netRevenueReceived),
+    netRevenueReceived: amountString(summary.netRevenueReceived),
+    grossCollected: amountString(summary.grossAmount),
+    refundedTransactions: {
+      count: summary.refundedCount ?? 0,
+      amount: amountString(summary.refundedAmount),
+    },
+    pendingPayments: {
+      count: summary.pendingCount ?? 0,
+      amount: amountString(summary.pendingAmount),
+    },
+    failedTransactions: {
+      count: summary.failedCount ?? 0,
+      amount: amountString(summary.failedAmount),
+    },
+    successfulTransactions: {
+      count: summary.receivedCount ?? 0,
+      amount: amountString(summary.receivedAmount),
+    },
+    paymentStatusDistribution: (payments.paymentStatusDistribution ?? []).map(
+      (entry) => ({
+        status: entry._id ?? "Unknown",
+        count: entry.count,
+        amount: amountString(entry.amount),
+      }),
+    ),
     monthlyRevenue: (payments.monthlyRevenue ?? []).map((entry) => ({
       month: entry._id,
       amount: amountString(entry.amount),

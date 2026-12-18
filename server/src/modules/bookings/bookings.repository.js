@@ -30,6 +30,10 @@ registerCollectionIndexes("bookings", [
     key: { packageId: 1, createdAt: -1 },
     name: "package_booking_history",
   },
+  {
+    key: { createdAt: -1, _id: -1 },
+    name: "admin_booking_trends",
+  },
 ]);
 
 function serializeMoney(value) {

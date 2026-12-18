@@ -1,8 +1,16 @@
 import { hashPassword } from "better-auth/crypto";
 import { getCollection, getMongoClient } from "../../database/connection.js";
+import { registerCollectionIndexes } from "../../database/indexes.js";
 import { toBetterAuthMongoId } from "../../utils/better-auth-id.js";
 import { AppError } from "../../utils/app-error.js";
 import { recordAdminAudit } from "./audit.repository.js";
+
+registerCollectionIndexes("users", [
+  {
+    key: { role: 1, createdAt: -1, _id: -1 },
+    name: "admin_user_role_counts",
+  },
+]);
 
 const USER_PROJECTION = {
   _id: 1,
