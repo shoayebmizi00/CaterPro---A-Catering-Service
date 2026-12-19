@@ -13,6 +13,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { publicApiRequest } from "@/lib/api-client";
 import type { PublicCategory } from "@/features/public-catalog/types";
@@ -348,18 +349,14 @@ export function PackageForm({
               label="Category"
               error={errors.categoryId?.message}
             >
-              <select
-                id="package-category"
-                className="border-input bg-card focus-visible:ring-ring/30 h-11 w-full rounded-xl border px-3.5 text-sm focus-visible:ring-3"
-                {...register("categoryId")}
-              >
+              <NativeSelect id="package-category" {...register("categoryId")}>
                 <option value="">Choose a category</option>
                 {(categoriesQuery.data ?? []).map((category) => (
                   <option value={category.id} key={category.id}>
                     {category.name}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </FormField>
             <FormField
               id="package-price"
@@ -395,15 +392,14 @@ export function PackageForm({
               label="Publication status"
               description="Publishing requires at least one package image and one menu item."
             >
-              <select
+              <NativeSelect
                 id="package-status"
-                className="border-input bg-card focus-visible:ring-ring/30 h-11 w-full rounded-xl border px-3.5 text-sm focus-visible:ring-3"
                 {...register("publicationStatus")}
                 disabled={mode === "edit"}
               >
                 <option value="draft">Draft</option>
                 <option value="published">Published</option>
-              </select>
+              </NativeSelect>
             </FormField>
             <FormField
               id="package-description"
@@ -563,9 +559,8 @@ export function PackageForm({
                       id={`menu-item-${index}-category`}
                       label="Food category"
                     >
-                      <select
+                      <NativeSelect
                         id={`menu-item-${index}-category`}
-                        className="border-input bg-card h-11 w-full rounded-xl border px-3.5 text-sm"
                         {...register(`menuItems.${index}.category`)}
                       >
                         {menuCategories.map((category) => (
@@ -573,7 +568,7 @@ export function PackageForm({
                             {category}
                           </option>
                         ))}
-                      </select>
+                      </NativeSelect>
                     </FormField>
                     <FormField
                       id={`menu-item-${index}-description`}

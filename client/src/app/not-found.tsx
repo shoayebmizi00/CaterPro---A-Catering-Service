@@ -5,7 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
-    <main className="flex flex-1 items-center py-20">
+    <main id="main-content" className="flex flex-1 items-center py-20">
       <PageContainer className="max-w-reading">
         <p className="text-brand-forest text-xs font-semibold tracking-[0.18em] uppercase">
           404 · Page not found

@@ -1,47 +1,75 @@
 import { apiRequest } from "@/lib/api-client";
 
+export interface AiMenuCategoryItem {
+  name: string;
+  description: string;
+  category: string;
+  isVegetarian?: boolean;
+  isIncluded?: boolean;
+}
+
 export interface AiRecommendation {
   packageId: string;
   name: string;
   description: string;
   categoryName: string;
+  currency?: string;
   pricePerPerson: string;
   minimumGuestCount: number;
+  maxGuestCount?: number | null;
   estimatedTotal: string | null;
   fitsGuestMinimum: boolean;
+  fitsGuestMaximum?: boolean;
   fitsBudget: boolean;
-  menuItems: Array<{
-    name: string;
-    description: string;
-    category: string;
-  }>;
+  menuItems: AiMenuCategoryItem[];
   images: string[];
   reason: string;
   suggestedMenuItems: string[];
 }
 
+export interface AiExcludedPackage {
+  packageId: string;
+  name: string;
+  categoryName: string;
+  pricePerPerson: string;
+  minimumGuestCount: number;
+  maxGuestCount: number | null;
+  estimatedTotal: string | null;
+  fitsBudget: boolean;
+  fitsGuestMinimum: boolean;
+  fitsGuestMaximum: boolean;
+  reason: string;
+}
+
+export interface AiRequirements {
+  eventType: string | null;
+  guestCount: number | null;
+  budget: string | null;
+  budgetPerPerson?: string | null;
+  preferences: string[];
+  menuPreferences: string[];
+}
+
 export interface AiRecommendationResponse {
   answer: string;
   recommendations: AiRecommendation[];
-  requirements: {
-    eventType: string | null;
-    guestCount: number | null;
-    budget: string | null;
-    preferences: string[];
-    menuPreferences: string[];
-  };
+  excludedPackages?: AiExcludedPackage[];
+  requirements: AiRequirements;
   missingRequirements: string[];
+}
+
+export interface AiAssistantContext {
+  eventType?: string;
+  guestCount?: number;
+  budget?: string;
+  budgetPerPerson?: string;
+  preferences?: string[];
+  menuPreferences?: string[];
 }
 
 export function askCaterProAssistant(input: {
   message: string;
-  context?: {
-    eventType?: string;
-    guestCount?: number;
-    budget?: string;
-    preferences?: string[];
-    menuPreferences?: string[];
-  };
+  context?: AiAssistantContext;
   history?: Array<{ role: "user" | "assistant"; content: string }>;
 }) {
   return apiRequest<AiRecommendationResponse>("/ai/recommendations", {

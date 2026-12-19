@@ -76,7 +76,7 @@
   --accent-foreground: oklch(0.28 0.055 151);
   --destructive: oklch(0.47 0.13 19);
   --border: oklch(0.89 0.018 88);
-  --input: oklch(0.89 0.018 88);
+  --input: oklch(0.62 0.022 88);
   --ring: oklch(0.48 0.075 151);
   --chart-1: oklch(0.42 0.085 151);
   --chart-2: oklch(0.7 0.105 82);
@@ -120,7 +120,7 @@
   --accent-foreground: oklch(0.2 0.028 151);
   --destructive: oklch(0.69 0.13 20);
   --border: oklch(0.34 0.022 151);
-  --input: oklch(0.34 0.022 151);
+  --input: oklch(0.54 0.022 151);
   --ring: oklch(0.72 0.085 132);
   --chart-1: oklch(0.72 0.085 132);
   --chart-2: oklch(0.78 0.1 82);
@@ -148,6 +148,7 @@
 
   html {
     @apply scroll-smooth font-sans;
+    scroll-padding-top: 6rem;
   }
 
   body {

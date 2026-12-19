@@ -56,6 +56,13 @@ export function AuthNavbar() {
   const { data: session, isPending } = authClient.useSession();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const dashboardHref = session
+    ? session.user.role === "customer"
+      ? "/dashboard/customer"
+      : session.user.role === "manager"
+        ? "/dashboard/manager"
+        : "/dashboard/admin"
+    : null;
 
   async function signOut() {
     setIsSigningOut(true);
@@ -101,12 +108,6 @@ export function AuthNavbar() {
 
   function accountMenu() {
     if (!session) return null;
-    const dashboardHref =
-      session.user.role === "customer"
-        ? "/dashboard/customer"
-        : session.user.role === "manager"
-          ? "/dashboard/manager"
-          : "/dashboard/admin";
 
     return (
       <DropdownMenu>
@@ -133,7 +134,7 @@ export function AuthNavbar() {
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem render={<Link href={dashboardHref} />}>
+          <DropdownMenuItem render={<Link href={dashboardHref ?? "/"} />}>
             <LayoutDashboard aria-hidden="true" />
             Dashboard
           </DropdownMenuItem>
@@ -182,13 +183,7 @@ export function AuthNavbar() {
               </span>
               <Link
                 className={buttonVariants({ variant: "outline", size: "sm" })}
-                href={
-                  session.user.role === "customer"
-                    ? "/dashboard/customer"
-                    : session.user.role === "manager"
-                      ? "/dashboard/manager"
-                      : "/dashboard/admin"
-                }
+                href={dashboardHref ?? "/"}
               >
                 Dashboard
               </Link>
@@ -245,15 +240,29 @@ export function AuthNavbar() {
                     Checking session…
                   </p>
                 ) : session ? (
-                  <Button
-                    className="mt-2 w-full"
-                    disabled={isSigningOut}
-                    onClick={signOut}
-                    type="button"
-                    variant="outline"
-                  >
-                    {isSigningOut ? "Signing out…" : "Sign out"}
-                  </Button>
+                  <>
+                    {dashboardHref && (
+                      <Link
+                        className={cn(
+                          buttonVariants({ variant: "outline" }),
+                          "mt-2 w-full",
+                        )}
+                        href={dashboardHref}
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        Open dashboard
+                      </Link>
+                    )}
+                    <Button
+                      className="w-full"
+                      disabled={isSigningOut}
+                      onClick={signOut}
+                      type="button"
+                      variant="outline"
+                    >
+                      {isSigningOut ? "Signing out…" : "Sign out"}
+                    </Button>
+                  </>
                 ) : (
                   <Link
                     className={cn(buttonVariants(), "mt-2 w-full")}

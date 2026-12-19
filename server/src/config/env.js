@@ -44,6 +44,12 @@ const envSchema = z.object({
     .min(1)
     .max(100)
     .default(10),
+  GEMINI_MAX_REQUESTS_PER_DAY: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(1000)
+    .default(50),
   MONGODB_URI: z
     .string()
     .min(1, "must not be empty")

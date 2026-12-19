@@ -47,17 +47,6 @@ export interface CustomerPayment {
   verifiedAt: string | null;
 }
 
-export interface CustomerNotification {
-  id: string;
-  type: string;
-  title: string;
-  message: string;
-  relatedResource: { type: string; id: string } | null;
-  isRead: boolean;
-  readAt: string | null;
-  createdAt: string | null;
-}
-
 export interface CustomerProfile {
   id: string;
   name: string;
@@ -86,37 +75,6 @@ export function fetchCustomerPayments(query: {
   }
   return authenticatedApiRequest(`/payments?${search.toString()}`, {
     signal: query.signal,
-  });
-}
-
-export function fetchCustomerNotifications(query: {
-  page: number;
-  isRead?: string;
-  signal?: AbortSignal;
-}): Promise<ApiSuccessEnvelope<CustomerNotification[]>> {
-  const search = new URLSearchParams({
-    page: String(query.page),
-    limit: "10",
-  });
-  if (query.isRead && query.isRead !== "all") {
-    search.set("isRead", query.isRead);
-  }
-  return authenticatedApiRequest(`/notifications?${search.toString()}`, {
-    signal: query.signal,
-  });
-}
-
-export function markCustomerNotificationRead(notificationId: string) {
-  return apiRequest<CustomerNotification>(
-    `/notifications/${encodeURIComponent(notificationId)}/read`,
-    { method: "PATCH" },
-  );
-}
-
-export function markAllCustomerNotificationsRead() {
-  return apiRequest<{ modifiedCount: number }>("/notifications/read-all", {
-    method: "POST",
-    body: JSON.stringify({}),
   });
 }
 

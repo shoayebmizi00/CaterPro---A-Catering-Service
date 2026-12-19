@@ -30,7 +30,7 @@ v4's `@theme inline`; do not add a separate Tailwind config to restate them.
 | Secondary surface    | `--secondary`                                                                | Quiet leafy tint                             |
 | Accent               | `--brand-gold`                                                               | Small, intentional highlights                |
 | Destructive / error  | `--brand-burgundy`                                                           | Pair with text and a clear next step         |
-| Borders and controls | `--border`, `--input`, `--ring`                                              | Low contrast until focus                     |
+| Borders and controls | `--border`, `--input`, `--ring`                                              | `--border` subtle; `--input` ≥3:1 control boundary; `--ring` on focus |
 | Brand colors         | `--brand-forest`, `--brand-forest-soft`, `--brand-gold`, `--brand-burgundy`  | Use semantic Tailwind utilities              |
 | Typography           | `--font-sans`, `--font-heading`, `--font-mono`                               | DM Sans, DM Serif Display, Geist Mono        |
 | Bengali fallback     | `--font-noto-bengali`                                                        | Noto Sans Bengali for Bengali glyphs         |

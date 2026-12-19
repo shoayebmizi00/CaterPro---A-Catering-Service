@@ -12,6 +12,7 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatBdt } from "@/features/bookings/api";
@@ -124,8 +125,7 @@ export function AdminPackages() {
         </div>
         <label className="flex items-center gap-3 text-sm">
           <span className="text-muted-foreground">Category</span>
-          <select
-            className="border-input bg-card h-11 w-full min-w-0 rounded-xl border px-3 text-sm"
+          <NativeSelect
             value={categoryId}
             onChange={(event) => {
               setPage(1);
@@ -140,12 +140,11 @@ export function AdminPackages() {
                 {category.isActive ? "" : " (archived)"}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="flex items-center gap-3 text-sm">
           <span className="text-muted-foreground">Manager</span>
-          <select
-            className="border-input bg-card h-11 w-full min-w-0 rounded-xl border px-3 text-sm"
+          <NativeSelect
             value={managerId}
             onChange={(event) => {
               setPage(1);
@@ -159,12 +158,11 @@ export function AdminPackages() {
                 {manager.businessProfile?.name || manager.name}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="flex items-center gap-3 text-sm">
           <span className="text-muted-foreground">Status</span>
-          <select
-            className="border-input bg-card h-11 w-full min-w-0 rounded-xl border px-3 text-sm"
+          <NativeSelect
             value={status}
             onChange={(event) => {
               setPage(1);
@@ -176,7 +174,7 @@ export function AdminPackages() {
             <option value="draft">Draft</option>
             <option value="published">Published</option>
             <option value="archived">Archived</option>
-          </select>
+          </NativeSelect>
         </label>
       </div>
 
@@ -211,7 +209,12 @@ export function AdminPackages() {
       ) : (
         <>
           <div className="border-border bg-card overflow-hidden rounded-2xl border">
-            <div className="overflow-x-auto">
+            <div
+              role="region"
+              aria-label="All packages table"
+              tabIndex={0}
+              className="focus-visible:ring-ring overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-inset"
+            >
               <table className="w-full min-w-[880px] text-left text-sm">
                 <thead className="bg-muted/70 text-muted-foreground">
                   <tr>
@@ -338,9 +341,9 @@ function TableRowBody({
         <label className="sr-only" htmlFor={`moderate-${pkg.id}`}>
           Moderation status for {pkg.name}
         </label>
-        <select
+        <NativeSelect
           id={`moderate-${pkg.id}`}
-          className="border-input bg-card h-9 rounded-lg border px-2 text-xs"
+          className="h-9 w-auto rounded-lg px-2 text-xs"
           value={pkg.publicationStatus}
           onChange={(event) =>
             onModerate(event.target.value as AdminPackage["publicationStatus"])
@@ -351,7 +354,7 @@ function TableRowBody({
               {option}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </td>
     </tr>
   );

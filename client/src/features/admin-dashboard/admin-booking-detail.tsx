@@ -223,6 +223,8 @@ export function AdminBookingDetail({ bookingId }: { bookingId: string }) {
                       key={image.url}
                       src={image.url}
                       alt=""
+                      loading="lazy"
+                      decoding="async"
                       className="aspect-[4/3] w-full rounded-xl object-cover"
                       referrerPolicy="no-referrer"
                     />

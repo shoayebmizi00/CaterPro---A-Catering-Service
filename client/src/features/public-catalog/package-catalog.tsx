@@ -13,6 +13,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -138,15 +139,17 @@ function PackageCatalogView({ searchString }: { searchString: string }) {
   }
 
   return (
-    <main className="py-section flex-1">
+    <main id="main-content" className="py-section flex-1">
       <PageContainer>
         <SectionHeader
           eyebrow="Catering services"
           title="Find the right menu for your gathering."
+          titleAs="h1"
           description="Compare published packages by occasion, guest count and per-person price."
         />
 
         <form
+          aria-label="Filter catering packages"
           className="border-border bg-card/60 mb-9 grid gap-4 rounded-2xl border p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[1.4fr_1fr_0.8fr_0.8fr_1fr_auto] lg:items-end"
           onSubmit={applyFilters}
         >
@@ -161,8 +164,12 @@ function PackageCatalogView({ searchString }: { searchString: string }) {
               onChange={(event) => setSearch(event.currentTarget.value)}
               placeholder="Try “wedding”"
               maxLength={100}
+              aria-describedby="package-search-hint"
             />
-            <p className="text-muted-foreground text-xs">
+            <p
+              id="package-search-hint"
+              className="text-muted-foreground text-xs"
+            >
               Results update when you pause typing.
             </p>
           </div>
@@ -170,9 +177,8 @@ function PackageCatalogView({ searchString }: { searchString: string }) {
             <label className="text-sm font-medium" htmlFor="package-category">
               Category
             </label>
-            <select
+            <NativeSelect
               id="package-category"
-              className="border-input bg-background focus-visible:ring-ring h-11 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2"
               value={categoryId}
               onChange={(event) => setCategoryId(event.currentTarget.value)}
               disabled={categoryQuery.isPending || categoryQuery.isError}
@@ -183,7 +189,7 @@ function PackageCatalogView({ searchString }: { searchString: string }) {
                   {category.name}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
           <div className="space-y-2">
             <label className="text-sm font-medium" htmlFor="minimum-price">
@@ -200,6 +206,10 @@ function PackageCatalogView({ searchString }: { searchString: string }) {
                 setPriceRangeError("");
               }}
               inputMode="decimal"
+              aria-invalid={Boolean(priceRangeError)}
+              aria-describedby={
+                priceRangeError ? "package-price-error" : undefined
+              }
             />
           </div>
           <div className="space-y-2">
@@ -217,15 +227,18 @@ function PackageCatalogView({ searchString }: { searchString: string }) {
                 setPriceRangeError("");
               }}
               inputMode="decimal"
+              aria-invalid={Boolean(priceRangeError)}
+              aria-describedby={
+                priceRangeError ? "package-price-error" : undefined
+              }
             />
           </div>
           <div className="space-y-2">
             <label className="text-sm font-medium" htmlFor="package-sort">
               Sort by
             </label>
-            <select
+            <NativeSelect
               id="package-sort"
-              className="border-input bg-background focus-visible:ring-ring h-11 w-full rounded-xl border px-3 text-sm outline-none focus-visible:ring-2"
               value={sort}
               onChange={(event) => setSort(event.currentTarget.value)}
             >
@@ -233,7 +246,7 @@ function PackageCatalogView({ searchString }: { searchString: string }) {
               <option value="newest">Newest</option>
               <option value="price_asc">Price: low to high</option>
               <option value="price_desc">Price: high to low</option>
-            </select>
+            </NativeSelect>
           </div>
           <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
             <Button className="flex-1" type="submit">
@@ -250,6 +263,7 @@ function PackageCatalogView({ searchString }: { searchString: string }) {
           </div>
           {priceRangeError && (
             <p
+              id="package-price-error"
               className="text-destructive text-sm sm:col-span-2 lg:col-span-6"
               role="alert"
             >

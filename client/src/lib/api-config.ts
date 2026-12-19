@@ -10,9 +10,7 @@ const parsedApiUrl = new URL(configuredApiUrl);
 const apiPath = parsedApiUrl.pathname.replace(/\/$/, "");
 
 if (!apiPath.endsWith("/api/v1") || parsedApiUrl.search || parsedApiUrl.hash) {
-  throw new Error(
-    "NEXT_PUBLIC_API_BASE_URL must end with the /api/v1 path.",
-  );
+  throw new Error("NEXT_PUBLIC_API_BASE_URL must end with the /api/v1 path.");
 }
 
 if (

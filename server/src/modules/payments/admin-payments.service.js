@@ -1,4 +1,7 @@
+import { randomUUID } from "node:crypto";
+import { logger } from "../../config/logger.js";
 import { AppError } from "../../utils/app-error.js";
+import { createNotificationEvent } from "../../services/notifications.js";
 import { recordAdminAudit } from "../admin/audit.repository.js";
 import {
   findAdminPaymentById,
@@ -33,5 +36,21 @@ export async function recordPaymentInvestigation(
     resourceId: paymentId,
     details: { reason },
   });
+  try {
+    await createNotificationEvent({
+      recipientRole: "admin",
+      type: "PAYMENT_ISSUE_REPORTED",
+      title: "Transaction investigation recorded",
+      message:
+        "An investigation note was recorded for a payment transaction that needs follow-up.",
+      relatedResource: { type: "payment", id: paymentId },
+      dedupeKey: `PAYMENT_ISSUE_REPORTED:${paymentId}:${randomUUID()}`,
+    });
+  } catch (error) {
+    logger.warn(
+      { error, paymentId },
+      "Payment investigation notification could not be persisted",
+    );
+  }
   return { paymentId, recorded: true };
 }

@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { NativeSelect } from "@/components/ui/native-select";
 import { formatBdt } from "@/features/bookings/api";
 import {
   approveAdminManager,
@@ -400,9 +401,8 @@ export function AdminUserDetail({
             <label className="text-sm font-medium" htmlFor={`role-${user.id}`}>
               Role
             </label>
-            <select
+            <NativeSelect
               id={`role-${user.id}`}
-              className="border-input bg-card h-11 w-full rounded-xl border px-3 text-sm"
               value={nextRole}
               onChange={(event) =>
                 setRoleDraft({
@@ -414,7 +414,7 @@ export function AdminUserDetail({
               <option value="customer">Customer</option>
               <option value="manager">Manager</option>
               <option value="admin">Admin</option>
-            </select>
+            </NativeSelect>
             <Button
               className="w-full"
               variant="outline"

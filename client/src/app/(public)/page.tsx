@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -86,7 +87,7 @@ export const metadata: Metadata = {
 
 export default function Home() {
   return (
-    <main className="flex-1">
+    <main id="main-content" className="flex-1">
       <section className="py-8 sm:py-12 lg:py-16">
         <PageContainer>
           <div className="grid items-stretch gap-8 lg:grid-cols-[0.88fr_1.12fr] lg:gap-12">
@@ -132,14 +133,20 @@ export default function Home() {
               delay={0.12}
               className="relative min-h-[25rem] sm:min-h-[34rem]"
             >
-              <div
-                className="shadow-lifted absolute inset-0 overflow-hidden rounded-[2rem] bg-cover bg-center"
-                role="img"
-                aria-label="An abundant, beautifully set table ready for a gathering"
-                style={{
-                  backgroundImage: `linear-gradient(180deg, rgb(20 39 30 / 4%) 28%, rgb(20 39 30 / 68%) 100%), url('${heroImage}')`,
-                }}
-              />
+              <div className="bg-brand-forest-soft shadow-lifted absolute inset-0 overflow-hidden rounded-[2rem]">
+                <Image
+                  src={heroImage}
+                  alt="An abundant, beautifully set table ready for a gathering"
+                  fill
+                  preload
+                  sizes="(max-width: 1024px) 100vw, 56vw"
+                  className="object-cover"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent"
+                />
+              </div>
               <div className="bg-background/90 text-foreground shadow-soft absolute top-5 left-5 flex items-center gap-2 rounded-full border border-white/30 px-3 py-2 text-xs font-medium backdrop-blur-md sm:top-7 sm:left-7">
                 <span className="bg-brand-gold flex size-6 items-center justify-center rounded-full">
                   <Check

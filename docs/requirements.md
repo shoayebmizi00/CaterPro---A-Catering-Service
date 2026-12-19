@@ -176,6 +176,10 @@
 | NOT-03 | Notification delivery must not expose unauthorized resource details. | Security | Master instructions |
 | NOT-04 | Failed notification delivery must not reverse or duplicate booking state changes. | Reliability | Proposed rule |
 
+Implemented in Phase 20 for persistent in-app notifications; see
+`docs/notifications.md` for the event matrix, idempotency, ownership rules, and
+the deferred email-delivery decision.
+
 ## 16. Public pages
 
 | ID | Requirement | Type | Source / status |
@@ -251,7 +255,7 @@
 | Admin dashboard | Partial | Missing assignment-specific widgets/actions |
 | Analytics | Partial | Missing metrics and dashboard layout |
 | AI assistant | Partial | Missing assistant scope and conversation behavior |
-| Notifications | Partial | Missing delivery channels and event matrix |
+| Notifications | Yes | Email/push/SMS require an approved provider; in-app event matrix and dedupe are implemented |
 | Public pages | Partial | Missing page/content requirements |
 | Deployment | Yes | Deployment configuration and CI/CD details |
 | Security | Yes | Confirm threat model and compliance needs |

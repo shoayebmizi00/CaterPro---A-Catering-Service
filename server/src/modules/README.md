@@ -6,9 +6,19 @@ authentication, database access, response formatting, and notification event
 creation remains in the corresponding shared modules.
 
 Implemented modules include authentication, packages, categories, bookings,
-profiles, customer analytics, customer and manager payment-history reads,
-notifications, admin user management, contact/newsletter intake, and Gemini
-catering recommendations.
+profiles (including Manager business profile), notifications, customer/manager/
+admin dashboard analytics (`analytics/`), customer/manager/admin payment-history
+reads and admin transaction operations, admin user management, contact and
+newsletter intake, and the grounded Gemini catering assistant (`ai/`).
 
-SSLCommerz payment initiation and callback verification, manager/admin
-analytics, and AI integrations remain outside the implemented API surface.
+The `analytics/` module exposes read-only role-scoped aggregation endpoints
+backed by shared payment-metric builders (`payment-metrics.js`); metric
+definitions and index usage are documented in `docs/analytics.md`.
+
+The `ai/` module contains route authorization and per-account rate limits
+(`ai.routes.js`), strict request validation (`ai.validation.js`), deterministic
+requirement extraction / grounding / response validation (`ai.service.js`),
+public package retrieval (`package-retrieval.service.js`), and the server-only
+Gemini client (`gemini.provider.js`, API key sent via `x-goog-api-key` header).
+Provider-specific payment initiation/callback endpoints that are not wired into
+`src/routes/index.js` remain outside the implemented API surface.

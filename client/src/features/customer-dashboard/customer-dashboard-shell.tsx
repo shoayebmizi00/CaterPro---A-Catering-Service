@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { authClient } from "@/lib/auth-client";
+import { NotificationBell } from "@/features/notifications/notification-bell";
 
 const navigation = [
   { href: "/dashboard/customer", label: "Overview", icon: LayoutDashboard },
@@ -190,7 +191,7 @@ export function CustomerDashboardShell({
           </div>
         </aside>
 
-        <div className="min-w-0">
+        <main id="main-content" className="min-w-0">
           <header className="border-border bg-card mb-6 flex min-h-16 items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 sm:px-5">
             <div className="flex min-w-0 items-center gap-3">
               <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
@@ -229,49 +230,52 @@ export function CustomerDashboardShell({
               </div>
             </div>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                aria-label={`Open profile menu for ${user.name}`}
-                className="focus-visible:ring-ring flex min-h-11 items-center gap-2 rounded-full outline-none focus-visible:ring-3"
-              >
-                <span className="hidden max-w-36 truncate text-right text-sm sm:block">
-                  {user.name}
-                </span>
-                <Avatar>
-                  {user.image && (
-                    <AvatarImage
-                      src={user.image}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                    />
-                  )}
-                  <AvatarFallback>{initials(user.name)}</AvatarFallback>
-                </Avatar>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-56">
-                <DropdownMenuLabel>
-                  <span className="block truncate">{user.name}</span>
-                  <span className="text-muted-foreground block truncate text-xs font-normal">
-                    {user.email}
+            <div className="flex items-center gap-1 sm:gap-2">
+              <NotificationBell audience="customer" />
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label={`Open profile menu for ${user.name}`}
+                  className="focus-visible:ring-ring flex min-h-11 items-center gap-2 rounded-full outline-none focus-visible:ring-3"
+                >
+                  <span className="hidden max-w-36 truncate text-right text-sm sm:block">
+                    {user.name}
                   </span>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  render={<Link href="/dashboard/customer/profile" />}
-                >
-                  <UserRound aria-hidden="true" />
-                  My profile
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={isSigningOut}
-                  onClick={signOut}
-                  variant="destructive"
-                >
-                  <LogOut aria-hidden="true" />
-                  {isSigningOut ? "Signing out…" : "Sign out"}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  <Avatar>
+                    {user.image && (
+                      <AvatarImage
+                        src={user.image}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                      />
+                    )}
+                    <AvatarFallback>{initials(user.name)}</AvatarFallback>
+                  </Avatar>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-56">
+                  <DropdownMenuLabel>
+                    <span className="block truncate">{user.name}</span>
+                    <span className="text-muted-foreground block truncate text-xs font-normal">
+                      {user.email}
+                    </span>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    render={<Link href="/dashboard/customer/profile" />}
+                  >
+                    <UserRound aria-hidden="true" />
+                    My profile
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={isSigningOut}
+                    onClick={signOut}
+                    variant="destructive"
+                  >
+                    <LogOut aria-hidden="true" />
+                    {isSigningOut ? "Signing out…" : "Sign out"}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </header>
 
           <nav aria-label="Breadcrumb" className="mb-6 text-sm">
@@ -291,7 +295,7 @@ export function CustomerDashboardShell({
             </ol>
           </nav>
           {children}
-        </div>
+        </main>
       </div>
     </div>
   );

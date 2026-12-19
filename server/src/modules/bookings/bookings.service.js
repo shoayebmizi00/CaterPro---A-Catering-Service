@@ -224,7 +224,42 @@ export async function createCustomerBooking(customerId, input) {
         "This package is no longer available for booking.",
       );
     }
-    return insertBooking(booking, session);
+    const created = await insertBooking(booking, session);
+    const bookingId = created.id;
+    const packageName =
+      created.packageSnapshot?.name ?? booking.packageSnapshot.name;
+
+    await createNotificationEvent(
+      {
+        userId: customerId,
+        type: "BOOKING_SUBMITTED",
+        title: "Booking request submitted",
+        message: `Your ${packageName} booking request was submitted and is awaiting manager review.`,
+        bookingId,
+      },
+      session,
+    );
+    await createNotificationEvent(
+      {
+        userId: booking.managerId,
+        type: "BOOKING_REQUEST_RECEIVED",
+        title: "New booking request",
+        message: `A new ${packageName} booking request needs your review.`,
+        bookingId,
+      },
+      session,
+    );
+    await createNotificationEvent(
+      {
+        recipientRole: "admin",
+        type: "BOOKING_REQUEST_RECEIVED",
+        title: "New booking request",
+        message: `A new ${packageName} booking request was submitted on the platform.`,
+        bookingId,
+      },
+      session,
+    );
+    return created;
   });
 }
 
@@ -241,22 +276,63 @@ export async function getCustomerBooking(customerId, bookingId) {
 }
 
 export async function cancelCustomerBooking(customerId, bookingId, reason) {
-  const result = await cancelPendingCustomerBooking(
-    customerId,
-    bookingId,
-    reason,
-  );
-  if (!result) {
-    throw new AppError(404, "BOOKING_NOT_FOUND", "The booking was not found.");
-  }
-  if (!result.cancelled) {
-    throw new AppError(
-      409,
-      "BOOKING_NOT_CANCELLABLE",
-      "Only Pending bookings can be cancelled.",
+  return withBookingTransaction(async (session) => {
+    const result = await cancelPendingCustomerBooking(
+      customerId,
+      bookingId,
+      reason,
+      session,
     );
-  }
-  return result.booking;
+    if (!result) {
+      throw new AppError(404, "BOOKING_NOT_FOUND", "The booking was not found.");
+    }
+    if (!result.cancelled) {
+      throw new AppError(
+        409,
+        "BOOKING_NOT_CANCELLABLE",
+        "Only Pending bookings can be cancelled.",
+      );
+    }
+
+    const packageName =
+      result.booking.packageSnapshot?.name ?? "catering";
+    const cancelledBookingId = String(result.booking.id ?? bookingId);
+    await createNotificationEvent(
+      {
+        userId: customerId,
+        type: "BOOKING_CANCELLED",
+        title: "Booking request cancelled",
+        message: `Your ${packageName} booking request was cancelled.`,
+        bookingId: cancelledBookingId,
+      },
+      session,
+    );
+
+    const managerId = result.managerId ?? result.booking.managerId;
+    if (managerId) {
+      await createNotificationEvent(
+        {
+          userId: String(managerId),
+          type: "BOOKING_CANCELLED",
+          title: "Customer cancelled a booking request",
+          message: `The customer cancelled the Pending ${packageName} booking request.`,
+          bookingId: cancelledBookingId,
+        },
+        session,
+      );
+    }
+    await createNotificationEvent(
+      {
+        recipientRole: "admin",
+        type: "BOOKING_CANCELLED",
+        title: "Booking request cancelled",
+        message: `A Pending ${packageName} booking request was cancelled by the customer.`,
+        bookingId: cancelledBookingId,
+      },
+      session,
+    );
+    return result.booking;
+  });
 }
 
 export async function searchManagerBookings(managerId, query) {

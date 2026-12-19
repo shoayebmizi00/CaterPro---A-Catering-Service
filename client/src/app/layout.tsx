@@ -6,7 +6,6 @@ import {
   Noto_Sans_Bengali,
 } from "next/font/google";
 import type { ReactNode } from "react";
-import { SiteFooter } from "@/components/layout/site-footer";
 import { publicSiteUrl } from "@/lib/site-config";
 import { Providers } from "./providers";
 import "./globals.css";
@@ -64,8 +63,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${dmSans.variable} ${dmSerif.variable} ${notoBengali.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
+        <a
+          href="#main-content"
+          className="bg-background text-foreground shadow-lifted focus:ring-ring sr-only rounded-xl px-4 py-3 text-sm font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:ring-3 focus:outline-none"
+        >
+          Skip to main content
+        </a>
         <Providers>{children}</Providers>
-        <SiteFooter />
       </body>
     </html>
   );

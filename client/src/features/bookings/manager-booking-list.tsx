@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { fetchManagerBookings, formatBdt } from "./api";
@@ -68,8 +69,8 @@ export function ManagerBookingList() {
         </p>
         <label className="flex items-center gap-3 text-sm">
           <span className="text-muted-foreground">Status</span>
-          <select
-            className="border-input bg-card h-11 min-w-44 rounded-xl border px-3 text-sm"
+          <NativeSelect
+            className="w-auto min-w-44"
             value={status}
             onChange={(event) => {
               setPage(1);
@@ -85,7 +86,7 @@ export function ManagerBookingList() {
             <option value="Completed">Completed</option>
             <option value="Rejected">Rejected</option>
             <option value="Cancelled">Cancelled</option>
-          </select>
+          </NativeSelect>
         </label>
       </div>
 

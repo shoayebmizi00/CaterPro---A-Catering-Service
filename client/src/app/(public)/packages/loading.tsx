@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function PackagesLoading() {
   return (
-    <main className="py-section flex-1">
+    <main id="main-content" className="py-section flex-1">
       <PageContainer className="space-y-8">
         <Skeleton className="h-12 w-3/4 max-w-xl" />
         <Skeleton className="h-24 w-full rounded-2xl" />

@@ -196,7 +196,7 @@ export function ManagerBookingDetail({ bookingId }: { bookingId: string }) {
                   <dt className="text-muted-foreground">
                     Special instructions
                   </dt>
-                  <dd className="mt-1 whitespace-pre-wrap font-medium">
+                  <dd className="mt-1 font-medium whitespace-pre-wrap">
                     {booking.specialInstructions}
                   </dd>
                 </div>
@@ -292,9 +292,7 @@ export function ManagerBookingDetail({ bookingId }: { bookingId: string }) {
               {booking.decision.decidedAt
                 ? formatDate(booking.decision.decidedAt)
                 : "at an unknown time"}
-              {booking.decision.reason
-                ? `: ${booking.decision.reason}`
-                : "."}
+              {booking.decision.reason ? `: ${booking.decision.reason}` : "."}
             </p>
           )}
           {booking.bookingStatus === "Pending" ? (

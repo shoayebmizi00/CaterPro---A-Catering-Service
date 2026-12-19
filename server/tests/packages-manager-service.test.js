@@ -4,10 +4,12 @@ import { AppError } from "../src/utils/app-error.js";
 
 const mocks = vi.hoisted(() => ({
   archiveManagerPackage: vi.fn(),
+  createNotificationEvent: vi.fn(),
   deletePackageImage: vi.fn(),
   findActivePackageCategory: vi.fn(),
   findManagerPackage: vi.fn(),
   findOwnedPackageAssets: vi.fn(),
+  findPackageForAdmin: vi.fn(),
   findPublishedPackageById: vi.fn(),
   findUnreferencedPackageAssets: vi.fn(),
   insertManagerPackage: vi.fn(),
@@ -15,7 +17,9 @@ const mocks = vi.hoisted(() => ({
   isCloudinaryConfigured: vi.fn(),
   listManagerPackages: vi.fn(),
   listPublishedPackages: vi.fn(),
+  recordAdminAudit: vi.fn(),
   removePackageAsset: vi.fn(),
+  updateAdminPackageStatus: vi.fn(),
   updateManagerPackage: vi.fn(),
   updateManagerPackageStatus: vi.fn(),
   uploadPackageImage: vi.fn(),
@@ -26,6 +30,7 @@ vi.mock("../src/modules/packages/packages.repository.js", () => ({
   findActivePackageCategory: mocks.findActivePackageCategory,
   findManagerPackage: mocks.findManagerPackage,
   findOwnedPackageAssets: mocks.findOwnedPackageAssets,
+  findPackageForAdmin: mocks.findPackageForAdmin,
   findPublishedPackageById: mocks.findPublishedPackageById,
   findUnreferencedPackageAssets: mocks.findUnreferencedPackageAssets,
   insertManagerPackage: mocks.insertManagerPackage,
@@ -33,8 +38,16 @@ vi.mock("../src/modules/packages/packages.repository.js", () => ({
   listManagerPackages: mocks.listManagerPackages,
   listPublishedPackages: mocks.listPublishedPackages,
   removePackageAsset: mocks.removePackageAsset,
+  updateAdminPackageStatus: mocks.updateAdminPackageStatus,
   updateManagerPackage: mocks.updateManagerPackage,
   updateManagerPackageStatus: mocks.updateManagerPackageStatus,
+}));
+
+vi.mock("../src/modules/admin/audit.repository.js", () => ({
+  recordAdminAudit: mocks.recordAdminAudit,
+}));
+vi.mock("../src/services/notifications.js", () => ({
+  createNotificationEvent: mocks.createNotificationEvent,
 }));
 
 vi.mock("../src/services/cloudinary.js", () => ({
@@ -47,6 +60,7 @@ const {
   createManagerPackage,
   editManagerPackage,
   getManagerPackage,
+  moderatePackageStatus,
   uploadManagerPackageImage,
 } = await import("../src/modules/packages/packages.service.js");
 
@@ -155,6 +169,72 @@ describe("manager package service", () => {
       }),
     ).rejects.toMatchObject({ code: "IMAGE_UPLOAD_FAILED" });
     expect(mocks.insertPackageAsset).not.toHaveBeenCalled();
+  });
+
+  it("notifies the owning manager when an admin moderates a package status", async () => {
+    const packageId = "66f000000000000000000003";
+    const managerId = "66f000000000000000000002";
+    mocks.findPackageForAdmin.mockResolvedValue({
+      id: packageId,
+      name: "Garden Feast",
+      publicationStatus: "published",
+      manager: { id: managerId },
+    });
+    mocks.updateAdminPackageStatus.mockResolvedValue({
+      id: packageId,
+      name: "Garden Feast",
+      publicationStatus: "archived",
+      updatedAt: "2026-12-19T10:00:00.000Z",
+      manager: { id: managerId },
+    });
+
+    const updated = await moderatePackageStatus(
+      packageId,
+      "archived",
+      "admin-one",
+    );
+
+    expect(updated.publicationStatus).toBe("archived");
+    expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: "admin-one",
+        action: "PACKAGE_MODERATION_CHANGED",
+        resourceType: "package",
+        resourceId: packageId,
+      }),
+    );
+    expect(mocks.createNotificationEvent).toHaveBeenCalledWith({
+      userId: managerId,
+      type: "PACKAGE_MODERATION",
+      title: "Package status updated",
+      message: expect.stringContaining("archived"),
+      relatedResource: { type: "package", id: packageId },
+      dedupeKey: `PACKAGE_MODERATION:${packageId}:archived:2026-12-19T10:00:00.000Z`,
+    });
+  });
+
+  it("still returns the moderation result if its notification cannot be persisted", async () => {
+    mocks.findPackageForAdmin.mockResolvedValue({
+      id: "66f000000000000000000003",
+      name: "Garden Feast",
+      publicationStatus: "published",
+      manager: { id: "66f000000000000000000002" },
+    });
+    mocks.updateAdminPackageStatus.mockResolvedValue({
+      id: "66f000000000000000000003",
+      publicationStatus: "draft",
+      updatedAt: "2026-12-19T10:00:00.000Z",
+    });
+    mocks.createNotificationEvent.mockRejectedValue(new Error("DB unavailable"));
+
+    await expect(
+      moderatePackageStatus(
+        "66f000000000000000000003",
+        "draft",
+        "admin-one",
+      ),
+    ).resolves.toMatchObject({ publicationStatus: "draft" });
+    expect(mocks.createNotificationEvent).toHaveBeenCalledOnce();
   });
 
   it("records the authenticated owner and Cloudinary metadata after upload", async () => {

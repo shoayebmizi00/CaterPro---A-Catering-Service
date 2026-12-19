@@ -44,7 +44,7 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <main className="flex-1">
+    <main id="main-content" className="flex-1">
       <section className="bg-brand-forest text-primary-foreground py-section">
         <PageContainer>
           <Reveal className="max-w-3xl">

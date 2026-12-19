@@ -214,20 +214,26 @@ Limit behavior must use a safe user-facing response and centralized logging.
 
 ## 14. AI security
 
-- Gemini key remains server-only.
-- authenticated private prompts require authorization.
-- public prompts are prompt-length-limited and rate-limited.
-- user input is escaped/constrained.
-- AI receives only public or authorized context.
-- AI cannot call internal functions or mutate state.
-- provider responses are advisory and revalidated.
+- Gemini key remains server-only and is sent in the `x-goog-api-key` header, never in a URL query string; provider HTTP bodies and keys are never returned or logged.
+- `POST /api/v1/ai/recommendations` is restricted to active authenticated Customers (`requireAuth` + `requireRole("customer")`); anonymous callers receive 401 and Manager/Admin accounts receive 403.
+- Requests are rate limited per authenticated account (not per shared IP) on a short burst window and a daily usage quota before any Gemini call.
+- Message, context, and history use strict Zod schemas with bounded lengths/counts and allowlisted context fields; unexpected fields and role/ID overrides are rejected.
+- Prompt-injection patterns in the message, context, or history are rejected with `PROMPT_INJECTION_REJECTED` before retrieval or provider calls.
+- AI receives only sanitized, public published package data (published, active, active category, active Manager) plus the customer request, bounded safe history (last 6 entries, control characters stripped, length-capped), and server-computed request requirements. No credentials, payment data, emails, user IDs, or other customer records are sent.
+- AI cannot call internal functions, access MongoDB, or mutate state; it has no tools and no booking/payment capability.
+- Provider responses are advisory and revalidated: strict JSON schema, package IDs must exist in the retrieved shortlist (any fabricated or unretrieved ID rejects the response with 502 `AI_RESPONSE_REJECTED`), and suggested menu item names are filtered to exact menu names belonging to that package.
+- Package names, prices, totals, guest ranges, categories, descriptions, images, and exclusion reasons returned to the client are reconstructed server-side from MongoDB records.
+- Provider failures, timeouts, blocked prompts, and unusable responses map to a safe 502 `AI_PROVIDER_UNAVAILABLE` without leaking provider details.
 
 ## 15. Notification security
 
-- recipients derive from persisted ownership.
-- payloads contain no secrets or unrelated customer data.
-- delivery failures do not mutate domain state.
-- retry jobs use unique notification IDs.
+- recipients are derived from the authenticated user and server-side event ownership; clients never supply recipient IDs.
+- every list, count, mark-read, read-all, and delete query includes `userId` from the verified session/JWT, so another user's notification cannot be read, mutated, or deleted (missing and foreign IDs both return `404 NOTIFICATION_NOT_FOUND`).
+- payloads contain only resource-safe titles, messages, and `{ type, id }` references; no secrets, payment credentials, or unrelated customer data.
+- notification queries and writes are scoped by active roles; admin broadcasts resolve only active Admin accounts.
+- booking workflow notifications are inserted with the domain change in the same MongoDB transaction; administrative/audit notification failures are logged and never reverse committed state or expose failure details to clients.
+- duplicate prevention uses deterministic `dedupeKey` values plus a partial unique index on `{ userId, dedupeKey }`; retries and concurrent inserts recover the existing record instead of creating duplicates.
+- no email/SMS/push provider is configured; email delivery is intentionally deferred until an approved provider and secure sender credentials exist. No invented credentials are stored or used.
 
 ## 16. Data and logging security
 

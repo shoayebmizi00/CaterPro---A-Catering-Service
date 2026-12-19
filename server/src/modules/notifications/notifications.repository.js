@@ -13,16 +13,25 @@ function serializeNotification(notification) {
           id: String(notification.relatedResource.id),
         }
       : null,
-    isRead: notification.isRead,
+    isRead: notification.isRead === true,
     readAt: notification.readAt?.toISOString?.() ?? null,
     createdAt: notification.createdAt?.toISOString?.() ?? null,
   };
 }
 
+function isReadFilter(value) {
+  if (value === undefined || value === null) return undefined;
+  if (value === true || value === "true") return true;
+  if (value === false || value === "false") return false;
+  return undefined;
+}
+
 export async function listUserNotifications(userId, query) {
   const filter = { userId };
-  if (query.isRead !== undefined) filter.isRead = query.isRead === "true";
+  const isRead = isReadFilter(query.isRead);
+  if (isRead !== undefined) filter.isRead = isRead;
   if (query.type) filter.type = query.type;
+  if (query.resourceType) filter["relatedResource.type"] = query.resourceType;
 
   const notifications = getCollection("notifications");
   const [documents, total, unreadCount] = await Promise.all([
@@ -49,14 +58,23 @@ export async function listUserNotifications(userId, query) {
   };
 }
 
+export async function countUnreadUserNotifications(userId) {
+  const unreadCount = await getCollection("notifications").countDocuments({
+    userId,
+    isRead: false,
+  });
+  return { unreadCount };
+}
+
 export async function markUserNotificationRead(userId, notificationId) {
+  const now = new Date();
   const notification = await getCollection("notifications").findOneAndUpdate(
     {
       _id: toObjectId(notificationId, "notificationId"),
       userId,
     },
     {
-      $set: { isRead: true, readAt: new Date(), updatedAt: new Date() },
+      $set: { isRead: true, readAt: now, updatedAt: now },
     },
     { returnDocument: "after" },
   );
@@ -64,9 +82,18 @@ export async function markUserNotificationRead(userId, notificationId) {
 }
 
 export async function markAllUserNotificationsRead(userId) {
+  const now = new Date();
   const result = await getCollection("notifications").updateMany(
     { userId, isRead: false },
-    { $set: { isRead: true, readAt: new Date(), updatedAt: new Date() } },
+    { $set: { isRead: true, readAt: now, updatedAt: now } },
   );
   return { modifiedCount: result.modifiedCount };
+}
+
+export async function deleteUserNotification(userId, notificationId) {
+  const notification = await getCollection("notifications").findOneAndDelete({
+    _id: toObjectId(notificationId, "notificationId"),
+    userId,
+  });
+  return notification ? serializeNotification(notification) : null;
 }

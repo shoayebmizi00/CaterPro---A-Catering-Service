@@ -1,10 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowUpRight, RotateCcw, Sparkles, UserRound } from "lucide-react";
+import {
+  ArrowUpRight,
+  MessageSquarePlus,
+  RotateCcw,
+  Sparkles,
+  UserRound,
+} from "lucide-react";
 import { toast } from "sonner";
 import { SectionHeader } from "@/components/layout/containers";
 import { Badge } from "@/components/ui/badge";
@@ -14,8 +20,11 @@ import { formatBdt } from "@/features/bookings/api";
 import { cn } from "@/lib/utils";
 import {
   askCaterProAssistant,
+  type AiAssistantContext,
+  type AiExcludedPackage,
   type AiRecommendation,
   type AiRecommendationResponse,
+  type AiRequirements,
 } from "./api";
 
 type ChatMessage =
@@ -24,29 +33,145 @@ type ChatMessage =
       role: "assistant";
       content: string;
       recommendations?: AiRecommendation[];
+      excludedPackages?: AiExcludedPackage[];
       missingRequirements?: string[];
     };
+
+type AskPayload = Parameters<typeof askCaterProAssistant>[0];
+
+const STORAGE_KEY = "caterpro-assistant-session-v1";
+const MAX_STORED_MESSAGES = 30;
+
+const INTRO_MESSAGE: ChatMessage = {
+  role: "assistant",
+  content:
+    "Tell me about your event, guest count, budget, and menu preferences. I’ll compare only published CaterPro packages and verify the prices before suggesting options.",
+};
 
 const suggestedPrompts = [
   "A birthday party for 80 guests with a 40,000 BDT budget",
   "A wedding reception for 150 guests with vegetarian menu preferences",
   "A corporate lunch for 60 guests and a 1,500 BDT per-person budget",
-  "Compare packages for an anniversary dinner for 40 guests",
+  "Compare wedding packages for 40 guests under 30,000 BDT",
 ];
+
+const requirementLabels: Record<string, string> = {
+  eventType: "Event type",
+  guestCount: "Guest count",
+  budget: "Budget",
+};
+
+function toRememberedRequirements(
+  requirements: AiRequirements | undefined,
+): AiAssistantContext | null {
+  if (!requirements) return null;
+  const remembered: AiAssistantContext = {};
+  if (requirements.eventType) remembered.eventType = requirements.eventType;
+  if (requirements.guestCount) remembered.guestCount = requirements.guestCount;
+  if (requirements.budget) remembered.budget = requirements.budget;
+  else if (requirements.budgetPerPerson) {
+    remembered.budgetPerPerson = requirements.budgetPerPerson;
+  }
+  if (requirements.preferences?.length) {
+    remembered.preferences = requirements.preferences.slice(0, 20);
+  }
+  if (requirements.menuPreferences?.length) {
+    remembered.menuPreferences = requirements.menuPreferences.slice(0, 20);
+  }
+  return Object.keys(remembered).length > 0 ? remembered : null;
+}
+
+function isStoredMessage(value: unknown): value is ChatMessage {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as { role?: unknown; content?: unknown };
+  return (
+    (candidate.role === "user" || candidate.role === "assistant") &&
+    typeof candidate.content === "string" &&
+    candidate.content.trim().length > 0
+  );
+}
+
+function readSavedSession(): {
+  messages: ChatMessage[];
+  remembered: AiAssistantContext | null;
+} | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    const { messages, requirements } = parsed as {
+      messages?: unknown;
+      requirements?: unknown;
+    };
+    const restoredMessages = Array.isArray(messages)
+      ? messages.filter(isStoredMessage).slice(-MAX_STORED_MESSAGES)
+      : [];
+    const restoredRequirements =
+      requirements &&
+      typeof requirements === "object" &&
+      !Array.isArray(requirements)
+        ? (requirements as AiAssistantContext)
+        : null;
+    if (restoredMessages.length === 0 && !restoredRequirements) return null;
+    return {
+      messages:
+        restoredMessages.length > 0 ? restoredMessages : [INTRO_MESSAGE],
+      remembered: restoredRequirements,
+    };
+  } catch {
+    return null;
+  }
+}
 
 export function CaterProAssistant() {
   const reduceMotion = useReducedMotion();
   const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: "assistant",
-      content:
-        "Tell me about your event, guest count, budget, and menu preferences. I’ll compare only published CaterPro packages and verify the prices before suggesting options.",
-    },
-  ]);
-  const [lastRequest, setLastRequest] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([INTRO_MESSAGE]);
+  const [remembered, setRemembered] = useState<AiAssistantContext | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const [lastPayload, setLastPayload] = useState<AskPayload | null>(null);
   const chatEnd = useRef<HTMLDivElement>(null);
+
+  // Restore the active browser-tab session (cleared when the tab closes).
+  // Deferred a tick so server-rendered markup hydrates before session data loads.
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      const saved = readSavedSession();
+      if (saved) {
+        setMessages(saved.messages);
+        setRemembered(saved.remembered);
+      }
+      setSessionReady(true);
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, []);
+
+  useEffect(() => {
+    if (!sessionReady) return;
+    try {
+      window.sessionStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          messages: messages.slice(-MAX_STORED_MESSAGES),
+          requirements: remembered,
+        }),
+      );
+    } catch {
+      // Storage may be disabled or full; the chat still works in memory.
+    }
+  }, [messages, remembered, sessionReady]);
+
+  const scrollToEnd = () => {
+    window.requestAnimationFrame(() =>
+      chatEnd.current?.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "nearest",
+      }),
+    );
+  };
 
   const mutation = useMutation({
     mutationFn: askCaterProAssistant,
@@ -57,16 +182,14 @@ export function CaterProAssistant() {
           role: "assistant",
           content: result.answer,
           recommendations: result.recommendations,
+          excludedPackages: result.excludedPackages ?? [],
           missingRequirements: result.missingRequirements,
         },
       ]);
+      setRemembered(toRememberedRequirements(result.requirements));
       setAnnouncement("CaterPro Assistant responded.");
-      setLastRequest(null);
-      window.requestAnimationFrame(() =>
-        chatEnd.current?.scrollIntoView({
-          behavior: reduceMotion ? "auto" : "smooth",
-        }),
-      );
+      setLastPayload(null);
+      scrollToEnd();
     },
     onError: (error) => {
       toast.error(error.message);
@@ -74,32 +197,56 @@ export function CaterProAssistant() {
     },
   });
 
-  async function sendMessage(value: string) {
+  function sendMessage(value: string) {
     const trimmed = value.trim();
     if (!trimmed || mutation.isPending) return;
 
-    setLastRequest(trimmed);
-    setMessages((current) => [...current, { role: "user", content: trimmed }]);
-    setMessage("");
-    setAnnouncement("CaterPro Assistant is preparing recommendations.");
-
     const history = messages
-      .filter(
-        (item): item is ChatMessage =>
-          item.role === "user" || item.role === "assistant",
-      )
       .slice(-6)
       .map((item) => ({
         role: item.role,
-        content: item.content,
-      }));
+        // Server validation caps history entries at 1000 characters.
+        content: item.content.slice(0, 1000),
+      }))
+      .filter((item) => item.content.trim().length > 0);
 
-    mutation.mutate({ message: trimmed, history });
+    const payload: AskPayload = {
+      message: trimmed,
+      ...(remembered ? { context: remembered } : {}),
+      history,
+    };
+
+    setLastPayload(payload);
+    setMessages((current) => [...current, { role: "user", content: trimmed }]);
+    setMessage("");
+    setAnnouncement("CaterPro Assistant is preparing recommendations.");
+    mutation.mutate(payload);
+    scrollToEnd();
+  }
+
+  function retryLastRequest() {
+    if (!lastPayload || mutation.isPending) return;
+    setAnnouncement("Retrying CaterPro Assistant request.");
+    mutation.mutate(lastPayload);
+  }
+
+  function startNewConversation() {
+    setMessages([INTRO_MESSAGE]);
+    setRemembered(null);
+    setMessage("");
+    setAnnouncement("Started a new conversation.");
+    setLastPayload(null);
+    mutation.reset();
+    try {
+      window.sessionStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore unavailable session storage.
+    }
   }
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void sendMessage(message);
+    sendMessage(message);
   }
 
   return (
@@ -109,10 +256,22 @@ export function CaterProAssistant() {
         title="Catering Assistant"
         description="Get grounded package recommendations from published menus and verified package prices."
         action={
-          <Badge variant="secondary">
-            <Sparkles aria-hidden="true" />
-            Verified package data
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">
+              <Sparkles aria-hidden="true" />
+              Verified package data
+            </Badge>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={startNewConversation}
+              disabled={mutation.isPending}
+            >
+              <MessageSquarePlus aria-hidden="true" />
+              New conversation
+            </Button>
+          </div>
         }
       />
 
@@ -141,20 +300,19 @@ export function CaterProAssistant() {
                   )}
                 >
                   {chatMessage.role === "assistant" ? (
-                    <div className="max-w-[44rem]">
+                    <div className="max-w-[44rem] min-w-0">
                       <div className="bg-brand-forest-soft text-foreground rounded-2xl rounded-tl-md px-4 py-3 text-sm leading-6 sm:px-5">
                         {chatMessage.content}
                       </div>
                       {chatMessage.missingRequirements &&
                         chatMessage.missingRequirements.length > 0 && (
-                          <div className="mt-3 flex flex-wrap gap-2">
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <span className="text-muted-foreground text-xs">
+                              Still needed:
+                            </span>
                             {chatMessage.missingRequirements.map((field) => (
                               <Badge key={field} variant="outline">
-                                {field === "eventType"
-                                  ? "Event type"
-                                  : field === "guestCount"
-                                    ? "Guest count"
-                                    : "Budget"}
+                                {requirementLabels[field] ?? field}
                               </Badge>
                             ))}
                           </div>
@@ -170,6 +328,24 @@ export function CaterProAssistant() {
                                 />
                               ),
                             )}
+                          </div>
+                        )}
+                      {chatMessage.excludedPackages &&
+                        chatMessage.excludedPackages.length > 0 && (
+                          <div className="border-border bg-muted/30 mt-3 rounded-xl border p-3.5">
+                            <p className="text-xs font-semibold">
+                              Not a fit for this request
+                            </p>
+                            <ul className="mt-2 space-y-1.5">
+                              {chatMessage.excludedPackages.map((entry) => (
+                                <li
+                                  key={entry.packageId}
+                                  className="text-muted-foreground text-xs leading-5"
+                                >
+                                  {entry.reason}
+                                </li>
+                              ))}
+                            </ul>
                           </div>
                         )}
                     </div>
@@ -203,8 +379,11 @@ export function CaterProAssistant() {
           </div>
 
           <form onSubmit={submit} className="border-border border-t p-3 sm:p-4">
-            {mutation.isError && lastRequest && (
-              <div className="border-destructive/20 bg-destructive/5 mb-3 flex items-center justify-between gap-3 rounded-xl border px-3 py-2">
+            {mutation.isError && lastPayload && (
+              <div
+                className="border-destructive/20 bg-destructive/5 mb-3 flex items-center justify-between gap-3 rounded-xl border px-3 py-2"
+                role="alert"
+              >
                 <p className="text-destructive text-xs">
                   {mutation.error.message}
                 </p>
@@ -212,7 +391,7 @@ export function CaterProAssistant() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() => void sendMessage(lastRequest)}
+                  onClick={retryLastRequest}
                   disabled={mutation.isPending}
                 >
                   <RotateCcw aria-hidden="true" />
@@ -231,10 +410,11 @@ export function CaterProAssistant() {
                 placeholder="Describe your event, guests, budget and preferences…"
                 className="max-h-36 min-h-14 resize-none"
                 maxLength={2000}
+                disabled={mutation.isPending}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();
-                    void sendMessage(message);
+                    sendMessage(message);
                   }
                 }}
               />
@@ -248,6 +428,10 @@ export function CaterProAssistant() {
                 <ArrowUpRight aria-hidden="true" />
               </Button>
             </div>
+            <p className="text-muted-foreground mt-2 text-xs">
+              {message.length}/2000 · Press Enter to send, Shift + Enter for a
+              new line. No booking or payment is created here.
+            </p>
           </form>
         </div>
 
@@ -265,7 +449,7 @@ export function CaterProAssistant() {
                 <button
                   key={prompt}
                   type="button"
-                  onClick={() => void sendMessage(prompt)}
+                  onClick={() => sendMessage(prompt)}
                   disabled={mutation.isPending}
                   className="border-border hover:bg-muted min-h-11 rounded-xl border px-3 py-2 text-left text-xs leading-5 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -274,6 +458,49 @@ export function CaterProAssistant() {
               ))}
             </div>
           </section>
+
+          <section className="border-border bg-card rounded-2xl border p-5">
+            <h2 className="font-medium">Session memory</h2>
+            {remembered ? (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {remembered.eventType && (
+                  <Badge variant="secondary">{remembered.eventType}</Badge>
+                )}
+                {remembered.guestCount && (
+                  <Badge variant="secondary">
+                    {remembered.guestCount} guests
+                  </Badge>
+                )}
+                {remembered.budget ? (
+                  <Badge variant="secondary">
+                    {formatBdt(remembered.budget)} total
+                  </Badge>
+                ) : (
+                  remembered.budgetPerPerson && (
+                    <Badge variant="secondary">
+                      {formatBdt(remembered.budgetPerPerson)} / guest
+                    </Badge>
+                  )
+                )}
+                {remembered.preferences?.map((item) => (
+                  <Badge key={item} variant="outline">
+                    {item}
+                  </Badge>
+                ))}
+                {remembered.menuPreferences?.map((item) => (
+                  <Badge key={item} variant="outline">
+                    {item}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground mt-2 text-xs leading-5">
+                Share an event type, guest count, and budget. I’ll remember them
+                for this browser-tab session.
+              </p>
+            )}
+          </section>
+
           <section className="border-brand-gold/30 bg-brand-gold/10 rounded-2xl border p-5">
             <h2 className="font-medium">How recommendations work</h2>
             <p className="text-muted-foreground mt-2 text-xs leading-5">
@@ -294,13 +521,15 @@ function RecommendationCard({
   recommendation: AiRecommendation;
 }) {
   return (
-    <article className="border-border bg-card rounded-2xl border p-4">
+    <article className="border-border bg-card flex flex-col rounded-2xl border p-4">
       {recommendation.images[0] && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={recommendation.images[0]}
           alt={`${recommendation.name} catering package`}
           className="mb-4 aspect-[16/10] w-full rounded-xl object-cover"
+          loading="lazy"
+          decoding="async"
         />
       )}
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -319,9 +548,16 @@ function RecommendationCard({
       </p>
       {recommendation.estimatedTotal && (
         <p className="text-muted-foreground mt-1 text-xs">
-          Estimated: {formatBdt(recommendation.estimatedTotal)}
+          Estimated total: {formatBdt(recommendation.estimatedTotal)}
         </p>
       )}
+      <p className="text-muted-foreground mt-1 text-xs">
+        {recommendation.minimumGuestCount}
+        {recommendation.maxGuestCount
+          ? `–${recommendation.maxGuestCount}`
+          : "+"}{" "}
+        guests
+      </p>
       <p className="mt-3 text-xs leading-5">{recommendation.reason}</p>
       {!recommendation.fitsGuestMinimum && (
         <p className="text-destructive mt-2 text-xs">
@@ -329,12 +565,17 @@ function RecommendationCard({
         </p>
       )}
       {recommendation.suggestedMenuItems.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {recommendation.suggestedMenuItems.map((item) => (
-            <Badge key={item} variant="outline">
-              {item}
-            </Badge>
-          ))}
+        <div className="mt-3">
+          <p className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
+            Suggested menu combination
+          </p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {recommendation.suggestedMenuItems.map((item) => (
+              <Badge key={item} variant="outline">
+                {item}
+              </Badge>
+            ))}
+          </div>
         </div>
       )}
       <Link

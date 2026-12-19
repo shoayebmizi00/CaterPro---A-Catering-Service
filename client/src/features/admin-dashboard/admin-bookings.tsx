@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatBdt } from "@/features/bookings/api";
@@ -125,8 +126,7 @@ export function AdminBookings() {
         </div>
         <label className="flex items-center gap-3 text-sm">
           <span className="text-muted-foreground">Manager</span>
-          <select
-            className="border-input bg-card h-11 w-full min-w-0 rounded-xl border px-3 text-sm"
+          <NativeSelect
             value={managerId}
             onChange={(event) => {
               setPage(1);
@@ -140,12 +140,11 @@ export function AdminBookings() {
                 {manager.businessProfile?.name || manager.name}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="flex items-center gap-3 text-sm">
           <span className="text-muted-foreground">Booking</span>
-          <select
-            className="border-input bg-card h-11 w-full min-w-0 rounded-xl border px-3 text-sm"
+          <NativeSelect
             value={bookingStatus}
             onChange={(event) => {
               setPage(1);
@@ -159,12 +158,11 @@ export function AdminBookings() {
                 {status}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="flex items-center gap-3 text-sm">
           <span className="text-muted-foreground">Payment</span>
-          <select
-            className="border-input bg-card h-11 w-full min-w-0 rounded-xl border px-3 text-sm"
+          <NativeSelect
             value={paymentStatus}
             onChange={(event) => {
               setPage(1);
@@ -175,14 +173,14 @@ export function AdminBookings() {
             <option value="all">All payments</option>
             <option value="Paid">Paid</option>
             <option value="Unpaid">Unpaid</option>
-          </select>
+          </NativeSelect>
         </label>
         <label className="flex items-center gap-3 text-sm">
           <span className="text-muted-foreground">Event from</span>
           <Input
             type="date"
             value={eventDateFrom}
-            aria-label="Event date from"
+            aria-label="Event from date"
             onChange={(event) => {
               setPage(1);
               setEventDateFrom(event.target.value);
@@ -194,7 +192,7 @@ export function AdminBookings() {
           <Input
             type="date"
             value={eventDateTo}
-            aria-label="Event date to"
+            aria-label="Event to date"
             onChange={(event) => {
               setPage(1);
               setEventDateTo(event.target.value);
@@ -247,7 +245,12 @@ export function AdminBookings() {
       ) : (
         <>
           <div className="border-border bg-card overflow-hidden rounded-2xl border">
-            <div className="overflow-x-auto">
+            <div
+              role="region"
+              aria-label="All bookings table"
+              tabIndex={0}
+              className="focus-visible:ring-ring overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-inset"
+            >
               <table className="w-full min-w-[960px] text-left text-sm">
                 <thead className="bg-muted/70 text-muted-foreground">
                   <tr>

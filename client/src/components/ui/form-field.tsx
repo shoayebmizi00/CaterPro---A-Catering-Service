@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, cloneElement, isValidElement, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export function FormField({
@@ -18,13 +18,38 @@ export function FormField({
 }) {
   const descriptionId = description ? `${id}-description` : undefined;
   const errorId = error ? `${id}-error` : undefined;
+  const fieldDescriptionIds = [descriptionId, errorId].filter(
+    (value): value is string => Boolean(value),
+  );
+
+  const controls = Children.map(children, (child) => {
+    if (
+      !isValidElement<{
+        id?: string;
+        "aria-describedby"?: string;
+      }>(child) ||
+      child.props.id !== id
+    ) {
+      return child;
+    }
+
+    const existingDescription =
+      child.props["aria-describedby"]?.split(/\s+/).filter(Boolean) ?? [];
+    const describedBy = Array.from(
+      new Set([...existingDescription, ...fieldDescriptionIds]),
+    ).join(" ");
+
+    return cloneElement(child, {
+      "aria-describedby": describedBy || undefined,
+    });
+  });
 
   return (
     <div className={cn("space-y-2", className)}>
       <label className="text-sm font-medium" htmlFor={id}>
         {label}
       </label>
-      {children}
+      {controls}
       {description && (
         <p
           id={descriptionId}

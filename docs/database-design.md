@@ -567,10 +567,11 @@ Example:
 | ----------------- | --------------- | --------------------- |
 | `_id`             | ObjectId        | Notification ID       |
 | `userId`          | string          | BetterAuth user ID    |
-| `type`            | string          | Event type enum       |
+| `type`            | string          | Notification event type (server allowlist) |
 | `title`           | string          | Notification title    |
 | `message`         | string          | Resource-safe message |
-| `relatedResource` | embedded object | Type and ID           |
+| `relatedResource` | embedded object | `{ type, id }` where type is `booking`, `payment`, `package`, `category`, or `user`; ObjectId for booking/payment/package/category resources |
+| `dedupeKey`       | string          | Deterministic idempotency key (`TYPE:resourceType:resourceId` by default); unique per `userId` via partial index |
 | `isRead`          | bool            | Default false         |
 | `readAt`          | Date or null    | Set on read           |
 | `createdAt`       | Date            | Set once              |
@@ -589,6 +590,7 @@ Example:
     type: "booking",
     id: ObjectId("66f000000000000000000201")
   },
+  dedupeKey: "BOOKING_ACCEPTED:booking:66f000000000000000000201",
   isRead: false,
   readAt: null,
   createdAt: ISODate("2026-11-16T12:00:00Z"),
@@ -596,10 +598,15 @@ Example:
 }
 ```
 
-Booking workflow notifications use the event types `BOOKING_ACCEPTED`,
-`BOOKING_REJECTED`, `EVENT_PREPARATION`, `EVENT_IN_PROGRESS`, and
-`EVENT_COMPLETED`. They are inserted transactionally with the corresponding
-booking transition.
+The implemented notification types are `BOOKING_SUBMITTED`,
+`BOOKING_REQUEST_RECEIVED`, `BOOKING_ACCEPTED`, `BOOKING_REJECTED`,
+`BOOKING_CANCELLED`, `EVENT_PREPARATION`, `EVENT_IN_PROGRESS`,
+`EVENT_COMPLETED`, `PAYMENT_SUCCESSFUL`, `PAYMENT_FAILED`, `PAYMENT_RECEIVED`,
+`BOOKING_ISSUE_REPORTED`, `PAYMENT_ISSUE_REPORTED`, `ACCOUNT_CREATED`,
+`ACCOUNT_ROLE_CHANGED`, `ACCOUNT_STATUS_CHANGED`, and `PACKAGE_MODERATION`.
+Booking workflow notifications are inserted transactionally with the
+corresponding booking transition; other triggers and deduplication behavior are
+listed in `docs/notifications.md`.
 
 ## 14. `contact_messages`
 

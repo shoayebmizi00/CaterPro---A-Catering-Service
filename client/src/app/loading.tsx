@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
   return (
-    <main className="flex flex-1 items-center py-16">
+    <main id="main-content" className="flex flex-1 items-center py-16">
       <PageContainer>
         <div className="max-w-reading space-y-4" role="status">
           <span className="sr-only">Loading CaterPro</span>

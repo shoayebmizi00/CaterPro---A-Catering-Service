@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { fileTypeFromBuffer } from "file-type";
 import { Decimal128 } from "mongodb";
 import { env } from "../../config/env.js";
+import { logger } from "../../config/logger.js";
 import { AppError } from "../../utils/app-error.js";
+import { createNotificationEvent } from "../../services/notifications.js";
 import { recordAdminAudit } from "../admin/audit.repository.js";
 import { toObjectId } from "../../utils/object-id.js";
 import {
@@ -288,6 +290,25 @@ export async function moderatePackageStatus(packageId, status, actorId) {
       status,
     },
   });
+
+  const managerId = packageDocument.manager?.id;
+  if (managerId) {
+    try {
+      await createNotificationEvent({
+        userId: String(managerId),
+        type: "PACKAGE_MODERATION",
+        title: "Package status updated",
+        message: `An administrator changed your ${packageDocument.name} package status to ${status}.`,
+        relatedResource: { type: "package", id: String(updated.id ?? packageId) },
+        dedupeKey: `PACKAGE_MODERATION:${packageId}:${status}:${updated.updatedAt ?? Date.now()}`,
+      });
+    } catch (error) {
+      logger.warn(
+        { error, packageId },
+        "Package moderation notification could not be persisted",
+      );
+    }
+  }
   return updated;
 }
 

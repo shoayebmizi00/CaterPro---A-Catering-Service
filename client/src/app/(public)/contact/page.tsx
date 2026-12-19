@@ -30,7 +30,7 @@ function ContactFormFallback() {
 
 export default function ContactPage() {
   return (
-    <main className="py-section flex-1">
+    <main id="main-content" className="py-section flex-1">
       <PageContainer>
         <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
           <div className="max-w-md">

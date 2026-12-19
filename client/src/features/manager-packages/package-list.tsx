@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { SectionHeader } from "@/components/layout/containers";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -100,8 +101,7 @@ export function PackageList() {
           placeholder="Search your packages"
           aria-label="Search your packages"
         />
-        <select
-          className="border-input bg-card h-11 rounded-xl border px-3.5 text-sm"
+        <NativeSelect
           value={status}
           onChange={(event) => setStatus(event.target.value)}
           aria-label="Filter packages by status"
@@ -110,7 +110,7 @@ export function PackageList() {
           <option value="draft">Draft</option>
           <option value="published">Published</option>
           <option value="archived">Archived</option>
-        </select>
+        </NativeSelect>
       </div>
 
       {packagesQuery.isLoading ? (

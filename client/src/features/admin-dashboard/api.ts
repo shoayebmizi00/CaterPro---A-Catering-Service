@@ -3,10 +3,7 @@ import {
   authenticatedApiRequest,
   type ApiSuccessEnvelope,
 } from "@/lib/api-client";
-import type {
-  CustomerNotification,
-  CustomerProfile,
-} from "@/features/customer-dashboard/api";
+import type { CustomerProfile } from "@/features/customer-dashboard/api";
 import type { ManagerMenuItem } from "@/features/manager-packages/api";
 
 export interface AdminActivity {
@@ -458,35 +455,6 @@ export function recordAdminPaymentInvestigation(
     `/admin/transactions/${encodeURIComponent(paymentId)}/investigations`,
     { method: "POST", body: JSON.stringify({ reason }) },
   );
-}
-
-export function fetchAdminNotifications(query: {
-  page: number;
-  isRead?: string;
-  signal?: AbortSignal;
-}): Promise<ApiSuccessEnvelope<CustomerNotification[]>> {
-  const search = queryString({
-    page: String(query.page),
-    limit: "10",
-    isRead: query.isRead === "all" ? undefined : query.isRead,
-  });
-  return authenticatedApiRequest(`/notifications?${search}`, {
-    signal: query.signal,
-  });
-}
-
-export function markAdminNotificationRead(notificationId: string) {
-  return apiRequest<CustomerNotification>(
-    `/notifications/${encodeURIComponent(notificationId)}/read`,
-    { method: "PATCH" },
-  );
-}
-
-export function markAllAdminNotificationsRead() {
-  return apiRequest<{ modifiedCount: number }>("/notifications/read-all", {
-    method: "POST",
-    body: JSON.stringify({}),
-  });
 }
 
 export function fetchAdminProfile(signal?: AbortSignal) {

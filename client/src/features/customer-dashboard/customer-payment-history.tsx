@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { NativeSelect } from "@/components/ui/native-select";
 import { formatBdt } from "@/features/bookings/api";
 import { fetchCustomerPayments } from "./api";
 
@@ -64,8 +65,8 @@ export function CustomerPaymentHistory() {
         </p>
         <label className="flex items-center gap-3 text-sm">
           <span className="text-muted-foreground">Status</span>
-          <select
-            className="border-input bg-card h-11 min-w-48 rounded-xl border px-3 text-sm"
+          <NativeSelect
+            className="w-auto min-w-48"
             value={status}
             onChange={(event) => {
               setPage(1);
@@ -80,7 +81,7 @@ export function CustomerPaymentHistory() {
             <option value="Failed">Failed</option>
             <option value="Cancelled">Cancelled</option>
             <option value="Expired">Expired</option>
-          </select>
+          </NativeSelect>
         </label>
       </div>
 

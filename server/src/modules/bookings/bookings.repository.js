@@ -233,9 +233,12 @@ export async function cancelPendingCustomerBooking(
   customerId,
   bookingId,
   reason,
+  session,
 ) {
   const bookings = getCollection("bookings");
   const now = new Date();
+  const updateOptions = { returnDocument: "after" };
+  if (session) updateOptions.session = session;
   const updated = await bookings.findOneAndUpdate(
     {
       _id: toObjectId(bookingId, "id"),
@@ -252,19 +255,40 @@ export async function cancelPendingCustomerBooking(
         },
         updatedAt: now,
       },
+      $push: {
+        statusHistory: {
+          from: "Pending",
+          to: "Cancelled",
+          actorRole: "customer",
+          changedByUserId: customerId,
+          reason: reason ?? null,
+          changedAt: now,
+        },
+      },
     },
-    { returnDocument: "after" },
+    updateOptions,
   );
   if (updated) {
-    return { booking: serializeBooking(updated), cancelled: true };
+    return {
+      booking: serializeBooking(updated),
+      cancelled: true,
+      managerId: updated.managerId,
+    };
   }
 
-  const current = await bookings.findOne({
-    _id: toObjectId(bookingId, "id"),
-    customerId,
-  });
+  const current = await bookings.findOne(
+    {
+      _id: toObjectId(bookingId, "id"),
+      customerId,
+    },
+    session ? { session } : undefined,
+  );
   return current
-    ? { booking: serializeBooking(current), cancelled: false }
+    ? {
+        booking: serializeBooking(current),
+        cancelled: false,
+        managerId: current.managerId,
+      }
     : null;
 }
 

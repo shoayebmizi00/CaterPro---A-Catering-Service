@@ -120,6 +120,13 @@ The exact partial unique index for active booking payments must exclude terminal
 | user unread      | `{ userId: 1, isRead: 1, createdAt: -1 }`                | non-unique | Inbox/unread count           |
 | user creation    | `{ userId: 1, createdAt: -1 }`                           | non-unique | Notification pagination      |
 | related resource | `{ "relatedResource.type": 1, "relatedResource.id": 1 }` | non-unique | Resource notification lookup |
+| user dedupe      | `{ userId: 1, dedupeKey: 1 }`                            | `unique: true`, `partialFilterExpression: { dedupeKey: { $type: "string" } }` | Retry/concurrency duplicate prevention |
+
+Notification documents include a string `dedupeKey` (default
+`TYPE:resourceType:resourceId`). The partial unique index prevents duplicate
+notifications for the same user and event key even under concurrent retries.
+All notification routes add `userId` from the authenticated account to their
+MongoDB filters.
 
 Optional TTL should not delete notifications unless retention policy is approved.
 
@@ -185,12 +192,31 @@ Atlas Search should be considered instead of MongoDB text index if search needs 
 
 ## 10. Analytics indexes
 
-| Collection | Candidate index                                         |
-| ---------- | ------------------------------------------------------- |
-| packages   | `{ managerId: 1, publicationStatus: 1, createdAt: -1 }` |
-| bookings   | `{ managerId: 1, bookingStatus: 1, eventDate: -1 }`     |
-| bookings   | `{ customerId: 1, bookingStatus: 1, createdAt: -1 }`    |
-| payments   | `{ paymentStatus: 1, currency: 1, verifiedAt: -1 }`     |
-| categories | `{ isActive: 1, createdAt: -1 }`                        |
+Implemented analytics indexes are registered with `registerCollectionIndexes`
+and created by `initializeIndexes()` at startup. See `docs/analytics.md` for
+the pipelines they support.
 
-MongoDB aggregation pipelines must remain role-scoped before grouping.
+| Collection | Name                        | Keys                                                   | Purpose                                      |
+| ---------- | --------------------------- | ------------------------------------------------------ | -------------------------------------------- |
+| `bookings` | `customer_booking_history`  | `{ customerId: 1, createdAt: -1, _id: -1 }`            | Customer history and recent bookings         |
+| `bookings` | `customer_booking_status`   | `{ customerId: 1, bookingStatus: 1, createdAt: -1 }`   | Customer status counts/facets                |
+| `bookings` | `manager_booking_events`    | `{ managerId: 1, eventDate: -1 }`                      | Manager event lists                          |
+| `bookings` | `manager_booking_status`    | `{ managerId: 1, bookingStatus: 1, createdAt: -1 }`    | Manager booking facets/status distribution   |
+| `bookings` | `admin_booking_trends`      | `{ createdAt: -1, _id: -1 }`                           | Platform booking trend and status aggregation |
+| `payments` | `customer_payment_history`  | `{ customerId: 1, createdAt: -1, _id: -1 }`            | Customer payment history                     |
+| `payments` | `manager_payment_history`   | `{ managerId: 1, createdAt: -1, _id: -1 }`             | Manager payment history                      |
+| `payments` | `admin_payment_history`     | `{ paymentStatus: 1, createdAt: -1, _id: -1 }`         | Admin payment history/filtering              |
+| `payments` | `customer_payment_revenue`  | `{ customerId: 1, paymentStatus: 1, verifiedAt: -1 }`  | Customer revenue summary and payment buckets |
+| `payments` | `manager_payment_revenue`   | `{ managerId: 1, paymentStatus: 1, verifiedAt: -1 }`   | Manager revenue summary and monthly revenue  |
+| `payments` | `admin_payment_revenue`     | `{ paymentStatus: 1, verifiedAt: -1, _id: -1 }`        | Admin revenue summary, status distribution, monthly revenue |
+| `packages` | `manager_package_dashboard` | `{ managerId: 1, publicationStatus: 1, updatedAt: -1 }` | Manager package counts/dashboard             |
+| `packages` | `admin_package_moderation`  | `{ publicationStatus: 1, updatedAt: -1, _id: -1 }`     | Admin package totals                         |
+| `users`    | `admin_user_role_counts`    | `{ role: 1, createdAt: -1, _id: -1 }`                  | Admin customer/manager role counts           |
+
+MongoDB aggregation pipelines must remain role-scoped before grouping: every
+Customer/Manager pipeline starts with an equality `$match` on the authenticated
+account ID so the indexes above can be used, and Admin pipelines aggregate only
+after role authorization. A previous draft listed candidate analytics indexes
+(`packages { managerId, publicationStatus, createdAt }`, `bookings { managerId,
+bookingStatus, eventDate }`, `categories { isActive, createdAt }`); those are
+not registered — use the names and keys in this table.

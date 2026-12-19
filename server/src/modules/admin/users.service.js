@@ -1,5 +1,6 @@
 import { logger } from "../../config/logger.js";
 import { AppError } from "../../utils/app-error.js";
+import { createNotificationEvent } from "../../services/notifications.js";
 import { recordAdminAudit } from "./audit.repository.js";
 import {
   approveManagerAccount,
@@ -9,6 +10,17 @@ import {
   updateUserRole,
   updateUserStatus,
 } from "./users.repository.js";
+
+async function notifyAccountModeration(event) {
+  try {
+    await createNotificationEvent(event);
+  } catch (error) {
+    logger.warn(
+      { error, notificationType: event.type },
+      "Account moderation notification could not be persisted",
+    );
+  }
+}
 
 export function searchAdminUsers(query) {
   return listAdminUsers(query);
@@ -30,6 +42,14 @@ export async function changeUserRole({ userId, role, actorId }) {
   }
 
   logger.info({ actorId, targetUserId: userId, role }, "Administrator changed a user role");
+  await notifyAccountModeration({
+    userId: user.id,
+    type: "ACCOUNT_ROLE_CHANGED",
+    title: "Account role updated",
+    message: `An administrator updated your account role to ${user.role}.`,
+    relatedResource: { type: "user", id: user.id },
+    dedupeKey: `ACCOUNT_ROLE_CHANGED:${user.id}:${user.role}:${user.updatedAt ?? Date.now()}`,
+  });
   return user;
 }
 
@@ -43,6 +63,20 @@ export async function changeUserStatus({ userId, status, actorId }) {
     { actorId, targetUserId: userId, status },
     "Administrator changed a user status",
   );
+  await notifyAccountModeration({
+    userId: user.id,
+    type: "ACCOUNT_STATUS_CHANGED",
+    title:
+      user.status === "active"
+        ? "Account reactivated"
+        : "Account deactivated",
+    message:
+      user.status === "active"
+        ? "An administrator reactivated your CaterPro account."
+        : "An administrator deactivated your CaterPro account. Contact support if you need help.",
+    relatedResource: { type: "user", id: user.id },
+    dedupeKey: `ACCOUNT_STATUS_CHANGED:${user.id}:${user.status}:${user.updatedAt ?? Date.now()}`,
+  });
   return user;
 }
 
@@ -55,6 +89,15 @@ export async function approveUserAsManager({ userId, actorId }) {
     { actorId, targetUserId: userId },
     "Administrator approved a Manager account",
   );
+  await notifyAccountModeration({
+    userId: user.id,
+    type: "ACCOUNT_ROLE_CHANGED",
+    title: "Manager account approved",
+    message:
+      "Your CaterPro account was approved as a catering manager. Sign in to your manager dashboard to get started.",
+    relatedResource: { type: "user", id: user.id },
+    dedupeKey: `ACCOUNT_ROLE_CHANGED:${user.id}:${user.role}:${user.updatedAt ?? Date.now()}`,
+  });
   return user;
 }
 
@@ -86,5 +129,16 @@ export async function createManagerAccount({
     resourceId: created.userId,
     details: { email, role: "manager" },
   });
+  if (user) {
+    await notifyAccountModeration({
+      userId: user.id,
+      type: "ACCOUNT_CREATED",
+      title: "Manager account created",
+      message:
+        "An administrator created your CaterPro manager account. Sign in to complete your business profile.",
+      relatedResource: { type: "user", id: user.id },
+      dedupeKey: `ACCOUNT_CREATED:${user.id}`,
+    });
+  }
   return user;
 }

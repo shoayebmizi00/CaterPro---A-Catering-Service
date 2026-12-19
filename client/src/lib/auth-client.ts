@@ -1,10 +1,7 @@
 "use client";
 
 import { createAuthClient } from "better-auth/react";
-import {
-  inferAdditionalFields,
-  jwtClient,
-} from "better-auth/client/plugins";
+import { inferAdditionalFields, jwtClient } from "better-auth/client/plugins";
 import { authBaseUrl } from "./api-config";
 
 export const authClient = createAuthClient({

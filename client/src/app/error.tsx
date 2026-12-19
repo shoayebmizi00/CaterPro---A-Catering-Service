@@ -20,7 +20,7 @@ export default function AppError({
   }, [error]);
 
   return (
-    <main className="flex flex-1 items-center py-20">
+    <main id="main-content" className="flex flex-1 items-center py-20">
       <PageContainer className="max-w-reading">
         <div className="bg-brand-burgundy/8 text-brand-burgundy flex size-12 items-center justify-center rounded-full">
           <AlertTriangle aria-hidden="true" size={20} />

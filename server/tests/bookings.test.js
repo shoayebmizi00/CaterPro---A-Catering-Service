@@ -149,6 +149,31 @@ describe("customer bookings", () => {
       validInput().packageId,
       { transaction: true },
     );
+    expect(mocks.createNotificationEvent).toHaveBeenCalledTimes(3);
+    expect(mocks.createNotificationEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: authState.user.id,
+        type: "BOOKING_SUBMITTED",
+        bookingId: "66f000000000000000000004",
+      }),
+      { transaction: true },
+    );
+    expect(mocks.createNotificationEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "66f000000000000000000003",
+        type: "BOOKING_REQUEST_RECEIVED",
+        bookingId: "66f000000000000000000004",
+      }),
+      { transaction: true },
+    );
+    expect(mocks.createNotificationEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientRole: "admin",
+        type: "BOOKING_REQUEST_RECEIVED",
+        bookingId: "66f000000000000000000004",
+      }),
+      { transaction: true },
+    );
   });
 
   it("rejects past event dates and guest counts below the package minimum", async () => {
@@ -243,6 +268,59 @@ describe("customer bookings", () => {
     });
   });
 
+  it("notifies the customer, manager, and admins when a Pending booking is cancelled", async () => {
+    mocks.cancelPendingCustomerBooking.mockResolvedValue({
+      cancelled: true,
+      managerId: "66f000000000000000000003",
+      booking: {
+        id: "66f000000000000000000004",
+        bookingStatus: "Cancelled",
+        packageSnapshot: { name: "Garden Feast" },
+        managerId: "66f000000000000000000003",
+      },
+    });
+
+    await expect(
+      cancelCustomerBooking(
+        authState.user.id,
+        "66f000000000000000000004",
+        "Plans changed.",
+      ),
+    ).resolves.toMatchObject({ bookingStatus: "Cancelled" });
+
+    expect(mocks.cancelPendingCustomerBooking).toHaveBeenCalledWith(
+      authState.user.id,
+      "66f000000000000000000004",
+      "Plans changed.",
+      { transaction: true },
+    );
+    expect(mocks.createNotificationEvent).toHaveBeenCalledTimes(3);
+    expect(mocks.createNotificationEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: authState.user.id,
+        type: "BOOKING_CANCELLED",
+        bookingId: "66f000000000000000000004",
+      }),
+      { transaction: true },
+    );
+    expect(mocks.createNotificationEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "66f000000000000000000003",
+        type: "BOOKING_CANCELLED",
+        bookingId: "66f000000000000000000004",
+      }),
+      { transaction: true },
+    );
+    expect(mocks.createNotificationEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientRole: "admin",
+        type: "BOOKING_CANCELLED",
+        bookingId: "66f000000000000000000004",
+      }),
+      { transaction: true },
+    );
+  });
+
   it("requires the Customer role and rejects client-supplied financial fields", async () => {
     authState.user.role = "manager";
     await request(testApi)
@@ -318,6 +396,7 @@ describe("customer bookings", () => {
       authState.user.id,
       "66f000000000000000000004",
       undefined,
+      { transaction: true },
     );
   });
 

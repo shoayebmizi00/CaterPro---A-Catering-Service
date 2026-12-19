@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { fetchManagerEvents, formatBdt } from "./api";
@@ -47,8 +48,8 @@ export function ManagerEventsList() {
         </p>
         <label className="flex items-center gap-3 text-sm">
           <span className="text-muted-foreground">Stage</span>
-          <select
-            className="border-input bg-card h-11 min-w-44 rounded-xl border px-3 text-sm"
+          <NativeSelect
+            className="w-auto min-w-44"
             value={status}
             onChange={(event) => {
               setPage(1);
@@ -61,7 +62,7 @@ export function ManagerEventsList() {
             <option value="Preparation">Preparation</option>
             <option value="In Progress">In progress</option>
             <option value="Completed">Completed</option>
-          </select>
+          </NativeSelect>
         </label>
       </div>
 

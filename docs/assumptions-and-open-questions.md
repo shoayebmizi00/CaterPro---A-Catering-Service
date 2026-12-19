@@ -117,9 +117,22 @@ The separate assignment is likely to define fields and screens not present in th
 
 **Question:** Which channels are required: in-app, email, push, SMS, or webhook?
 
-**Assumption:** Notification interface may persist in-app notification records. External providers require separate credentials and assignment scope.
+**Resolution for Phase 20:** Persistent, database-backed in-app notifications are
+implemented for Customer, Manager, and Admin roles from real backend business
+events, with unread counts, read/read-all, delete, bell/dropdown UI, and
+notification-center pages. The event matrix and API contract are documented in
+`docs/notifications.md`.
 
-**Blocking:** No for initial architecture, but yes for delivery implementation.
+**Deferred channels:** Email, push, SMS, and webhooks are not implemented. No
+email provider or sender credentials were supplied; inventing sender
+credentials or sending from an unverified domain is not acceptable. Any future
+email channel requires an approved provider, dedicated secure server-side
+configuration, consent/retention policy, and outbox/retry semantics keyed by
+the existing notification dedupe key. Push/SMS/webhook delivery is similarly
+deferred until an approved provider is selected.
+
+**Blocking:** No for the implemented in-app notification workflow; yes before
+adding any external delivery channel.
 
 ## M. Role activation and promotion
 

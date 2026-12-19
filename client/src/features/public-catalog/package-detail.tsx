@@ -44,7 +44,7 @@ export function PackageDetail({ packageId }: { packageId: string }) {
 
   if (!isValidPackageId) {
     return (
-      <main className="py-section flex-1">
+      <main id="main-content" className="py-section flex-1">
         <PageContainer className="max-w-reading">
           <ErrorState
             title="Invalid package link"
@@ -66,7 +66,7 @@ export function PackageDetail({ packageId }: { packageId: string }) {
 
   if (packageQuery.isPending) {
     return (
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         <PackageDetailSkeleton />
       </main>
     );
@@ -78,7 +78,7 @@ export function PackageDetail({ packageId }: { packageId: string }) {
       packageQuery.error.status === 404;
 
     return (
-      <main className="py-section flex-1">
+      <main id="main-content" className="py-section flex-1">
         <PageContainer className="max-w-reading">
           <ErrorState
             title={
@@ -112,7 +112,7 @@ export function PackageDetail({ packageId }: { packageId: string }) {
   );
 
   return (
-    <main className="flex-1">
+    <main id="main-content" className="flex-1">
       <section className="py-8 sm:py-12">
         <PageContainer>
           <Link
@@ -146,6 +146,7 @@ export function PackageDetail({ packageId }: { packageId: string }) {
               </div>
               {packageItem.images.length > 1 && (
                 <div
+                  role="group"
                   className="flex gap-3 overflow-x-auto pb-1"
                   aria-label="Package image gallery"
                 >

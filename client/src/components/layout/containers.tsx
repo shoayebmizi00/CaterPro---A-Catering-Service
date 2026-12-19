@@ -21,6 +21,7 @@ export function SectionContainer({ className, children }: ClassNameProps) {
 export function DashboardContainer({ className, children }: ClassNameProps) {
   return (
     <main
+      id="main-content"
       className={cn(
         "max-w-content mx-auto w-full px-5 py-10 sm:px-8",
         className,
@@ -61,12 +62,14 @@ export function SectionHeader({
   description,
   action,
   className,
+  titleAs: Title = "h2",
 }: {
   eyebrow?: string;
   title: string;
   description?: string;
   action?: ReactNode;
   className?: string;
+  titleAs?: "h1" | "h2";
 }) {
   return (
     <div
@@ -81,9 +84,9 @@ export function SectionHeader({
             {eyebrow}
           </p>
         )}
-        <h2 className="font-display mt-3 text-3xl leading-tight tracking-tight sm:text-4xl">
+        <Title className="font-display mt-3 text-3xl leading-tight tracking-tight sm:text-4xl">
           {title}
-        </h2>
+        </Title>
         {description && (
           <p className="text-muted-foreground mt-3 max-w-xl text-sm leading-6 sm:text-base">
             {description}

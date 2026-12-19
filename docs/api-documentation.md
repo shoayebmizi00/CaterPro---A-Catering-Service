@@ -5,11 +5,11 @@
 This is the approved API contract for the currently approved requirements.
 Authentication, public category/package discovery, manager package/menu
 management, Cloudinary package image uploads, Admin package moderation, and
-contact/newsletter intake, Customer booking workflows, and the customer
-dashboard data APIs (profile, overview analytics, notifications, and payment
-history reads) are implemented. SSLCommerz checkout/callback processing,
-manager/admin analytics, AI, and non-customer payment operations remain
-contracts only.
+contact/newsletter intake, Customer booking workflows, profiles, notifications,
+payment-history reads, role-scoped dashboard analytics, and the AI catering
+assistant are implemented. Provider checkout/callback contracts that do not yet
+have implemented endpoints are marked as contracts only on their individual
+entries.
 Assignment-specific fields not established by Phase 01 are marked as
 provisional and must be confirmed before implementation.
 
@@ -741,53 +741,104 @@ manager ownership, price, totals, and status are derived server-side.
 
 ## 13. Notifications
 
+Phase 20 implements persistent, database-backed in-app notifications generated
+from real backend business events. All endpoints require an active
+authenticated account, scope every query/write/delete by the caller's verified
+`userId`, and return `404 NOTIFICATION_NOT_FOUND` for a missing or unowned
+notification (existence is not leaked). Event types, triggers, deduplication,
+frontend behavior, and the email decision are documented in
+`docs/notifications.md`.
+
 ### GET `/api/v1/notifications`
 
-- **Roles/auth:** Any authenticated active role.
-- **Ownership:** `userId` is always current user.
-- **Query:** `isRead` (`true|false`), `type`, `page`, `limit`; supported event types are booking accepted/rejected and event preparation/in-progress/completed.
+- **Roles/auth:** Any authenticated active role (Customer, Manager, or Admin).
+- **Ownership:** `userId` always comes from authentication; callers cannot pass another user ID.
+- **Query:** `page` (default 1), `limit` (1–100, default 20), `isRead` (`true|false`), `type` (supported notification event types), `resourceType` (`booking|payment|user|package|category`).
 - **Body:** None.
-- **Validation:** type allowlist, strict boolean, pagination bounds.
-- **Success data:** own notification list and pagination meta, including unread count.
+- **Validation:** strict query schema; unsupported event types or resource types reject with `400 VALIDATION_ERROR`.
+- **Success data:** own notifications sorted `createdAt desc, _id desc`, each `{ id, type, title, message, relatedResource, isRead, readAt, createdAt }`; `meta` contains `page`, `limit`, `total`, `totalPages`, `hasNextPage`, `hasPreviousPage`, and `unreadCount` (all unread notifications for the caller, independent of filters).
 - **Possible errors:** `VALIDATION_ERROR`, `UNAUTHENTICATED`, `ACCOUNT_INACTIVE`.
+
+### GET `/api/v1/notifications/unread-count`
+
+- **Roles/auth:** Any authenticated active role.
+- **Ownership:** current user's unread notifications only.
+- **Body/query:** None.
+- **Success data:** `{ unreadCount }`.
+- **Possible errors:** `UNAUTHENTICATED`, `ACCOUNT_INACTIVE`.
+
+### PATCH `/api/v1/notifications/read-all`
+
+- **Roles/auth:** Any authenticated active role.
+- **Ownership:** updates only the current user's unread notifications; other users' notifications are untouched.
+- **Body/query:** None.
+- **Success data:** `{ modifiedCount }`.
+- **Possible errors:** `UNAUTHENTICATED`, `ACCOUNT_INACTIVE`.
+- **Note:** `POST /api/v1/notifications/read-all` is not part of the implemented contract.
 
 ### PATCH `/api/v1/notifications/:notificationId/read`
 
 - **Roles/auth:** Any authenticated active role.
-- **Ownership:** notification `userId` equals current user.
+- **Ownership:** notification `userId` must equal the authenticated user; missing or foreign IDs both return `NOTIFICATION_NOT_FOUND`.
 - **Body/query:** None.
-- **Validation:** valid ObjectId.
-- **Success data:** `{ id, isRead: true, readAt }`.
+- **Validation:** 24-hex ObjectId path parameter.
+- **Success data:** updated `{ id, type, title, message, relatedResource, isRead: true, readAt, createdAt }`.
 - **Possible errors:** `NOTIFICATION_NOT_FOUND`, `VALIDATION_ERROR`.
 
-### POST `/api/v1/notifications/read-all`
+### DELETE `/api/v1/notifications/:notificationId`
 
 - **Roles/auth:** Any authenticated active role.
-- **Ownership:** only current user's unread notifications.
-- **Body:** None.
-- **Success data:** `{ modifiedCount }`.
-- **Possible errors:** `UNAUTHENTICATED`, `ACCOUNT_INACTIVE`.
+- **Ownership:** only the authenticated user's notification can be deleted; missing or foreign IDs return `NOTIFICATION_NOT_FOUND`.
+- **Validation:** 24-hex ObjectId path parameter.
+- **Success data:** `{ id, deleted: true }`.
+- **Possible errors:** `NOTIFICATION_NOT_FOUND`, `VALIDATION_ERROR`.
+
+### Notification delivery and deduplication notes
+
+- Notifications are created server-side from actual business events only: booking submission/cancellation/decision/event progress, package moderation, account moderation, admin investigation notes, and verified payment outcomes via the shared `createPaymentOutcomeNotifications` integration point.
+- Each notification has a deterministic `dedupeKey` (default `TYPE:resourceType:resourceId`, explicit override supported) and a partial unique index on `{ userId, dedupeKey }`; retried/concurrent inserts return the existing record instead of duplicating.
+- Booking workflow notifications are persisted in the same MongoDB transaction as the booking state change. Audit-related notifications are best-effort and cannot reverse domain writes.
+- No notification email provider is configured; email delivery is intentionally deferred and documented in `docs/notifications.md`.
 
 ## 14. Analytics
 
-All analytics endpoints enforce server-side role scoping and aggregate persisted records in MongoDB. Client-supplied user or manager IDs are not accepted.
+All analytics endpoints enforce server-side role scoping and aggregate persisted records in MongoDB. Client-supplied user or manager IDs are not accepted. See `docs/analytics.md` for metric definitions, payment buckets, formulas, time windows, and indexes.
+
+### Shared analytics rules
+
+- **Roles/auth:** each endpoint requires `requireAuth` plus `requireRole(...)` for the matching role; anonymous callers receive `401 UNAUTHENTICATED`, other roles receive `403 FORBIDDEN`, and inactive accounts are rejected.
+- **Money:** decimal strings, never JSON floating point.
+- **Payment buckets:** `received` = `Paid` with `verification.verified: true`; `refunded` = `Refunded`; `pending` = `Initiated` or `PendingVerification`; `failed` = `Failed`, `Cancelled`, or `Expired`.
+- **Revenue:** `grossCollected = received + refunded`; `netRevenue = grossCollected − refunded = received`. Refunds are subtracted exactly once and unverified Paid records never count as revenue.
+- **Monthly series:** inclusive 12-month UTC window grouped by `verifiedAt` for revenue and `createdAt` for bookings; all-time totals are not windowed.
+- **Empty data:** returns zero counts/amounts and empty arrays rather than failing.
 
 ### GET `/api/v1/analytics/customer`
 
 - **Implementation status:** Implemented.
 - **Roles/auth:** Active Customer.
-- **Ownership:** authenticated Customer only.
+- **Ownership:** authenticated Customer only; both pipelines match `customerId` from the verified token.
 - **Query:** None.
-- **Success data:** `{ totalBookings, pendingRequests, confirmedBookings, completedEvents, totalAmountPaid, recentBookings }`. Counts and recent bookings are aggregated from the authenticated Customer's bookings; paid total includes only verified paid records.
-- **Errors:** `VALIDATION_ERROR`, `FORBIDDEN`.
+- **Success data:** `{ totalBookings, pendingRequests, confirmedBookings, completedEvents, cancelledBookings, completedBookingAmount, totalAmountPaid, grossAmountCollected, totalAmountRefunded, paymentBreakdown, recentBookings }`.
+  - `confirmedBookings` counts `Confirmed`, `Preparation`, and `In Progress`; `pendingRequests` counts `Pending`; `completedEvents` counts `Completed`; `cancelledBookings` counts `Cancelled`.
+  - `completedBookingAmount` is the contracted total of Completed bookings (not received cash).
+  - `totalAmountPaid` is net received (`grossAmountCollected − totalAmountRefunded`).
+  - `paymentBreakdown` is `{ received, refunded, pending, failed, total }` where the four buckets are `{ count, amount }` and `total` is the payment count.
+  - `recentBookings` is the newest 5 bookings serialized for the authenticated Customer.
+- **Errors:** `VALIDATION_ERROR`, `UNAUTHENTICATED`, `FORBIDDEN`, `ACCOUNT_INACTIVE`, `DATABASE_UNAVAILABLE`.
 
 ### GET `/api/v1/analytics/manager`
 
+- **Implementation status:** Implemented.
 - **Roles/auth:** Active Manager.
-- **Ownership:** authenticated Manager only.
+- **Ownership:** authenticated Manager only. Booking pipelines match `managerId`. Payment pipelines match `managerId` **and** `$lookup` the referenced booking to confirm it is also owned by the same Manager.
 - **Query:** None.
-- **Success data:** own package and booking counts, monthly booking trends, status distribution, popular packages, completed unpaid events, and transaction summaries. Revenue and monthly revenue include only verified `Paid` transactions; pending and failed amounts are reported separately.
-- **Errors:** `VALIDATION_ERROR`, `FORBIDDEN`, `ACCOUNT_INACTIVE`.
+- **Success data:** `{ totalPackages, totalBookingRequests, confirmedBookings, completedEvents, completedEventsAwaitingPayment, completedBookingAmount, totalRevenueReceived, netRevenueReceived, grossCollected, refundedTransactions, successfulTransactions, pendingPayments, failedTransactions, monthlyRevenue, bookingTrends, bookingStatusDistribution, popularPackages }`.
+  - `totalPackages` excludes `archived` and inactive packages.
+  - Transaction groups are `{ count, amount }`; `totalRevenueReceived` and `netRevenueReceived` are both `grossCollected − refundedTransactions.amount`.
+  - `monthlyRevenue` is `[{ month: "YYYY-MM", amount }]` for verified Paid payments by `verifiedAt`.
+  - `bookingTrends` is `[{ month: "YYYY-MM", count }]` by `createdAt`; `bookingStatusDistribution` is `[{ status, count }]`; `popularPackages` is the top 5 `[{ name, bookings }]` by `packageSnapshot.name`.
+- **Errors:** `UNAUTHENTICATED`, `FORBIDDEN`, `ACCOUNT_INACTIVE`, `DATABASE_UNAVAILABLE`.
 
 ### Manager payment history
 
@@ -811,38 +862,59 @@ All analytics endpoints enforce server-side role scoping and aggregate persisted
 
 ### GET `/api/v1/analytics/admin`
 
+- **Implementation status:** Implemented.
 - **Roles/auth:** Admin.
-- **Ownership:** platform aggregate scope; avoid personally identifying details unless required.
+- **Ownership:** platform aggregate scope; aggregate outputs contain no per-customer identity. `recentActivity` returns up to 10 sanitized audit entries.
 - **Query:** none.
-- **Success data:** totals for customers, managers, packages, bookings, completed events, and verified revenue; monthly revenue, booking trends, booking status distribution, popular packages, and recent administrative activity.
-- **Errors:** `FORBIDDEN`, `DATABASE_UNAVAILABLE`.
+- **Success data:** `{ totalCustomers, totalManagers, totalPackages, totalBookings, completedEvents, completedBookingAmount, totalRevenueReceived, netRevenueReceived, grossCollected, refundedTransactions, pendingPayments, failedTransactions, successfulTransactions, paymentStatusDistribution, monthlyRevenue, bookingTrends, bookingStatusDistribution, popularPackages, recentActivity }`.
+  - `paymentStatusDistribution` is `[{ status, count, amount }]` for every stored status (raw status view; unverified Paid records appear here but are excluded from revenue totals).
+  - The remaining breakdown arrays follow the Manager definitions above and cover the whole platform.
+- **Errors:** `UNAUTHENTICATED`, `FORBIDDEN`, `ACCOUNT_INACTIVE`, `DATABASE_UNAVAILABLE`.
 
 ## 15. AI assistant
 
 ### POST `/api/v1/ai/recommendations`
 
-- **Roles/auth:** Customer, Manager, Admin; active authenticated account.
-- **Ownership:** Context restricted to public data or records the user may access.
+- **Roles/auth:** active authenticated **Customer only** (`requireAuth` then `requireRole("customer")`). Manager and Admin accounts receive `403 FORBIDDEN`. The client UI at `/dashboard/customer/assistant` calls this endpoint through the authenticated API client.
+- **Ownership:** all package data is retrieved server-side from public, published records; callers cannot supply user, manager, or package IDs.
+- **Rate and usage limits:** enforced per authenticated account (not per IP) before validation/Gemini: a short burst window (`GEMINI_MAX_REQUESTS_PER_WINDOW`, default 10 requests per 15 minutes) and a daily quota (`GEMINI_MAX_REQUESTS_PER_DAY`, default 50 per 24 hours). Exceeding either returns `429 RATE_LIMITED` with code `RATE_LIMITED`.
 - **Body:**
 
 ```json
 {
-  "message": "Recommend a package for a wedding reception for 150 guests.",
+  "message": "I need a birthday party for 80 guests. My budget is 40,000 BDT.",
   "context": {
-    "eventType": "Wedding",
-    "guestCount": 150,
-    "budgetPerPerson": "2000.00"
-  }
+    "eventType": "birthday",
+    "guestCount": 80,
+    "budget": "40000",
+    "preferences": ["halal"],
+    "menuPreferences": ["main course"]
+  },
+  "history": [
+    { "role": "user", "content": "I am planning a birthday party." },
+    { "role": "assistant", "content": "How many guests and what budget?" }
+  ]
 }
 ```
 
-- **Validation:** message length bounded; guest count positive; budget decimal string; strict context allowlist; no credentials, payment data, or cross-user IDs.
-- **Behavior:** Gemini response is advisory; no booking/payment mutation; candidate results must be retrieved from published packages and filtered server-side.
-- **Grounding:** Package and menu candidates are loaded by the Express package retrieval service. Gemini receives only sanitized package data and safe conversation context. Package IDs and menu names returned by Gemini are validated against the retrieved records. Unverified or fabricated IDs are dropped.
-- **Missing requirements:** The API returns a clear clarification response when event type, guest count, or budget is missing.
-- **No match:** When no package meets the supplied guest minimum and budget, the API returns no recommendations and does not claim date availability.
-- **Success data:** `{ answer, recommendations: [{ packageId, name, pricePerPerson, reason }] }`.
-- **Possible errors:** `VALIDATION_ERROR`, `RATE_LIMITED`, `AI_PROVIDER_UNAVAILABLE`, `FORBIDDEN`.
+- **Validation (strict Zod schemas):**
+  - `message`: trimmed string, 3–2000 characters.
+  - `context`: strict allowlist of `eventType` (≤80 chars), `guestCount` (integer 1–100000), `budget` / `budgetPerPerson` (decimal strings `^\d{1,12}(?:\.\d{1,2})?$`), `preferences` / `menuPreferences` (≤20 strings each, ≤100 chars). Unknown keys (e.g. `role`, IDs) are rejected with `400 VALIDATION_ERROR`.
+  - `history`: up to 8 entries `{ role: "user" | "assistant", content: 1–1000 chars }`, strict.
+- **Requirement extraction (deterministic, before Gemini):** event type, guest count, preferences, menu preferences, and budget are parsed from the current message, merged with remembered `context` and recent `history` (newer statements override older ones). A per-person budget (e.g. `"1,500 BDT per-person budget"`) is converted to a total budget using the guest count. If event type, guest count, or total/per-person budget is still missing, the API returns a clarification `answer`, `missingRequirements`, and empty `recommendations` **without** calling Gemini.
+- **Prompt-injection protection:** common injection/manipulation patterns in `message`, `context`, or `history` are rejected with `400 PROMPT_INJECTION_REJECTED` before retrieval or provider calls. Gemini receives conversation text only as untrusted data inside a JSON prompt with hard system rules; it has no database, tool, or mutation access.
+- **Retrieval and filtering:** only packages with `publicationStatus: "published"`, `isActive !== false`, an active category, and an active Manager account are loaded. Prices are read from stored `pricePerPerson` (Decimal128-safe decimal parsing), currency other than BDT or unparseable prices are excluded, and `estimatedTotal = pricePerPerson × guestCount` is computed server-side. Packages are split into matches (within budget, above minimum guests, within maximum guests when set) and non-matches.
+- **Grounding:** Gemini receives only sanitized verified package data for the shortlisted matching packages (top 8 most affordable), non-fitting summaries with server-computed reasons, the customer request, and safe bounded history (last 6 entries, control characters stripped, 1000-char truncation). Package names, prices, totals, guest ranges, categories, and images returned to the client always come from MongoDB records, never from model output.
+- **Missing requirements:** as above, the API returns a clear clarification response (no recommendations, no Gemini call).
+- **No match:** when no retrieved package fits, the API returns no recommendations, does not call Gemini, states that no published package matches the guest count/budget limits, includes up to 3 closest non-fitting packages with their server-computed reasons (`excludedPackages`), and explicitly notes that no date availability was checked and no booking/payment was created.
+- **Gemini call:** server-only `x-goog-api-key` header (never a query parameter or logged), configurable model `GEMINI_MODEL`, timeout `GEMINI_TIMEOUT_MS`, JSON response mode. Provider HTTP errors, timeouts, blocked prompts, or unusable responses map to `502 AI_PROVIDER_UNAVAILABLE`.
+- **Response validation:** Gemini output must be strict JSON `{ answer, recommendations: [{ packageId, reason, suggestedMenuItems }] }`. Malformed JSON, schema failures, empty recommendations, or **any fabricated/unretrieved package ID** (including a mix of verified and fabricated IDs) cause `502 AI_RESPONSE_REJECTED`; fabricated IDs are never silently returned. `suggestedMenuItems` are filtered to exact canonical menu names belonging to that package. Duplicate package IDs are returned once.
+- **Success data:** `{ answer, recommendations: [{ packageId, name, description, categoryName, currency, pricePerPerson, minimumGuestCount, maxGuestCount, estimatedTotal, fitsGuestMinimum, fitsGuestMaximum, fitsBudget, menuItems, images, reason, suggestedMenuItems }], excludedPackages: [{ packageId, name, categoryName, pricePerPerson, minimumGuestCount, maxGuestCount, estimatedTotal, fitsBudget, fitsGuestMinimum, fitsGuestMaximum, reason }], requirements: { eventType, guestCount, budget, budgetPerPerson, preferences, menuPreferences }, missingRequirements }`.
+  - `excludedPackages` contains up to 4 non-fitting packages with server-computed reasons (budget overage, minimum/maximum guest count) for display even when recommendations are returned.
+  - `requirements` is returned on every response so the client can remember context for follow-up turns.
+  - `maxGuestCount` is `null` when the package has no upper limit; `estimatedTotal` is `null` when no guest count applies (missing-requirement responses).
+- **Side effects:** None. No booking, payment, or database write is performed. No date availability is checked or promised.
+- **Possible errors:** `VALIDATION_ERROR` (400), `PROMPT_INJECTION_REJECTED` (400), `UNAUTHENTICATED` (401), `FORBIDDEN` / `ACCOUNT_INACTIVE` (403), `RATE_LIMITED` (429), `AI_PROVIDER_UNAVAILABLE` (502), `AI_RESPONSE_REJECTED` (502). See `docs/api-error-codes.md`.
 
 ## 16. Optional image upload signature
 
@@ -957,7 +1029,7 @@ HTTP/1.1 400 Bad Request
 | Payment initiation                          | `POST /api/v1/bookings/:bookingId/payment-session` (contract only; no active checkout UI/API)                                                                                                    |
 | Payment verification                        | `POST /api/v1/payments/sslcommerz/callback`, read-only `GET /api/v1/payments/:paymentId/verification` (contract only)                                                                            |
 | Payment history                             | Customer-owned `GET /api/v1/payments` and read-only Manager-owned `GET /api/v1/manager/payments` implemented; payment detail reads remain contract only                                          |
-| Notifications                               | `GET /api/v1/notifications`, `PATCH /api/v1/notifications/:notificationId/read`, `POST /api/v1/notifications/read-all`                                                                           |
+| Notifications                               | `GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, `PATCH /api/v1/notifications/:notificationId/read`, `PATCH /api/v1/notifications/read-all`, `DELETE /api/v1/notifications/:notificationId` |
 | Customer analytics                          | Customer-scoped MongoDB aggregation at `GET /api/v1/analytics/customer`                                                                                                                          |
 | Manager dashboard                           | MongoDB analytics at `GET /api/v1/analytics/manager`; business profile at `GET/PATCH /api/v1/manager/business-profile` and `POST /api/v1/manager/business-profile/image`                         |
 | Manager analytics                           | `GET /api/v1/analytics/manager`                                                                                                                                                                  |

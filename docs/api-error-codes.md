@@ -134,13 +134,31 @@ All `/api/v1` errors use:
 
 ## 8. AI and notification errors
 
-| Code                              | HTTP | Meaning                                     |
-| --------------------------------- | ---: | ------------------------------------------- |
-| `AI_REQUEST_TOO_LARGE`            |  413 | Prompt/context exceeds configured bounds    |
-| `AI_PROVIDER_UNAVAILABLE`         |  502 | Gemini did not return a usable response     |
-| `AI_RESPONSE_REJECTED`            |  502 | Response failed safety or schema validation |
-| `NOTIFICATION_NOT_FOUND`          |  404 | Notification missing or not owned by caller |
-| `NOTIFICATION_OWNERSHIP_REQUIRED` |  403 | Caller cannot access notification           |
+| Code                              | HTTP | Meaning                                                                                   |
+| --------------------------------- | ---: | ----------------------------------------------------------------------------------------- |
+| `AI_REQUEST_TOO_LARGE`            |  413 | Prompt/context exceeds configured bounds (see note below)                                 |
+| `PROMPT_INJECTION_REJECTED`       |  400 | Message, context, or history contains instructions attempting to override assistant rules |
+| `AI_PROVIDER_UNAVAILABLE`         |  502 | Gemini HTTP failure, timeout, blocked prompt, or unusable provider response                 |
+| `AI_RESPONSE_REJECTED`            |  502 | Gemini JSON malformed, failed schema validation, empty recommendations, or unverified/fabricated package ID |
+| `RATE_LIMITED`                    |  429 | Per-account AI burst window or daily quota exceeded (body code also `RATE_LIMITED`)        |
+| `NOTIFICATION_NOT_FOUND`          |  404 | Notification missing or not owned by caller (ownership is not leaked)                      |
+| `NOTIFICATION_OWNERSHIP_REQUIRED` |  403 | Reserved for explicit ownership middleware; notification routes currently return 404 instead |
+
+AI endpoint notes:
+
+- Oversized or malformed AI payloads are currently rejected by strict Zod
+  validation with `400 VALIDATION_ERROR` (`message` max 2000 characters, max 8
+  history entries of 1000 characters, allowlisted `context` fields). Oversized
+  raw JSON bodies are handled by the shared body-size middleware; a distinct
+  `AI_REQUEST_TOO_LARGE` response is reserved if a separate AI payload limit is
+  introduced.
+- `AI_PROVIDER_UNAVAILABLE` never includes the provider HTTP body, API key, URL
+  query credentials, or stack trace.
+- Fabricated or unretrieved package IDs returned by Gemini are never silently
+  dropped; any such ID rejects the whole provider response with
+  `AI_RESPONSE_REJECTED`.
+- Anonymous callers receive `401 UNAUTHENTICATED`; Manager/Admin callers receive
+  `403 FORBIDDEN` (the endpoint is Customer-only).
 
 ## 9. Safe error examples
 

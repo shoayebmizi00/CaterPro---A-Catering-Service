@@ -19,6 +19,11 @@ const audit = vi.hoisted(() => ({
 vi.mock("../src/modules/admin/users.repository.js", () => repository);
 vi.mock("../src/modules/admin/audit.repository.js", () => audit);
 
+const notifications = vi.hoisted(() => ({
+  createNotificationEvent: vi.fn(),
+}));
+vi.mock("../src/services/notifications.js", () => notifications);
+
 const managerInput = {
   name: "Rahim Uddin",
   email: "rahim@example.test",
@@ -30,6 +35,8 @@ const managerInput = {
 describe("admin manager account creation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    notifications.createNotificationEvent.mockReset();
+    notifications.createNotificationEvent.mockResolvedValue({});
   });
 
   it("creates an active Manager account and records an audit entry", async () => {
@@ -61,6 +68,13 @@ describe("admin manager account creation", () => {
         resourceId: "manager-id",
       }),
     );
+    expect(notifications.createNotificationEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "manager-id",
+        type: "ACCOUNT_CREATED",
+        relatedResource: { type: "user", id: "manager-id" },
+      }),
+    );
   });
 
   it("reports a conflicting email without writing an audit entry", async () => {
@@ -74,6 +88,7 @@ describe("admin manager account creation", () => {
     expect(error.statusCode).toBe(409);
     expect(error.code).toBe("DUPLICATE_EMAIL");
     expect(audit.recordAdminAudit).not.toHaveBeenCalled();
+    expect(notifications.createNotificationEvent).not.toHaveBeenCalled();
     expect(repository.findAdminUserById).not.toHaveBeenCalled();
   });
 

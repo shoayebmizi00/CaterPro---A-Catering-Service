@@ -118,6 +118,7 @@ export function DesignSystemPreview() {
 
   return (
     <main
+      id="main-content"
       className={`bg-background text-foreground flex-1 transition-colors ${isDark ? "dark" : ""}`}
     >
       <section className="bg-brand-forest text-primary-foreground overflow-hidden">

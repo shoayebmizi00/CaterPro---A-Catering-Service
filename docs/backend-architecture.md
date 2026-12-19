@@ -91,8 +91,12 @@ Authentication, Admin role management, public catalog discovery, manager
 package/menu management, Cloudinary image storage, and Admin package moderation
 are implemented, as are Customer booking requests, Customer-owned booking reads,
 Pending-only cancellation, Manager booking decisions, event progression, and
-transactional in-app notification events. Payment, notification inbox APIs, and
-other business modules remain out of scope here.
+transactional in-app notification events, and persistent user-scoped notification
+inbox APIs (list, unread count, mark read, read-all, delete). See
+`docs/notifications.md` for the event matrix, deduplication, frontend behavior,
+and the deferred email-delivery decision. Verified payment-gateway mutation and
+customer issue-reporting workflows are not yet implemented; reusable
+notification integration points exist for them.
 
 ## 3. Express application boundaries
 

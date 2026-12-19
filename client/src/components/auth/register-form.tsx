@@ -144,43 +144,31 @@ export function RegisterForm({ callbackURL }: { callbackURL: string | null }) {
             aria-describedby={errors.password ? "password-error" : undefined}
           />
         </FormField>
-        <FormField id="phone" label="Phone (optional)">
+        <FormField
+          id="phone"
+          label="Phone (optional)"
+          error={errors.phone ? "Enter a valid phone number." : undefined}
+        >
           <Input
             {...register("phone")}
             id="phone"
             type="tel"
             autoComplete="tel"
             aria-invalid={Boolean(errors.phone)}
-            aria-describedby={errors.phone ? "phone-error" : undefined}
           />
-          {errors.phone && (
-            <p
-              className="text-destructive text-xs"
-              id="phone-error"
-              role="alert"
-            >
-              Enter a valid phone number.
-            </p>
-          )}
         </FormField>
-        <FormField id="image" label="Profile image URL (optional)">
+        <FormField
+          id="image"
+          label="Profile image URL (optional)"
+          error={errors.image ? "Use a secure HTTPS image URL." : undefined}
+        >
           <Input
             {...register("image")}
             id="image"
             type="url"
             autoComplete="url"
             aria-invalid={Boolean(errors.image)}
-            aria-describedby={errors.image ? "image-error" : undefined}
           />
-          {errors.image && (
-            <p
-              className="text-destructive text-xs"
-              id="image-error"
-              role="alert"
-            >
-              Use a secure HTTPS image URL.
-            </p>
-          )}
         </FormField>
         {formError && (
           <p className="text-destructive text-sm" role="alert">

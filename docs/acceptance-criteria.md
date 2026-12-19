@@ -73,6 +73,7 @@
 - AC-MGR-01: Manager dashboard shows only authorized manager resources.
 - AC-ADM-01: Admin dashboard has aggregate or authorized administrative data.
 - AC-ANA-01: Analytics are role-scoped and sourced from persisted server data.
+- AC-ANA-02: Received revenue includes only gateway-verified Paid payments; refunded payments reduce net revenue once; pending, failed, and unverified payments never count as received revenue.
 - AC-UI-01: Loading, empty, error, and success states are displayed appropriately.
 - AC-UI-02: Lists and tables remain usable on mobile and desktop.
 
@@ -81,8 +82,12 @@
 - AC-AI-01: Gemini credentials are never sent to or present in client code.
 - AC-AI-02: AI requests are authenticated and validated where private.
 - AC-AI-03: AI cannot bypass authorization or execute booking/payment operations itself.
-- AC-NOT-01: Status changes trigger notification records or delivery attempts according to the event matrix.
-- AC-NOT-02: Notifications do not expose other users' private resources.
+- AC-NOT-01: Status and business events trigger persistent notification records according to the event matrix in `docs/notifications.md`.
+- AC-NOT-02: Notifications do not expose other users' private resources; all list/count/read/delete operations are user-scoped and foreign IDs return `NOTIFICATION_NOT_FOUND`.
+- AC-NOT-03: Retried or concurrent notification event processing does not create duplicates for the same user and event key.
+- AC-NOT-04: Notification read/unread states, unread count, read-all, deletion, and bell/dropdown/center UI work across sessions for Customer, Manager, and Admin roles.
+- AC-NOT-05: Notification events are generated only from backend business events (or a verified payment integration point), never from frontend-only state.
+- AC-NOT-06: No notification email provider is invented or configured without approved credentials; email delivery remains documented as deferred.
 - AC-PUB-01: Public catalog pages expose only published package and public manager data.
 - AC-PUB-02: Public pages do not expose customer, payment, or private booking data.
 

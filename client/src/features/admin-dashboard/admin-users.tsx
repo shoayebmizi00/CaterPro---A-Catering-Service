@@ -24,6 +24,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Pagination } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -191,8 +192,8 @@ export function AdminUsers({ role }: { role: "manager" | "customer" }) {
         </p>
         <label className="flex items-center gap-3 text-sm">
           <span className="text-muted-foreground">Status</span>
-          <select
-            className="border-input bg-card h-11 min-w-36 rounded-xl border px-3 text-sm"
+          <NativeSelect
+            className="w-auto min-w-36"
             value={status}
             onChange={(event) => {
               setPage(1);
@@ -204,7 +205,7 @@ export function AdminUsers({ role }: { role: "manager" | "customer" }) {
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
             <option value="pending">Pending</option>
-          </select>
+          </NativeSelect>
         </label>
       </div>
 
@@ -231,8 +232,13 @@ export function AdminUsers({ role }: { role: "manager" | "customer" }) {
         />
       ) : (
         <>
-          <div className="hidden overflow-hidden rounded-2xl border md:block">
-            <div className="overflow-x-auto">
+          <div className="border-border bg-card hidden overflow-hidden rounded-2xl border md:block">
+            <div
+              role="region"
+              aria-label="Accounts table"
+              tabIndex={0}
+              className="focus-visible:ring-ring overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-inset"
+            >
               <table className="w-full min-w-[780px] text-left text-sm">
                 <thead className="bg-muted/70 text-muted-foreground">
                   <tr>
@@ -560,16 +566,16 @@ function RoleControl({
       <label className="sr-only" htmlFor={`role-${user.id}`}>
         New role for {user.name}
       </label>
-      <select
+      <NativeSelect
         id={`role-${user.id}`}
-        className="border-input bg-card h-9 rounded-lg border px-2 text-xs"
+        className="h-9 w-auto rounded-lg px-2 text-xs"
         value={value}
         onChange={(event) => onChange(event.target.value as AdminUserRole)}
       >
         <option value="customer">Customer</option>
         <option value="manager">Manager</option>
         <option value="admin">Admin</option>
-      </select>
+      </NativeSelect>
       <Button
         size="sm"
         variant="outline"
