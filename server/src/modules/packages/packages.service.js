@@ -7,9 +7,10 @@ import { AppError } from "../../utils/app-error.js";
 import { createNotificationEvent } from "../../services/notifications.js";
 import { recordAdminAudit } from "../admin/audit.repository.js";
 import { toObjectId } from "../../utils/object-id.js";
+import { getSafeImageDimensions } from "../../services/image-metadata.js";
 import {
   deletePackageImage,
-  isCloudinaryConfigured,
+  isPackageImageStorageAvailable,
   uploadPackageImage,
 } from "../../services/cloudinary.js";
 import {
@@ -32,7 +33,8 @@ import {
 } from "./packages.repository.js";
 
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-const MANAGER_ASSET_ID = /^caterpro\/packages\/([a-f\d]{24})\/[a-f\d-]{36}$/i;
+const MANAGER_ASSET_ID =
+  /^(?:caterpro|local)\/packages\/([a-f\d]{24})\/[a-f\d-]{36}(?:\.(?:jpg|png|webp))?$/i;
 
 function assertOwnedAssetId(managerId, publicId) {
   const match = MANAGER_ASSET_ID.exec(publicId);
@@ -142,7 +144,7 @@ async function cleanupUnusedAssets(managerId, publicIds) {
 }
 
 export async function uploadManagerPackageImage(managerId, file) {
-  if (!isCloudinaryConfigured()) {
+  if (!isPackageImageStorageAvailable()) {
     throw new AppError(
       503,
       "IMAGE_STORAGE_UNAVAILABLE",
@@ -180,7 +182,10 @@ export async function uploadManagerPackageImage(managerId, file) {
     );
   }
 
-  const image = await uploadPackageImage(file.buffer, managerId);
+  const image = await uploadPackageImage(file.buffer, managerId, {
+    extension: detectedType.ext,
+    ...getSafeImageDimensions(file.buffer),
+  });
   const asset = {
     ...image,
     managerId,

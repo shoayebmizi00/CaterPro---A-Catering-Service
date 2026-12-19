@@ -3,6 +3,11 @@ import { v2 as cloudinary } from "cloudinary";
 import { env } from "../config/env.js";
 import { AppError } from "../utils/app-error.js";
 import { logger } from "../config/logger.js";
+import {
+  deleteLocalImage,
+  isLocalImagePublicId,
+  uploadLocalImage,
+} from "./local-image-storage.js";
 
 const isConfigured = Boolean(
   env.CLOUDINARY_CLOUD_NAME &&
@@ -29,9 +34,16 @@ function requireCloudinary() {
   }
 }
 
-export async function uploadPackageImage(buffer, managerId) {
-  requireCloudinary();
-  const publicId = `caterpro/packages/${managerId}/${crypto.randomUUID()}`;
+export async function uploadPackageImage(buffer, managerId, metadata) {
+  if (!isConfigured) {
+    if (env.NODE_ENV === "production") requireCloudinary();
+    return uploadLocalImage(buffer, {
+      ...metadata,
+      folder: "packages",
+      managerId,
+    });
+  }
+  const publicId = `caterpro/packages/${managerId}/${randomUUID()}`;
 
   try {
     const result = await new Promise((resolve, reject) => {
@@ -74,6 +86,10 @@ export async function uploadPackageImage(buffer, managerId) {
 }
 
 export async function deletePackageImage(publicId) {
+  if (isLocalImagePublicId(publicId)) {
+    await deleteLocalImage(publicId);
+    return;
+  }
   requireCloudinary();
   try {
     const result = await cloudinary.uploader.destroy(publicId, {
@@ -98,8 +114,11 @@ export async function deletePackageImage(publicId) {
   }
 }
 
-export async function uploadProfileImage(buffer) {
-  requireCloudinary();
+export async function uploadProfileImage(buffer, metadata) {
+  if (!isConfigured) {
+    if (env.NODE_ENV === "production") requireCloudinary();
+    return uploadLocalImage(buffer, { ...metadata, folder: "profiles" });
+  }
   const publicId = `caterpro/profiles/${randomUUID()}`;
   try {
     const result = await new Promise((resolve, reject) => {
@@ -134,6 +153,10 @@ export async function uploadProfileImage(buffer) {
 }
 
 export async function deleteProfileImage(publicId) {
+  if (isLocalImagePublicId(publicId)) {
+    await deleteLocalImage(publicId);
+    return;
+  }
   requireCloudinary();
   try {
     const result = await cloudinary.uploader.destroy(publicId, {
@@ -158,10 +181,18 @@ export async function deleteProfileImage(publicId) {
   }
 }
 
-export async function uploadBusinessProfileImage(buffer, managerId) {
-  requireCloudinary();
+export async function uploadBusinessProfileImage(buffer, managerId, metadata) {
   const safeManagerId =
     managerId.replace(/[^a-zA-Z0-9_-]/g, "").slice(-64) || "manager";
+  if (!isConfigured) {
+    if (env.NODE_ENV === "production") requireCloudinary();
+    return uploadLocalImage(buffer, {
+      ...metadata,
+      folder: "business-profiles",
+      managerId: safeManagerId,
+    });
+  }
+  requireCloudinary();
   const publicId = `caterpro/business-profiles/${safeManagerId}/${randomUUID()}`;
   try {
     const result = await new Promise((resolve, reject) => {
@@ -197,6 +228,10 @@ export async function uploadBusinessProfileImage(buffer, managerId) {
 }
 
 export async function deleteBusinessProfileImage(publicId) {
+  if (isLocalImagePublicId(publicId)) {
+    await deleteLocalImage(publicId);
+    return;
+  }
   requireCloudinary();
   try {
     const result = await cloudinary.uploader.destroy(publicId, {
@@ -223,4 +258,8 @@ export async function deleteBusinessProfileImage(publicId) {
 
 export function isCloudinaryConfigured() {
   return isConfigured;
+}
+
+export function isPackageImageStorageAvailable() {
+  return isConfigured || env.NODE_ENV !== "production";
 }

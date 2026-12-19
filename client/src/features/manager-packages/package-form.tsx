@@ -15,8 +15,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { publicApiRequest } from "@/lib/api-client";
-import type { PublicCategory } from "@/features/public-catalog/types";
+import { fetchPublicCategories } from "@/features/public-catalog/api";
 import {
   createManagerPackage,
   cleanupManagerPackageImages,
@@ -126,10 +125,7 @@ export function PackageForm({
   const categoriesQuery = useQuery({
     queryKey: ["manager-package-categories"],
     queryFn: async ({ signal }) => {
-      const response = await publicApiRequest<PublicCategory[]>(
-        "/categories?page=1&limit=100&sort=name",
-        { signal },
-      );
+      const response = await fetchPublicCategories(signal);
       return response.data;
     },
   });
@@ -154,6 +150,7 @@ export function PackageForm({
   const menuArray = useFieldArray({ control, name: "menuItems" });
   const status = useWatch({ control, name: "publicationStatus" });
   const menuItemValues = useWatch({ control, name: "menuItems" });
+  const hasCategories = (categoriesQuery.data?.length ?? 0) > 0;
   const imageUrls = { ...assetUrls };
   for (const image of packageQuery.data?.images ?? []) {
     imageUrls[image.publicId] ??= image.url;
@@ -292,8 +289,8 @@ export function PackageForm({
   if (categoriesQuery.error || (mode === "edit" && packageQuery.error)) {
     return (
       <p className="text-destructive py-8" role="alert">
-        {categoriesQuery.error instanceof Error
-          ? categoriesQuery.error.message
+        {categoriesQuery.error
+          ? "Package categories could not be loaded. Refresh the page to try again."
           : packageQuery.error instanceof Error
             ? packageQuery.error.message
             : "The package form could not be loaded."}
@@ -323,6 +320,16 @@ export function PackageForm({
         </p>
       </div>
 
+      {categoriesQuery.isSuccess && !hasCategories && (
+        <p
+          className="border-border bg-muted/50 text-muted-foreground mt-6 rounded-xl border p-4 text-sm leading-6"
+          role="status"
+        >
+          No active package categories are available. Ask an administrator to
+          add or activate a category before creating a package.
+        </p>
+      )}
+
       <form
         className="mt-8 space-y-8"
         onSubmit={handleSubmit(submit)}
@@ -349,8 +356,20 @@ export function PackageForm({
               label="Category"
               error={errors.categoryId?.message}
             >
-              <NativeSelect id="package-category" {...register("categoryId")}>
-                <option value="">Choose a category</option>
+              <NativeSelect
+                id="package-category"
+                {...register("categoryId")}
+                disabled={!hasCategories}
+              >
+                <option value="">
+                  {categoriesQuery.isPending
+                    ? "Loading categories…"
+                    : categoriesQuery.isError
+                      ? "Categories unavailable"
+                      : hasCategories
+                        ? "Choose a category"
+                        : "No active categories"}
+                </option>
                 {(categoriesQuery.data ?? []).map((category) => (
                   <option value={category.id} key={category.id}>
                     {category.name}
@@ -670,7 +689,12 @@ export function PackageForm({
           </Button>
           <Button
             type="submit"
-            disabled={isSubmitting || saveMutation.isPending || uploading}
+            disabled={
+              !hasCategories ||
+              isSubmitting ||
+              saveMutation.isPending ||
+              uploading
+            }
           >
             {isSubmitting || saveMutation.isPending
               ? "Saving…"

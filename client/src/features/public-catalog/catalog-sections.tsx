@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   fetchPublicCategories,
   fetchPublicFeaturedPackages,
-  isCloudinaryImage,
+  isSupportedImageUrl,
 } from "./api";
 import { PackageCard } from "./package-card";
 
@@ -80,7 +80,7 @@ function CategoryTiles() {
                   href={`/packages?categoryId=${encodeURIComponent(category.id)}`}
                   className="group bg-background focus-visible:ring-ring relative flex min-h-40 flex-col justify-end overflow-hidden rounded-2xl p-5 outline-none focus-visible:ring-3"
                 >
-                  {isCloudinaryImage(imageUrl) ? (
+                  {isSupportedImageUrl(imageUrl) ? (
                     <Image
                       src={imageUrl}
                       alt=""

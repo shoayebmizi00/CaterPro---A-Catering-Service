@@ -27,7 +27,7 @@ vi.mock("@/features/public-catalog/api", () => ({
     totalPages: typeof meta.totalPages === "number" ? meta.totalPages : 1,
   }),
   formatPrice: (value: string) => `BDT ${value}`,
-  isCloudinaryImage: () => false,
+  isSupportedImageUrl: () => false,
 }));
 
 import { PackageCatalog } from "@/features/public-catalog/package-catalog";

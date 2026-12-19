@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CustomerBookingCta } from "@/features/bookings/customer-booking-cta";
 import { ApiRequestError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-import { fetchPublicPackage, formatPrice, isCloudinaryImage } from "./api";
+import { fetchPublicPackage, formatPrice, isSupportedImageUrl } from "./api";
 
 function PackageDetailSkeleton() {
   return (
@@ -125,7 +125,7 @@ export function PackageDetail({ packageId }: { packageId: string }) {
           <div className="mt-5 grid items-start gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
             <div className="space-y-3">
               <div className="bg-brand-forest-soft relative aspect-[4/3] overflow-hidden rounded-[1.5rem]">
-                {isCloudinaryImage(selectedImage?.url) ? (
+                {isSupportedImageUrl(selectedImage?.url) ? (
                   <Image
                     src={selectedImage.url}
                     alt={`${packageItem.name} catering`}
@@ -163,7 +163,7 @@ export function PackageDetail({ packageId }: { packageId: string }) {
                           "ring-brand-forest ring-2 ring-offset-2",
                       )}
                     >
-                      {isCloudinaryImage(image.url) ? (
+                      {isSupportedImageUrl(image.url) ? (
                         <Image
                           src={image.url}
                           alt=""

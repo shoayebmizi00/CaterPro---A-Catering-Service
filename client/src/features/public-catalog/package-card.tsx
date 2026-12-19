@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowUpRight, Utensils } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { formatPrice, isCloudinaryImage } from "./api";
+import { formatPrice, isSupportedImageUrl } from "./api";
 import type { PublicPackage } from "./types";
 
 export function PackageCard({
@@ -20,7 +20,7 @@ export function PackageCard({
         className="focus-visible:ring-ring block rounded-[1.4rem] outline-none focus-visible:ring-3"
       >
         <div className="bg-brand-forest-soft relative aspect-[4/3] overflow-hidden rounded-[1.4rem]">
-          {isCloudinaryImage(image) ? (
+          {isSupportedImageUrl(image) ? (
             <Image
               src={image}
               alt={`${packageItem.name} catering`}

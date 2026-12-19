@@ -1,4 +1,5 @@
 import { fileTypeFromBuffer } from "file-type";
+import { getSafeImageDimensions } from "../../services/image-metadata.js";
 import { AppError } from "../../utils/app-error.js";
 import {
   deleteProfileImage,
@@ -34,7 +35,10 @@ export async function uploadOwnProfileImage(userId, file) {
     );
   }
 
-  const image = await uploadProfileImage(file.buffer);
+  const image = await uploadProfileImage(file.buffer, {
+    extension: detectedType.ext,
+    ...getSafeImageDimensions(file.buffer),
+  });
   const profile = await updateProfile(userId, {
     profileImageUrl: image.url,
   });

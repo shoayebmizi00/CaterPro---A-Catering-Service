@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   Bell,
@@ -10,23 +10,11 @@ import {
   ChartNoAxesCombined,
   ClipboardList,
   CreditCard,
-  LogOut,
   Menu,
   Package,
   Store,
-  UserRound,
 } from "lucide-react";
-import { toast } from "sonner";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Sheet,
   SheetContent,
@@ -36,7 +24,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { authClient } from "@/lib/auth-client";
+import { DashboardProfileMenu } from "@/components/dashboard/dashboard-profile-menu";
 import { NotificationBell } from "@/features/notifications/notification-bell";
 
 const navigation = [
@@ -83,17 +71,6 @@ interface DashboardUser {
   image?: string | null;
 }
 
-function initials(name: string) {
-  return (
-    name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join("") || "CP"
-  );
-}
-
 function currentSection(pathname: string) {
   if (pathname.startsWith("/dashboard/manager/packages")) {
     return { label: "My Packages", href: "/dashboard/manager/packages" };
@@ -133,27 +110,8 @@ export function ManagerDashboardShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
   const section = currentSection(pathname);
-
-  async function signOut() {
-    setIsSigningOut(true);
-    try {
-      const { error } = await authClient.signOut();
-      if (error) {
-        toast.error("Unable to sign out. Please try again.");
-        return;
-      }
-      router.replace("/");
-      router.refresh();
-    } catch {
-      toast.error("Unable to sign out. Please try again.");
-    } finally {
-      setIsSigningOut(false);
-    }
-  }
 
   function navLinks(mobile = false) {
     return navigation.map(({ href, label, icon: Icon }) => {
@@ -244,49 +202,11 @@ export function ManagerDashboardShell({
 
             <div className="flex items-center gap-1 sm:gap-2">
               <NotificationBell audience="manager" />
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  aria-label={`Open profile menu for ${user.name}`}
-                  className="focus-visible:ring-ring flex min-h-11 items-center gap-2 rounded-full outline-none focus-visible:ring-3"
-                >
-                  <span className="hidden max-w-36 truncate text-right text-sm sm:block">
-                    {user.name}
-                  </span>
-                  <Avatar>
-                    {user.image && (
-                      <AvatarImage
-                        src={user.image}
-                        alt=""
-                        referrerPolicy="no-referrer"
-                      />
-                    )}
-                    <AvatarFallback>{initials(user.name)}</AvatarFallback>
-                  </Avatar>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-56">
-                  <DropdownMenuLabel>
-                    <span className="block truncate">{user.name}</span>
-                    <span className="text-muted-foreground block truncate text-xs font-normal">
-                      {user.email}
-                    </span>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    render={<Link href="/dashboard/manager/business-profile" />}
-                  >
-                    <UserRound aria-hidden="true" />
-                    Account and business profile
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={isSigningOut}
-                    onClick={signOut}
-                    variant="destructive"
-                  >
-                    <LogOut aria-hidden="true" />
-                    {isSigningOut ? "Signing out…" : "Sign out"}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <DashboardProfileMenu
+                user={user}
+                profileHref="/dashboard/manager/business-profile"
+                profileLabel="Account and business profile"
+              />
             </div>
           </header>
 

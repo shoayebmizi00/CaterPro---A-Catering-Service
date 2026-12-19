@@ -1,4 +1,5 @@
 import express from "express";
+import { localPackageImageDirectory } from "./services/local-image-storage.js";
 import { handleAuthRequest } from "./auth/auth-handler.js";
 import { env } from "./config/env.js";
 import { errorHandler } from "./middlewares/error-handler.js";
@@ -16,6 +17,19 @@ app.use(requestIdMiddleware);
 app.use(requestLogger());
 app.use(securityHeaders);
 app.use(corsPolicy);
+if (env.NODE_ENV !== "production") {
+  app.use(
+    "/uploads",
+    express.static(localPackageImageDirectory, {
+      dotfiles: "deny",
+      index: false,
+      setHeaders(response) {
+        response.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+        response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      },
+    }),
+  );
+}
 app.use(
   [
     "/api/auth/sign-in/email",

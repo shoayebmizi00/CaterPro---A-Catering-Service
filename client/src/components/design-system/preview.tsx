@@ -33,9 +33,9 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -360,18 +360,19 @@ export function DesignSystemPreview() {
                       <ChevronDown aria-hidden="true" size={16} />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start">
-                      <DropdownMenuLabel>Preview actions</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() => setSelectedAction("Palette selected")}
-                      >
-                        Color palette
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() => setSelectedAction("Type selected")}
-                      >
-                        Typography
-                      </DropdownMenuItem>
+                      <DropdownMenuGroup>
+                        <DropdownMenuLabel>Preview actions</DropdownMenuLabel>
+                        <DropdownMenuItem
+                          onClick={() => setSelectedAction("Palette selected")}
+                        >
+                          Color palette
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => setSelectedAction("Type selected")}
+                        >
+                          Typography
+                        </DropdownMenuItem>
+                      </DropdownMenuGroup>
                     </DropdownMenuContent>
                   </DropdownMenu>
 

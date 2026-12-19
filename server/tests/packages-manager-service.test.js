@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   findUnreferencedPackageAssets: vi.fn(),
   insertManagerPackage: vi.fn(),
   insertPackageAsset: vi.fn(),
-  isCloudinaryConfigured: vi.fn(),
+  isPackageImageStorageAvailable: vi.fn(),
   listManagerPackages: vi.fn(),
   listPublishedPackages: vi.fn(),
   recordAdminAudit: vi.fn(),
@@ -52,7 +52,7 @@ vi.mock("../src/services/notifications.js", () => ({
 
 vi.mock("../src/services/cloudinary.js", () => ({
   deletePackageImage: mocks.deletePackageImage,
-  isCloudinaryConfigured: mocks.isCloudinaryConfigured,
+  isPackageImageStorageAvailable: mocks.isPackageImageStorageAvailable,
   uploadPackageImage: mocks.uploadPackageImage,
 }));
 
@@ -135,7 +135,7 @@ describe("manager package service", () => {
   });
 
   it("rejects image content that does not match an allowed image signature", async () => {
-    mocks.isCloudinaryConfigured.mockReturnValue(true);
+    mocks.isPackageImageStorageAvailable.mockReturnValue(true);
 
     await expect(
       uploadManagerPackageImage("66f000000000000000000002", {
@@ -152,7 +152,7 @@ describe("manager package service", () => {
   });
 
   it("does not record an asset when Cloudinary upload fails", async () => {
-    mocks.isCloudinaryConfigured.mockReturnValue(true);
+    mocks.isPackageImageStorageAvailable.mockReturnValue(true);
     mocks.uploadPackageImage.mockRejectedValue(
       new AppError(502, "IMAGE_UPLOAD_FAILED", "Upload failed."),
     );
@@ -238,7 +238,7 @@ describe("manager package service", () => {
   });
 
   it("records the authenticated owner and Cloudinary metadata after upload", async () => {
-    mocks.isCloudinaryConfigured.mockReturnValue(true);
+    mocks.isPackageImageStorageAvailable.mockReturnValue(true);
     mocks.uploadPackageImage.mockResolvedValue({
       publicId:
         "caterpro/packages/66f000000000000000000002/8d4edb36-5d6e-4e16-a3df-2ca68f193856",

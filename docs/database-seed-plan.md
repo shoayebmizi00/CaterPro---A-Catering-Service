@@ -55,6 +55,8 @@ Example development categories:
 - Social Gathering
 
 Each category seed is idempotent by slug.
+Development startup inserts these categories only when the category collection
+is empty; existing or deactivated categories are not overwritten or restored.
 
 ## 6. Package seeds
 

@@ -1,4 +1,5 @@
 import { publicApiRequest } from "@/lib/api-client";
+import { apiBaseUrl } from "@/lib/api-config";
 import type {
   PageMeta,
   PublicCategory,
@@ -68,13 +69,22 @@ export function formatPrice(price: string, currency: string) {
   }).format(numericPrice);
 }
 
-export function isCloudinaryImage(url: unknown): url is string {
+export function isSupportedImageUrl(url: unknown): url is string {
   if (typeof url !== "string") return false;
   try {
     const parsedUrl = new URL(url);
-    return (
+    if (
       parsedUrl.protocol === "https:" &&
       parsedUrl.hostname === "res.cloudinary.com"
+    ) {
+      return true;
+    }
+
+    return (
+      parsedUrl.origin === new URL(apiBaseUrl).origin &&
+      /^\/uploads\/(?:packages|profiles|business-profiles)\//.test(
+        parsedUrl.pathname,
+      )
     );
   } catch {
     return false;

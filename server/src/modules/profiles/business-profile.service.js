@@ -1,4 +1,5 @@
 import { fileTypeFromBuffer } from "file-type";
+import { getSafeImageDimensions } from "../../services/image-metadata.js";
 import { AppError } from "../../utils/app-error.js";
 import {
   deleteBusinessProfileImage,
@@ -34,7 +35,10 @@ export async function uploadOwnBusinessImage(managerId, file) {
     );
   }
 
-  const image = await uploadBusinessProfileImage(file.buffer, managerId);
+  const image = await uploadBusinessProfileImage(file.buffer, managerId, {
+    extension: detectedType.ext,
+    ...getSafeImageDimensions(file.buffer),
+  });
   const profile = await updateManagerBusinessImage(managerId, image.url);
   if (!profile) {
     await deleteBusinessProfileImage(image.publicId);

@@ -16,6 +16,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -127,17 +128,19 @@ export function AuthNavbar() {
           </Avatar>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-60">
-          <DropdownMenuLabel>
-            <span className="block truncate">{session.user.name}</span>
-            <span className="text-muted-foreground block truncate text-xs font-normal">
-              {session.user.email}
-            </span>
-          </DropdownMenuLabel>
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>
+              <span className="block truncate">{session.user.name}</span>
+              <span className="text-muted-foreground block truncate text-xs font-normal">
+                {session.user.email}
+              </span>
+            </DropdownMenuLabel>
+            <DropdownMenuItem render={<Link href={dashboardHref ?? "/"} />}>
+              <LayoutDashboard aria-hidden="true" />
+              Dashboard
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem render={<Link href={dashboardHref ?? "/"} />}>
-            <LayoutDashboard aria-hidden="true" />
-            Dashboard
-          </DropdownMenuItem>
           <DropdownMenuItem disabled={isSigningOut} onClick={signOut}>
             <LogOut aria-hidden="true" />
             {isSigningOut ? "Signing out…" : "Sign out"}

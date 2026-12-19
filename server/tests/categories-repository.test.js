@@ -11,6 +11,7 @@ const {
   deactivateCategory,
   findCategoryById,
   listCategories,
+  seedDevelopmentCategories,
 } = await import("../src/modules/categories/categories.repository.js");
 
 function createCursor(documents) {
@@ -95,5 +96,40 @@ describe("category repository", () => {
     });
     expect(category.isActive).toBe(false);
     expect(getCollection).not.toHaveBeenCalledWith("packages");
+  });
+
+  it("adds the documented development categories only to an empty collection", async () => {
+    const updateOne = vi.fn().mockResolvedValue({ upsertedCount: 1 });
+    const collection = {
+      countDocuments: vi.fn().mockResolvedValue(0),
+      updateOne,
+    };
+    getCollection.mockReturnValue(collection);
+
+    await expect(seedDevelopmentCategories()).resolves.toBe(5);
+
+    expect(collection.countDocuments).toHaveBeenCalledWith({});
+    expect(updateOne).toHaveBeenCalledTimes(5);
+    expect(updateOne).toHaveBeenCalledWith(
+      { slug: "wedding" },
+      expect.objectContaining({
+        $setOnInsert: expect.objectContaining({
+          name: "Wedding",
+          isActive: true,
+        }),
+      }),
+      { upsert: true },
+    );
+  });
+
+  it("does not restore seeded categories after categories already exist", async () => {
+    const collection = {
+      countDocuments: vi.fn().mockResolvedValue(2),
+      updateOne: vi.fn(),
+    };
+    getCollection.mockReturnValue(collection);
+
+    await expect(seedDevelopmentCategories()).resolves.toBe(0);
+    expect(collection.updateOne).not.toHaveBeenCalled();
   });
 });

@@ -27,6 +27,7 @@ vi.mock("../src/database/connection.js", () => ({
 
 vi.mock("../src/database/indexes.js", () => ({
   initializeIndexes: mocks.initializeIndexes,
+  registerCollectionIndexes: vi.fn(),
 }));
 
 vi.mock("../src/config/env.js", () => ({

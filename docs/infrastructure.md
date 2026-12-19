@@ -138,8 +138,11 @@ initialization fails. Payment initiation and callback verification are not
 implemented; SSLCommerz settings are not currently consumed, and payments must
 remain disabled until that workflow is built and verified.
 
-Cloudinary is optional for API startup but required to enable manager package
-image uploads:
+Cloudinary is optional for API startup and local development. Without
+Cloudinary, development stores uploaded package and profile images under
+`server/uploads/`, served by the API; this directory is ignored by Git and
+should be backed up only if the local environment needs persistence. Production
+uploads require Cloudinary credentials:
 
 - `CLOUDINARY_CLOUD_NAME`
 - `CLOUDINARY_API_KEY`

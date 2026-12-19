@@ -48,6 +48,60 @@ const CATEGORY_PROJECTION = {
   updatedAt: 1,
 };
 
+const DEVELOPMENT_CATEGORIES = [
+  {
+    name: "Wedding",
+    slug: "wedding",
+    description: "Catering for wedding celebrations and receptions.",
+  },
+  {
+    name: "Corporate",
+    slug: "corporate",
+    description: "Catering for business meetings and company events.",
+  },
+  {
+    name: "Birthday",
+    slug: "birthday",
+    description: "Catering for birthday parties and family celebrations.",
+  },
+  {
+    name: "Conference",
+    slug: "conference",
+    description: "Catering for conferences, seminars, and workshops.",
+  },
+  {
+    name: "Social Gathering",
+    slug: "social-gathering",
+    description: "Catering for community and social events.",
+  },
+];
+
+export async function seedDevelopmentCategories() {
+  const categories = getCollection("categories");
+  if ((await categories.countDocuments({})) > 0) return 0;
+
+  const now = new Date();
+  let insertedCount = 0;
+  for (const category of DEVELOPMENT_CATEGORIES) {
+    const result = await categories.updateOne(
+      { slug: category.slug },
+      {
+        $setOnInsert: {
+          ...category,
+          image: null,
+          icon: null,
+          isActive: true,
+          createdAt: now,
+          updatedAt: now,
+        },
+      },
+      { upsert: true },
+    );
+    insertedCount += result.upsertedCount ?? 0;
+  }
+  return insertedCount;
+}
+
 export async function listCategories({ page, limit, activeOnly, sort }) {
   const filter = activeOnly === "false" ? {} : { isActive: true };
   const sortOrder =

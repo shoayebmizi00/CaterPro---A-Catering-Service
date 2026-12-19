@@ -8,6 +8,7 @@ import {
   getDatabase,
 } from "./database/connection.js";
 import { initializeIndexes } from "./database/indexes.js";
+import { seedDevelopmentCategories } from "./modules/categories/categories.repository.js";
 import { env } from "./config/env.js";
 import { logger } from "./config/logger.js";
 
@@ -15,6 +16,9 @@ export async function startServer() {
   try {
     await connectDatabase();
     await initializeIndexes(getDatabase());
+    if (env.NODE_ENV === "development") {
+      await seedDevelopmentCategories();
+    }
     initializeAuth();
     logger.info("MongoDB connection established.");
   } catch (error) {
