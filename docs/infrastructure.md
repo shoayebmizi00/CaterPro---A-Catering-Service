@@ -108,7 +108,8 @@ SSLCommerz -> Render/Railway callback endpoint
 
 - `/health/live`: process liveness.
 - `/health/ready`: database, BetterAuth, and required configuration readiness.
-- callback endpoint must remain available independently of page availability.
+- once payment callbacks are implemented, keep the callback endpoint available
+  independently of page availability.
 - provider credentials must not be reported in health responses.
 
 ## 7. Environment variables
@@ -128,12 +129,14 @@ Required server configuration:
 - `GOOGLE_CLIENT_SECRET`
 - `AUTH_RATE_LIMIT_WINDOW_MS`
 - `AUTH_RATE_LIMIT_MAX`
-- `SSLCOMMERZ_STORE_ID`
-- `SSLCOMMERZ_STORE_PASSWORD`
-- `SSLCOMMERZ_SANDBOX_URL`
-- `SSLCOMMERZ_CALLBACK_URL`
 - `GEMINI_API_KEY`
 - `GEMINI_MODEL`
+
+Production must set `MONGODB_URI` explicitly. The server does not use its
+development localhost default in production and will not start if MongoDB
+initialization fails. Payment initiation and callback verification are not
+implemented; SSLCommerz settings are not currently consumed, and payments must
+remain disabled until that workflow is built and verified.
 
 Cloudinary is optional for API startup but required to enable manager package
 image uploads:
@@ -192,4 +195,5 @@ Payment callback tests must use sandbox/test provider behavior and never product
 - MongoDB indexes support role-owned and time-based queries.
 - AI and provider requests use limits and retries.
 - notification delivery can move to a queue later if volume requires it.
-- no in-memory-only rate-limit state across production instances.
+- the current rate limiter is process-local; use shared rate-limit state before
+  running multiple production instances.

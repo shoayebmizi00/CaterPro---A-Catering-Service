@@ -36,6 +36,9 @@ export async function startServer() {
         "MongoDB cleanup after startup failure failed.",
       );
     }
+    if (env.NODE_ENV === "production") {
+      throw error;
+    }
   }
 
   const server = app.listen(env.PORT, () => {

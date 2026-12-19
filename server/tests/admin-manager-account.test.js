@@ -66,8 +66,12 @@ describe("admin manager account creation", () => {
         action: "MANAGER_ACCOUNT_CREATED",
         resourceType: "user",
         resourceId: "manager-id",
+        details: { role: "manager" },
       }),
     );
+    const auditPayload = audit.recordAdminAudit.mock.calls[0][0];
+    expect(JSON.stringify(auditPayload)).not.toContain(managerInput.email);
+    expect(JSON.stringify(auditPayload)).not.toContain(managerInput.password);
     expect(notifications.createNotificationEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: "manager-id",

@@ -127,7 +127,7 @@ export async function createManagerAccount({
     action: "MANAGER_ACCOUNT_CREATED",
     resourceType: "user",
     resourceId: created.userId,
-    details: { email, role: "manager" },
+    details: { role: "manager" },
   });
   if (user) {
     await notifyAccountModeration({

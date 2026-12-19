@@ -73,6 +73,37 @@ const envSchema = z.object({
     .default(1024 * 1024),
 });
 
+export function validateProductionEnvironment(
+  configuration,
+  rawEnvironment = process.env,
+) {
+  if (configuration.NODE_ENV !== "production") return;
+
+  if (!rawEnvironment.MONGODB_URI?.trim()) {
+    throw new Error(
+      "Production requires MONGODB_URI to be explicitly configured.",
+    );
+  }
+
+  if (
+    !configuration.BETTER_AUTH_SECRET ||
+    !configuration.BETTER_AUTH_URL.startsWith("https://") ||
+    !configuration.GOOGLE_CLIENT_ID ||
+    !configuration.GOOGLE_CLIENT_SECRET ||
+    (configuration.JWT_ISSUER &&
+      !configuration.JWT_ISSUER.startsWith("https://")) ||
+    (configuration.JWT_JWKS_URL &&
+      !configuration.JWT_JWKS_URL.startsWith("https://")) ||
+    configuration.CLIENT_ORIGINS.split(",").some(
+      (origin) => !origin.trim().startsWith("https://"),
+    )
+  ) {
+    throw new Error(
+      "Production requires auth secrets, Google OAuth credentials, HTTPS URLs, and HTTPS client origins.",
+    );
+  }
+}
+
 const parsedEnv = envSchema.safeParse(process.env);
 
 if (!parsedEnv.success) {
@@ -105,24 +136,7 @@ if (cloudinaryConfigCount !== 0 && cloudinaryConfigCount !== 3) {
   );
 }
 
-if (
-  parsedEnv.data.NODE_ENV === "production" &&
-  (!parsedEnv.data.BETTER_AUTH_SECRET ||
-    !parsedEnv.data.BETTER_AUTH_URL.startsWith("https://") ||
-    !parsedEnv.data.GOOGLE_CLIENT_ID ||
-    !parsedEnv.data.GOOGLE_CLIENT_SECRET ||
-    (parsedEnv.data.JWT_ISSUER &&
-      !parsedEnv.data.JWT_ISSUER.startsWith("https://")) ||
-    (parsedEnv.data.JWT_JWKS_URL &&
-      !parsedEnv.data.JWT_JWKS_URL.startsWith("https://")) ||
-    parsedEnv.data.CLIENT_ORIGINS.split(",").some(
-      (origin) => !origin.trim().startsWith("https://"),
-    ))
-) {
-  throw new Error(
-    "Production requires auth secrets, Google OAuth credentials, HTTPS URLs, and HTTPS client origins.",
-  );
-}
+validateProductionEnvironment(parsedEnv.data, process.env);
 
 export const env = Object.freeze({
   ...parsedEnv.data,
