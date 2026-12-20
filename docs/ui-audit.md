@@ -242,10 +242,11 @@ Run from `client/`:
 | TypeScript | `npm run typecheck` | Pass |
 | Lint | `npm run lint` | Pass |
 | Production build | `NEXT_PUBLIC_API_BASE_URL="https://api.caterpro.test/api/v1" npm run build` | Pass; 48 routes generated |
-| Tests | `npm test` | Pass; 35 tests |
-| Browser tests | `npx playwright test` | Pass; 14 tests across desktop and mobile (review flow no longer skipped) |
+| Tests | `npm test` | Pass; 40 tests |
+| Browser tests | `npx playwright test` | Pass; 16 tests across desktop and mobile (review flow no longer skipped; customer sign-in landing and dashboard public link covered) |
 
 Server verification after follow-up: lint passed and the full suite passed (285
 tests passed, 7 skipped). The follow-up also added the reviews module, customer
-catalog route, shared unauthorized page, dynamic testimonials and footer
-contact/social configuration.
+catalog route, shared unauthorized page, dynamic testimonials, footer
+contact/social configuration, a customer dashboard link to the public site, and
+role-aware customer landing on the public home page after authentication.

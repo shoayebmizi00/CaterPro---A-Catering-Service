@@ -133,11 +133,22 @@ function makeBooking(
   };
 }
 
+type MockSessionUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+};
+
 async function mockAuthSession(
   page: Page,
-  user: { id: string; name: string; email: string; role: string } | null,
+  userOrResolver: MockSessionUser | null | (() => MockSessionUser | null),
 ) {
+  const resolveUser = () =>
+    typeof userOrResolver === "function" ? userOrResolver() : userOrResolver;
+
   await page.route("**/api/auth/get-session**", async (route) => {
+    const user = resolveUser();
     if (!user) {
       await route.fulfill({
         status: 200,
@@ -165,6 +176,7 @@ async function mockAuthSession(
   });
 
   await page.route("**/api/auth/token**", async (route) => {
+    const user = resolveUser();
     if (!user) {
       await route.fulfill({
         status: 401,
@@ -181,6 +193,7 @@ async function mockAuthSession(
   });
 
   await page.route("**/api/v1/auth/me**", async (route) => {
+    const user = resolveUser();
     if (!user) {
       await route.fulfill({
         status: 401,
@@ -324,11 +337,23 @@ test.describe("CaterPro E2E Journeys", () => {
       page.getByRole("heading", { name: "Royal Wedding Feast" }),
     ).toBeVisible();
 
-    // View payment history
+    // View payment history and confirm the dashboard links back to the public site
     await page.goto("/dashboard/customer/payments");
     await expect(
       page.getByText("TXN-E2E-001").filter({ visible: true }).first(),
     ).toBeVisible();
+    if ((page.viewportSize()?.width ?? 1280) < 1024) {
+      await page
+        .getByRole("button", { name: "Open dashboard navigation" })
+        .click();
+    }
+    const publicPageLink = page
+      .getByRole("link", { name: "Go to Public Page" })
+      .filter({ visible: true })
+      .first();
+    await expect(publicPageLink).toHaveAttribute("href", "/");
+    await publicPageLink.click();
+    await expect(page).toHaveURL(/\/$/);
   });
 
   test("Journey A.12: submit a customer review for a completed booking", async ({
@@ -555,6 +580,73 @@ test.describe("CaterPro E2E Journeys", () => {
     await mockAuthSession(page, null);
     await page.goto("/dashboard/customer");
     await expect(page).toHaveURL(/\/login/);
+  });
+
+  test("Customer sign-in and /dashboard land on the public home page", async ({
+    page,
+  }) => {
+    let signedIn = false;
+    const customer = {
+      id: "cust-1",
+      name: "Aisha Rahman",
+      email: "aisha@example.test",
+      role: "customer",
+    };
+    await mockAuthSession(page, () => (signedIn ? customer : null));
+    await mockCommonReadApis(page);
+    await page.route("**/api/v1/packages**", async (route) => {
+      await route.fulfill(
+        jsonEnvelope([makePackage()], {
+          page: 1,
+          limit: 12,
+          total: 1,
+          totalPages: 1,
+        }),
+      );
+    });
+    await page.route("**/api/v1/reviews/featured**", async (route) => {
+      await route.fulfill(
+        jsonEnvelope([], { page: 1, limit: 6, total: 0, totalPages: 1 }),
+      );
+    });
+    await page.route("**/api/auth/sign-in/email", async (route) => {
+      signedIn = true;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          redirect: false,
+          token: "e2e-mocked-session-token",
+          user: {
+            ...customer,
+            emailVerified: true,
+            image: null,
+          },
+        }),
+      });
+    });
+
+    await page.goto("/login");
+    await page.getByLabel("Email address").fill(customer.email);
+    await page
+      .getByLabel("Password", { exact: true })
+      .fill("ValidPassword123!");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+
+    await expect(page).toHaveURL(/\/$/);
+    await expect(
+      page.getByRole("heading", {
+        name: "A little more care, in every course.",
+      }),
+    ).toBeVisible();
+
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(
+      page.getByRole("heading", {
+        name: "A little more care, in every course.",
+      }),
+    ).toBeVisible();
   });
 
   test("Production-like: API failure renders accessible error state and recovers on retry", async ({

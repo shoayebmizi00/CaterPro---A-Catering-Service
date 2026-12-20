@@ -73,7 +73,7 @@ export function DashboardLayoutClient({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (pathname === "/dashboard" && currentResult?.user?.role === "customer") {
-      router.replace("/dashboard/customer");
+      router.replace("/");
     } else if (
       pathname === "/dashboard" &&
       currentResult?.user?.role === "manager"

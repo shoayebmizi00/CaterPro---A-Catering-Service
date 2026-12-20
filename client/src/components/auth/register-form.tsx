@@ -13,7 +13,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { authClient } from "@/lib/auth-client";
-import { getSafeCallbackPath } from "@/lib/auth-redirect";
+import { getSafeCallbackPath, resolvePostAuthPath } from "@/lib/auth-redirect";
 import { SocialAuthButtons } from "./social-auth-buttons";
 
 const phonePattern = /^[0-9+() -]{7,20}$/;
@@ -85,8 +85,10 @@ export function RegisterForm({ callbackURL }: { callbackURL: string | null }) {
       callbackURL,
       window.location.origin,
     );
+    const explicitCallback =
+      callbackPath === "/dashboard" ? null : callbackPath;
     try {
-      const { error } = await authClient.signUp.email({
+      const { data, error } = await authClient.signUp.email({
         name: values.name,
         email: values.email,
         password: values.password,
@@ -99,7 +101,11 @@ export function RegisterForm({ callbackURL }: { callbackURL: string | null }) {
               applicationMessage: values.managerApplicationMessage || undefined,
             }
           : {}),
-        callbackURL: `${window.location.origin}${callbackPath}`,
+        ...(explicitCallback
+          ? {
+              callbackURL: `${window.location.origin}${explicitCallback}`,
+            }
+          : {}),
       });
 
       if (error) {
@@ -115,7 +121,13 @@ export function RegisterForm({ callbackURL }: { callbackURL: string | null }) {
         );
       }
       router.replace(
-        isManagerApplication ? "/dashboard/customer" : callbackPath,
+        isManagerApplication
+          ? "/dashboard/customer"
+          : resolvePostAuthPath(
+              explicitCallback,
+              window.location.origin,
+              data?.user?.role,
+            ),
       );
       router.refresh();
     } catch {

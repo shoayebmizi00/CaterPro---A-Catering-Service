@@ -28,13 +28,14 @@ robots and sitemap generation use the production URL.
 - **Authentication and RBAC:** BetterAuth with email/password and Google/GitHub
   OAuth, short-lived JWT access tokens verified through JWKS, role-based access
   control for `customer`, `manager` and `admin`, plus manager approval by an
-  administrator.
+  administrator. Customer sign-in and registration land on the public home page;
+  manager applications continue to the customer dashboard while pending review.
 - **Public catering catalog:** Server-driven package search, category and price
   filters, sorting, pagination and package detail pages backed by the API.
 - **Customer dashboard:** Explore published packages, submit booking requests,
   track booking status and event progress, cancel only Pending bookings, view
-  payment status/history, manage profile, read notifications and use the AI
-  package assistant.
+  payment status/history, manage profile, read notifications, use the AI
+  package assistant and return to the public site from the navigation.
 - **Booking lifecycle:** Immutable package/menu snapshots, server-calculated
   totals, manager accept/reject decisions, event progression
   (Confirmed → Preparation → In Progress → Completed) and transactional

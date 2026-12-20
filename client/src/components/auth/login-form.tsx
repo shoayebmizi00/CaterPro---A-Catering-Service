@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
-import { getSafeCallbackPath } from "@/lib/auth-redirect";
+import { getSafeCallbackPath, resolvePostAuthPath } from "@/lib/auth-redirect";
 import { SocialAuthButtons } from "./social-auth-buttons";
 
 const loginSchema = z.object({
@@ -51,10 +51,16 @@ export function LoginForm() {
       callbackURL,
       window.location.origin,
     );
+    const explicitCallback =
+      callbackPath === "/dashboard" ? null : callbackPath;
     try {
-      const { error } = await authClient.signIn.email({
+      const { data, error } = await authClient.signIn.email({
         ...values,
-        callbackURL: `${window.location.origin}${callbackPath}`,
+        ...(explicitCallback
+          ? {
+              callbackURL: `${window.location.origin}${explicitCallback}`,
+            }
+          : {}),
       });
 
       if (error) {
@@ -62,7 +68,13 @@ export function LoginForm() {
         return;
       }
 
-      router.replace(callbackPath);
+      router.replace(
+        resolvePostAuthPath(
+          explicitCallback,
+          window.location.origin,
+          data?.user?.role,
+        ),
+      );
       router.refresh();
     } catch {
       setFormError("Sign-in is temporarily unavailable. Please try again.");

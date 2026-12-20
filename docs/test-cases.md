@@ -51,7 +51,7 @@ to exercise the case is not implemented.
 
 | ID | Scenario and expected result | Current coverage/status |
 | --- | --- | --- |
-| UI-001 | Login/register validation, safe internal callback redirect, and no role/status fields in registration | Verified: React Testing Library |
+| UI-001 | Login/register validation, safe internal callback redirect, role-aware post-auth landing (Customer to public home), and no privileged role/status fields in registration | Verified: React Testing Library and mocked Playwright browser coverage |
 | UI-002 | Booking form blocks non-Customers, invalid package IDs, and below-minimum guests; valid form submits server request | Partial: component tests mock the booking API |
 | UI-003 | Catalog package display, invalid price range, empty state, and API error/retry | Verified: component tests mock catalog API |
 | UI-004 | Booking details, status badges, disabled Pay Now state, payment history, notifications, and empty/error states | Partial: component tests use fixtures; checkout is intentionally disabled |
@@ -73,7 +73,7 @@ to exercise the case is not implemented.
 | AI-001 | Matching/no-match/insufficient-budget recommendations use actual public package records; fabricated package IDs/menu entries are rejected | Verified at service/provider boundary with controlled fixtures; no live Gemini request is part of the suite |
 | AI-002 | Gemini timeout, invalid response, rate/length limit, and prompt-injection rejection are safe | Verified in focused unit/provider tests, not against external Gemini |
 | IMG-001 | Upload MIME/size validation, Cloudinary failure, and ownership cleanup are tested without production credentials | Partial: test current API/service boundaries; no live Cloudinary upload is run |
-| E2E-001 | Customer catalog, booking detail/progress, payment-disabled notice, and payment-history screen navigation | Partial: mocked route/UI smoke only; it does not create a booking or payment |
+| E2E-001 | Customer catalog, booking detail/progress, payment-disabled notice, payment-history screen navigation, and return to the public home page from the dashboard | Partial: mocked route/UI smoke only; it does not create a booking or payment |
 | E2E-002 | Manager package/booking/payment read screens | Partial: mocked route/UI smoke only |
 | E2E-003 | Admin category/manager/transaction read screens | Partial: mocked route/UI smoke only |
 | E2E-004 | Browser session refresh, direct route guard, API error/retry, and public-page responsive layout | Partial/verified by mocked browser tests |

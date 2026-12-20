@@ -8,6 +8,7 @@ import {
   Bell,
   CalendarDays,
   CreditCard,
+  Globe2,
   LayoutDashboard,
   Menu,
   Search,
@@ -63,6 +64,11 @@ const navigation = [
     href: "/dashboard/customer/profile",
     label: "My Profile",
     icon: UserRound,
+  },
+  {
+    href: "/",
+    label: "Go to Public Page",
+    icon: Globe2,
   },
 ];
 

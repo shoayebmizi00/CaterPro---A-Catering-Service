@@ -16,7 +16,7 @@ running; deployment configuration and real credentials were not tested.
 | Area                          | Status                  | Evidence / remaining work                                                                                                                                                                                                  |
 | ----------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Frontend build                | Verified locally        | Next.js production build succeeded; generated 48 static/partially prerendered routes plus a dynamic sitemap. Build environment used reserved `.example` API hosts, not deployment URLs.                                    |
-| Frontend tests                | Verified locally        | 35 tests passed after the reviews, customer catalog and accessibility additions.                                                                                                                                           |
+| Frontend tests                | Verified locally        | 40 tests passed after the reviews, customer catalog, accessibility, customer navigation, and authentication landing additions.                                                                                              |
 | Backend tests                 | Verified locally        | Latest full suite: 285 passed, 7 skipped.                                                                                                                                                                                  |
 | API liveness                  | Implemented             | `GET /api/v1/health/live` returns process liveness without a database dependency.                                                                                                                                          |
 | API readiness                 | Implemented             | `GET /api/v1/health/ready` returns 503 when MongoDB is disconnected and 200 after a successful database ping.                                                                                                              |
@@ -70,7 +70,7 @@ running; deployment configuration and real credentials were not tested.
 
 ## Local verification performed
 
-- Frontend tests: 35 passed.
+- Frontend tests: 40 passed.
 - Backend full suite: 285 passed, 7 skipped.
 - Frontend production build: succeeded (48 routes).
 - Frontend lint/typecheck and backend lint: passed.

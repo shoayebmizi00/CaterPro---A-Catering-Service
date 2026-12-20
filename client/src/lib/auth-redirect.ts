@@ -12,3 +12,20 @@ export function getSafeCallbackPath(
     return "/dashboard";
   }
 }
+
+export function getRoleLandingPath(role: string | null | undefined) {
+  if (role === "customer") return "/";
+  if (role === "manager") return "/dashboard/manager";
+  if (role === "admin") return "/dashboard/admin";
+  return "/dashboard";
+}
+
+export function resolvePostAuthPath(
+  callbackURL: string | null,
+  origin: string,
+  role: string | null | undefined,
+) {
+  const callbackPath = getSafeCallbackPath(callbackURL, origin);
+  if (callbackPath !== "/dashboard") return callbackPath;
+  return getRoleLandingPath(role);
+}

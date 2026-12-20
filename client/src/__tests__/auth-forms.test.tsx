@@ -101,6 +101,81 @@ describe("Authentication forms", () => {
     );
   });
 
+  it("redirects a customer to the public home page after sign-in by default", async () => {
+    const user = userEvent.setup();
+    mocks.signInEmail.mockResolvedValue({
+      data: { user: { role: "customer" }, token: "token", redirect: false },
+      error: null,
+    });
+    render(<LoginForm />);
+
+    await user.type(
+      screen.getByLabelText("Email address"),
+      "customer@example.test",
+    );
+    await user.type(screen.getByLabelText("Password"), "ValidPassword123!");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/"));
+    expect(mocks.signInEmail.mock.calls[0][0]).not.toHaveProperty(
+      "callbackURL",
+    );
+  });
+
+  it.each([
+    ["manager", "/dashboard/manager"],
+    ["admin", "/dashboard/admin"],
+  ])(
+    "redirects a %s to their role dashboard by default after sign-in",
+    async (role, expectedPath) => {
+      const user = userEvent.setup();
+      mocks.signInEmail.mockResolvedValue({
+        data: { user: { role }, token: "token", redirect: false },
+        error: null,
+      });
+      render(<LoginForm />);
+
+      await user.type(
+        screen.getByLabelText("Email address"),
+        `${role}@example.test`,
+      );
+      await user.type(screen.getByLabelText("Password"), "ValidPassword123!");
+      await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+      await waitFor(() =>
+        expect(mocks.replace).toHaveBeenCalledWith(expectedPath),
+      );
+    },
+  );
+
+  it("keeps an explicit internal callback path for customer sign-in", async () => {
+    const user = userEvent.setup();
+    mocks.signInEmail.mockResolvedValue({
+      data: { user: { role: "customer" }, token: "token", redirect: false },
+      error: null,
+    });
+    mocks.searchParams = new URLSearchParams(
+      "callbackURL=/dashboard/customer/bookings",
+    );
+    render(<LoginForm />);
+
+    await user.type(
+      screen.getByLabelText("Email address"),
+      "customer@example.test",
+    );
+    await user.type(screen.getByLabelText("Password"), "ValidPassword123!");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() =>
+      expect(mocks.replace).toHaveBeenCalledWith(
+        "/dashboard/customer/bookings",
+      ),
+    );
+    expect(mocks.signInEmail.mock.calls[0][0].callbackURL).toBe(
+      `${window.location.origin}/dashboard/customer/bookings`,
+    );
+  });
+
   it("surfaces oauth failure parameter cleanly on login page", () => {
     mocks.searchParams = new URLSearchParams("error=oauth");
     render(<LoginForm />);
@@ -174,6 +249,30 @@ describe("Authentication forms", () => {
     expect(payload).not.toHaveProperty("status");
     expect(payload.requestedRole).toBe("customer");
     expect(mocks.replace).toHaveBeenCalledWith("/dashboard/customer");
+  });
+
+  it("redirects a newly registered customer to the public home page by default", async () => {
+    const user = userEvent.setup();
+    mocks.signUpEmail.mockResolvedValue({
+      data: { user: { role: "customer" }, token: "token", redirect: false },
+      error: null,
+    });
+    render(<RegisterForm callbackURL={null} />);
+
+    await user.type(screen.getByLabelText("Full name"), "Aisha Rahman");
+    await user.type(
+      screen.getByLabelText("Email address"),
+      "aisha@example.test",
+    );
+    await user.type(screen.getByLabelText("Password"), "StrongPassword2026!");
+    await user.click(
+      screen.getByRole("button", { name: "Create customer account" }),
+    );
+
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/"));
+    expect(mocks.signUpEmail.mock.calls[0][0]).not.toHaveProperty(
+      "callbackURL",
+    );
   });
 
   it("submits manager applications without assigning the manager role", async () => {
