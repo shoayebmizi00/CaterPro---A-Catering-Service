@@ -26,6 +26,28 @@ export function DashboardSidebarAccount({
   user: { name: string; email: string; image?: string | null };
   roleLabel: string;
 }) {
+  return (
+    <section className="border-border rounded-xl border p-3">
+      <p className="text-brand-gold text-xs font-semibold tracking-[0.14em] uppercase">
+        {roleLabel}
+      </p>
+      <div className="mt-3 flex min-w-0 items-center gap-3">
+        <Avatar>
+          {user.image && (
+            <AvatarImage src={user.image} alt="" referrerPolicy="no-referrer" />
+          )}
+          <AvatarFallback>{initials(user.name)}</AvatarFallback>
+        </Avatar>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium">{user.name}</p>
+          <p className="text-muted-foreground truncate text-xs">{user.email}</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function DashboardSidebarSignOut() {
   const router = useRouter();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -47,25 +69,10 @@ export function DashboardSidebarAccount({
   }
 
   return (
-    <section className="border-border mb-4 rounded-xl border p-3">
-      <p className="text-brand-gold text-xs font-semibold tracking-[0.14em] uppercase">
-        {roleLabel}
-      </p>
-      <div className="mt-3 flex min-w-0 items-center gap-3">
-        <Avatar>
-          {user.image && (
-            <AvatarImage src={user.image} alt="" referrerPolicy="no-referrer" />
-          )}
-          <AvatarFallback>{initials(user.name)}</AvatarFallback>
-        </Avatar>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{user.name}</p>
-          <p className="text-muted-foreground truncate text-xs">{user.email}</p>
-        </div>
-      </div>
+    <div className="border-border mt-6 border-t pt-4">
       <Button
-        className="mt-3 w-full justify-start"
-        variant="ghost"
+        className="w-full justify-start"
+        variant="destructive"
         disabled={isSigningOut}
         onClick={() => void signOut()}
         type="button"
@@ -73,6 +80,6 @@ export function DashboardSidebarAccount({
         <LogOut aria-hidden="true" />
         {isSigningOut ? "Signing out…" : "Sign out"}
       </Button>
-    </section>
+    </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { MessageCircle, Sparkles } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -14,7 +15,21 @@ import {
 } from "@/components/ui/sheet";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
-import { CaterProAssistant } from "./caterpro-assistant";
+
+const CaterProAssistant = dynamic(
+  () =>
+    import("./caterpro-assistant").then((module) => module.CaterProAssistant),
+  {
+    loading: () => (
+      <p
+        className="text-muted-foreground py-8 text-center text-sm"
+        role="status"
+      >
+        Loading assistant…
+      </p>
+    ),
+  },
+);
 
 export function PublicAssistantLauncher() {
   const [open, setOpen] = useState(false);
@@ -56,9 +71,9 @@ export function PublicAssistantLauncher() {
             >
               Checking your account…
             </p>
-          ) : session?.user.role === "customer" ? (
+          ) : open && session?.user.role === "customer" ? (
             <CaterProAssistant />
-          ) : session ? (
+          ) : session?.user.role === "customer" ? null : session ? (
             <div className="border-border bg-card rounded-2xl border p-6">
               <p className="text-sm leading-6" role="status">
                 CaterPro Assistant is available to Customer accounts. Sign in

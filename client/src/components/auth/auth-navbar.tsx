@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -163,6 +163,14 @@ export function AuthNavbar() {
               Dashboard
             </DropdownMenuItem>
           </DropdownMenuGroup>
+          <DropdownMenuItem
+            disabled={isSigningOut}
+            onClick={() => void signOut()}
+            variant="destructive"
+          >
+            <LogOut aria-hidden="true" />
+            {isSigningOut ? "Signing out…" : "Sign out"}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     );
@@ -199,24 +207,8 @@ export function AuthNavbar() {
             </span>
           ) : session ? (
             <>
-              <Link
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-                href={dashboardHref ?? "/"}
-              >
-                Dashboard
-              </Link>
-              {accountMenu()}
               <ThemeToggle />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isSigningOut}
-                onClick={() => void signOut()}
-              >
-                <LogOut aria-hidden="true" />
-                {isSigningOut ? "Signing out…" : "Sign out"}
-              </Button>
+              {accountMenu()}
             </>
           ) : (
             <>
@@ -235,7 +227,6 @@ export function AuthNavbar() {
         </div>
 
         <div className="flex items-center gap-2 lg:hidden">
-          {!isPending && session && accountMenu()}
           {!isPending && !session && (
             <Link
               className={buttonVariants({ variant: "ghost", size: "sm" })}
@@ -245,19 +236,6 @@ export function AuthNavbar() {
             </Link>
           )}
           <ThemeToggle />
-          {!isPending && session && (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label={isSigningOut ? "Signing out" : "Sign out"}
-              title={isSigningOut ? "Signing out" : "Sign out"}
-              disabled={isSigningOut}
-              onClick={() => void signOut()}
-            >
-              <LogOut aria-hidden="true" />
-            </Button>
-          )}
           <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
             <SheetTrigger
               aria-label="Open navigation"
@@ -284,20 +262,9 @@ export function AuthNavbar() {
                     Checking session…
                   </p>
                 ) : session ? (
-                  <>
-                    {dashboardHref && (
-                      <Link
-                        className={cn(
-                          buttonVariants({ variant: "outline" }),
-                          "mt-2 w-full",
-                        )}
-                        href={dashboardHref}
-                        onClick={() => setIsMenuOpen(false)}
-                      >
-                        Open dashboard
-                      </Link>
-                    )}
-                  </>
+                  <p className="text-muted-foreground px-3 py-3 text-sm">
+                    Dashboard and account options are in your profile menu.
+                  </p>
                 ) : (
                   <Link
                     className={cn(buttonVariants(), "mt-2 w-full")}
@@ -319,6 +286,7 @@ export function AuthNavbar() {
               </div>
             </SheetContent>
           </Sheet>
+          {!isPending && session && accountMenu()}
         </div>
       </nav>
     </header>

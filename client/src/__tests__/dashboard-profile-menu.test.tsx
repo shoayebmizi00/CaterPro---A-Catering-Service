@@ -1,23 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const mocks = vi.hoisted(() => ({
-  setTheme: vi.fn(),
-}));
-
-vi.mock("next-themes", () => ({
-  useTheme: () => ({ resolvedTheme: "light", setTheme: mocks.setTheme }),
-}));
+import { describe, expect, it } from "vitest";
 
 import { DashboardProfileMenu } from "@/components/dashboard/dashboard-profile-menu";
 
 describe("dashboard profile menu", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("exposes the profile link and one theme toggle from the avatar menu", async () => {
+  it("exposes the profile link without dashboard theme controls", async () => {
     const user = userEvent.setup();
     render(
       <DashboardProfileMenu
@@ -35,15 +23,7 @@ describe("dashboard profile menu", () => {
     expect(
       await screen.findByRole("menuitem", { name: "Business profile" }),
     ).toHaveAttribute("href", "/dashboard/manager/business-profile");
-    expect(
-      screen.getByRole("menuitem", { name: "Switch to dark mode" }),
-    ).toBeVisible();
+    expect(screen.queryByRole("menuitem", { name: /theme|mode/i })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Sign out" })).toBeNull();
-    expect(screen.queryByRole("menuitem", { name: "Light theme" })).toBeNull();
-    expect(screen.queryByRole("menuitem", { name: "Dark theme" })).toBeNull();
-    await user.click(
-      screen.getByRole("menuitem", { name: "Switch to dark mode" }),
-    );
-    expect(mocks.setTheme).toHaveBeenCalledWith("dark");
   });
 });

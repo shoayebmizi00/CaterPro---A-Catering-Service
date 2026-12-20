@@ -21,8 +21,21 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("next/image", () => ({
-  default: ({ src, alt }: { src: string; alt: string }) => (
-    <span role="img" aria-label={alt} data-src={src} />
+  default: ({
+    src,
+    alt,
+    unoptimized,
+  }: {
+    src: string;
+    alt: string;
+    unoptimized?: boolean;
+  }) => (
+    <span
+      role="img"
+      aria-label={alt}
+      data-src={src}
+      data-unoptimized={String(unoptimized ?? false)}
+    />
   ),
 }));
 
@@ -102,6 +115,36 @@ describe("manager package form", () => {
         "data-src",
         "http://localhost:5000/uploads/packages/test.png",
       );
+      expect(
+        screen.getByRole("img", { name: "Package image 1" }),
+      ).toHaveAttribute("data-unoptimized", "true");
+    });
+  });
+
+  it("keeps Cloudinary package image previews optimized", async () => {
+    const user = userEvent.setup();
+    mocks.uploadManagerPackageImage.mockResolvedValue({
+      publicId: "caterpro/packages/test.png",
+      url: "https://res.cloudinary.com/caterpro/image/upload/test.png",
+      width: 1,
+      height: 1,
+      format: "png",
+    });
+    const { container } = renderPackageForm();
+    await screen.findByRole("option", { name: "Wedding" });
+    const imageInput =
+      container.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!imageInput) throw new Error("Package image input was not rendered.");
+
+    await user.upload(
+      imageInput,
+      new File(["image data"], "dish.png", { type: "image/png" }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("img", { name: "Package image 1" }),
+      ).toHaveAttribute("data-unoptimized", "false");
     });
   });
 

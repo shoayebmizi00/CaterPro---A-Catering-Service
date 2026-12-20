@@ -32,4 +32,26 @@ describe("GET /api/v1/health", () => {
       errors: [{ code: "NOT_FOUND" }],
     });
   });
+
+  describe("health probes", () => {
+    it("reports liveness without requiring database readiness", async () => {
+      const response = await request(app).get("/api/v1/health/live");
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({
+        success: true,
+        data: { application: { status: "ok" } },
+      });
+    });
+
+    it("returns 503 from readiness when the database is disconnected", async () => {
+      const response = await request(app).get("/api/v1/health/ready");
+
+      expect(response.status).toBe(503);
+      expect(response.body).toMatchObject({
+        success: false,
+        errors: [{ code: "NOT_READY" }],
+      });
+    });
+  });
 });

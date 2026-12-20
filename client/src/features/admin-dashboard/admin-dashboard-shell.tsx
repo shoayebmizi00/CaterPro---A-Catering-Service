@@ -27,8 +27,12 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { DashboardProfileMenu } from "@/components/dashboard/dashboard-profile-menu";
-import { DashboardSidebarAccount } from "@/components/dashboard/dashboard-sidebar-account";
+import {
+  DashboardSidebarAccount,
+  DashboardSidebarSignOut,
+} from "@/components/dashboard/dashboard-sidebar-account";
 import { NotificationBell } from "@/features/notifications/notification-bell";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 const navigation = [
   { href: "/dashboard/admin", label: "Overview", icon: ChartNoAxesCombined },
@@ -117,7 +121,7 @@ export function AdminDashboardShell({
   return (
     <div className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-5 sm:px-7 lg:px-8 lg:py-8">
       <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-9">
-        <aside className="border-border bg-card hidden rounded-2xl border p-4 lg:block">
+        <aside className="border-border bg-card hidden min-h-[calc(100vh-8rem)] flex-col rounded-2xl border p-4 lg:flex">
           <DashboardSidebarAccount user={user} roleLabel="Administrator" />
           <div className="px-3 py-3">
             <p className="font-display text-xl">Platform administration</p>
@@ -125,9 +129,10 @@ export function AdminDashboardShell({
               Access-controlled operations
             </p>
           </div>
-          <nav aria-label="Admin dashboard" className="mt-4 space-y-1">
+          <nav aria-label="Admin dashboard" className="mt-4 flex-1 space-y-1">
             {navLinks()}
           </nav>
+          <DashboardSidebarSignOut />
         </aside>
 
         <main id="main-content" className="min-w-0">
@@ -159,10 +164,11 @@ export function AdminDashboardShell({
                   />
                   <nav
                     aria-label="Mobile admin dashboard"
-                    className="space-y-1"
+                    className="flex-1 space-y-1 overflow-y-auto"
                   >
                     {navLinks(true)}
                   </nav>
+                  <DashboardSidebarSignOut />
                 </SheetContent>
               </Sheet>
               <div className="min-w-0">
@@ -177,6 +183,7 @@ export function AdminDashboardShell({
 
             <div className="flex items-center gap-1 sm:gap-2">
               <NotificationBell audience="admin" />
+              <ThemeToggle />
               <DashboardProfileMenu
                 user={user}
                 profileHref="/dashboard/admin/settings"

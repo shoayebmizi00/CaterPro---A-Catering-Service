@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useTheme } from "next-themes";
-import { ChevronDown, Moon, Sun, UserRound } from "lucide-react";
+import { ChevronDown, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -10,7 +9,6 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -34,10 +32,6 @@ export function DashboardProfileMenu({
   profileHref: string;
   profileLabel: string;
 }) {
-  const { resolvedTheme, setTheme } = useTheme();
-  const nextTheme = resolvedTheme === "dark" ? "light" : "dark";
-  const ThemeIcon = nextTheme === "dark" ? Moon : Sun;
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -71,13 +65,6 @@ export function DashboardProfileMenu({
           <DropdownMenuItem render={<Link href={profileHref} />}>
             <UserRound aria-hidden="true" />
             {profileLabel}
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuItem onClick={() => setTheme(nextTheme)}>
-            <ThemeIcon aria-hidden="true" />
-            Switch to {nextTheme} mode
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>

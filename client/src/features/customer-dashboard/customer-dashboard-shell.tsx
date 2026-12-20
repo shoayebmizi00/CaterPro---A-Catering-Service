@@ -25,8 +25,12 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { DashboardProfileMenu } from "@/components/dashboard/dashboard-profile-menu";
-import { DashboardSidebarAccount } from "@/components/dashboard/dashboard-sidebar-account";
+import {
+  DashboardSidebarAccount,
+  DashboardSidebarSignOut,
+} from "@/components/dashboard/dashboard-sidebar-account";
 import { NotificationBell } from "@/features/notifications/notification-bell";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 const navigation = [
   { href: "/dashboard/customer", label: "Overview", icon: LayoutDashboard },
@@ -131,7 +135,7 @@ export function CustomerDashboardShell({
   return (
     <div className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-5 sm:px-7 lg:px-8 lg:py-8">
       <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-9">
-        <aside className="border-border bg-card hidden rounded-2xl border p-4 lg:block">
+        <aside className="border-border bg-card hidden min-h-[calc(100vh-8rem)] flex-col rounded-2xl border p-4 lg:flex">
           <DashboardSidebarAccount user={user} roleLabel="Customer" />
           <div className="px-3 py-3">
             <p className="font-display text-xl">Your workspace</p>
@@ -142,13 +146,16 @@ export function CustomerDashboardShell({
           <nav aria-label="Customer dashboard" className="mt-4 space-y-1">
             {navLinks()}
           </nav>
-          <div className="border-border mt-6 border-t px-3 pt-5">
-            <Link
-              href="/packages"
-              className="text-brand-forest text-sm font-medium underline-offset-4 hover:underline"
-            >
-              Find a catering partner
-            </Link>
+          <div className="mt-auto">
+            <div className="border-border mt-6 border-t px-3 pt-5">
+              <Link
+                href="/packages"
+                className="text-brand-forest text-sm font-medium underline-offset-4 hover:underline"
+              >
+                Find a catering partner
+              </Link>
+            </div>
+            <DashboardSidebarSignOut />
           </div>
         </aside>
 
@@ -176,10 +183,11 @@ export function CustomerDashboardShell({
                   <DashboardSidebarAccount user={user} roleLabel="Customer" />
                   <nav
                     aria-label="Mobile customer dashboard"
-                    className="space-y-1"
+                    className="flex-1 space-y-1 overflow-y-auto"
                   >
                     {navLinks(true)}
                   </nav>
+                  <DashboardSidebarSignOut />
                 </SheetContent>
               </Sheet>
               <div className="min-w-0">
@@ -194,6 +202,7 @@ export function CustomerDashboardShell({
 
             <div className="flex items-center gap-1 sm:gap-2">
               <NotificationBell audience="customer" />
+              <ThemeToggle />
               <DashboardProfileMenu
                 user={user}
                 profileHref="/dashboard/customer/profile"

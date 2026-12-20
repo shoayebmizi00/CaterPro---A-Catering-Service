@@ -21,7 +21,10 @@ vi.mock("sonner", () => ({
   toast: { error: mocks.toastError },
 }));
 
-import { DashboardSidebarAccount } from "@/components/dashboard/dashboard-sidebar-account";
+import {
+  DashboardSidebarAccount,
+  DashboardSidebarSignOut,
+} from "@/components/dashboard/dashboard-sidebar-account";
 
 describe("dashboard sidebar account", () => {
   beforeEach(() => {
@@ -29,8 +32,7 @@ describe("dashboard sidebar account", () => {
     mocks.signOut.mockResolvedValue({ error: null });
   });
 
-  it("shows the role before account details and signs out from the sidebar", async () => {
-    const user = userEvent.setup();
+  it("shows the role and account details at the top of the sidebar", () => {
     render(
       <DashboardSidebarAccount
         user={{ name: "Amina Rahman", email: "amina@example.test" }}
@@ -40,6 +42,12 @@ describe("dashboard sidebar account", () => {
 
     expect(screen.getByText("Catering Manager")).toBeVisible();
     expect(screen.getByText("Amina Rahman")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  });
+
+  it("signs out from the sidebar sign-out control", async () => {
+    const user = userEvent.setup();
+    render(<DashboardSidebarSignOut />);
     await user.click(screen.getByRole("button", { name: "Sign out" }));
 
     await waitFor(() => {

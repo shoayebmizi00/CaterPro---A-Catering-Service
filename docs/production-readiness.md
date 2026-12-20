@@ -1,0 +1,80 @@
+# CaterPro Production Readiness
+
+Assessment date: 2026-12-20
+
+## Release decision
+
+**Not ready for a production launch involving real payments or production
+customer data.** The application builds and its local regression suites pass,
+but payment gateway verification/reconciliation, production backup and restore
+evidence, live database query plans, and production monitoring are not
+implemented or verified. The local environment had no API or MongoDB service
+running; deployment configuration and real credentials were not tested.
+
+## Readiness checklist
+
+| Area                          | Status                  | Evidence / remaining work                                                                                                                                                                                                  |
+| ----------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend build                | Verified locally        | Next.js production build succeeded; generated 46 static/partially prerendered routes plus a dynamic sitemap. Build environment used reserved `.example` API hosts, not deployment URLs.                                    |
+| Frontend tests                | Verified locally        | 30 tests passed after the performance changes.                                                                                                                                                                             |
+| Backend tests                 | Verified locally        | Latest full suite: 278 passed, 7 skipped.                                                                                                                                                                                  |
+| API liveness                  | Implemented             | `GET /api/v1/health/live` returns process liveness without a database dependency.                                                                                                                                          |
+| API readiness                 | Implemented             | `GET /api/v1/health/ready` returns 503 when MongoDB is disconnected and 200 after a successful database ping.                                                                                                              |
+| Graceful shutdown             | Present in source       | SIGINT/SIGTERM stop the HTTP server and close the MongoDB client. Verify termination behavior in the selected hosting platform.                                                                                            |
+| Database connection reuse     | Present in source       | A shared MongoDB client/database connection is reused. Production replica-set behavior and pool sizing have not been load tested.                                                                                          |
+| Database indexes              | Registered in source    | Application indexes are created at startup. Existing production index definitions, utilization, duplicate indexes, and query plans have not been inspected.                                                                |
+| Structured logging            | Present in source       | Pino request logs include request ID, method, path, status, and response time; sensitive query strings are omitted. No external error-monitoring integration was found.                                                    |
+| Gemini timeout                | Present in source       | Provider requests use a configured timeout. Production quota, alerting, and failure-rate behavior remain to be verified.                                                                                                   |
+| Payment integration           | **Blocker**             | SSLCommerz initiation, authenticated callback/IPN verification, idempotent settlement, reconciliation, and refund workflow are not implemented. Do not enable real payments or represent a redirect as a verified payment. |
+| Payment reconciliation        | **Blocker**             | No scheduled or operator-driven reconciliation workflow is implemented. Add an auditable reconciliation process before enabling payment operations.                                                                        |
+| Backups and recovery          | **Unverified**          | Atlas backup/PITR configuration and a restore drill cannot be verified from this repository or local environment. Configure backups and test recovery against a separate environment.                                      |
+| Error monitoring and alerting | **Missing**             | Structured logs exist, but no deployed log sink, exception monitor, uptime alert, or service-level alert was verified.                                                                                                     |
+| Multi-instance rate limits    | **Conditional blocker** | Rate limiting is process-local. Configure a shared store before horizontally scaling API instances so limits are consistent.                                                                                               |
+| Production image storage      | Conditional             | Production upload code requires Cloudinary configuration; local disk storage is development-only. Validate upload limits, CDN delivery, and account separation in deployment.                                              |
+| SEO sitemap coverage          | Partial                 | Robots and metadata exist. The sitemap currently includes only four static public routes, not individual published packages.                                                                                               |
+| Production workload testing   | **Unverified**          | No representative production dataset, load test, real API latency, or MongoDB query-plan measurement was available.                                                                                                        |
+
+## Required release gates
+
+### P0 — before accepting payments
+
+1. Implement and independently test the selected gateway's server-side
+   initiation, callback/IPN authenticity verification, idempotency, duplicate
+   protection, and auditable settlement.
+2. Keep payment UI/API disabled until gateway confirmation is authoritative;
+   never treat a browser redirect as proof of payment.
+3. Implement an auditable reconciliation process for transactions that remain
+   pending or disagree with gateway records.
+
+### P1 — before production customer traffic
+
+1. Configure MongoDB Atlas production access with least privilege, TLS, network
+   restrictions, tested backups, and a documented restore procedure.
+2. Add centralized exception monitoring, uptime checks, and alerts for
+   readiness failures, API 5xx rates, database pool exhaustion, and external
+   provider failures.
+3. Use a shared rate-limit backend before running more than one Express
+   instance.
+4. Run production-like load tests and capture database `explain()` plans for
+   public catalog, owner-scoped lists, and analytics with representative data.
+5. Test the deployment's health-probe paths, HTTPS origins, Cloudinary upload
+   delivery, OAuth callbacks, and graceful shutdown.
+
+### P2 — operational quality
+
+1. Expand the sitemap with published package URLs and verify canonical metadata.
+2. Repeat mobile and desktop Lighthouse audits against the deployed site with
+   healthy API dependencies; collect field Core Web Vitals after launch.
+3. Establish retention, incident response, and payment-support runbooks.
+
+## Local verification performed
+
+- Frontend tests: 30 passed.
+- Backend full suite after the health-probe change: 278 passed, 7 skipped.
+- Frontend production build: succeeded.
+- Frontend lint/typecheck and backend lint: passed.
+- Lighthouse local homepage: Performance 99/100, SEO 100/100. See
+  [performance-report.md](./performance-report.md) for the actual metrics and
+  limitations.
+- Local API/MongoDB listeners were unavailable during this assessment; no
+  production connectivity, backup, or query-plan claims are made.

@@ -106,11 +106,18 @@ SSLCommerz -> Render/Railway callback endpoint
 
 ## 6. Health and readiness
 
-- `/health/live`: process liveness.
-- `/health/ready`: database, BetterAuth, and required configuration readiness.
-- once payment callbacks are implemented, keep the callback endpoint available
-  independently of page availability.
-- provider credentials must not be reported in health responses.
+The Express API exposes:
+
+- `GET /api/v1/health/live`: process liveness; does not depend on MongoDB.
+- `GET /api/v1/health/ready`: readiness; pings MongoDB and returns HTTP 503
+  when it is unavailable.
+- `GET /api/v1/health`: legacy diagnostic response containing application and
+  database status. Use `/live` and `/ready` for orchestrator probes.
+
+The readiness probe currently verifies MongoDB only. Add other dependencies
+only when they become required for serving normal API traffic; payment
+callbacks must remain independently available when payment integration is
+implemented. Provider credentials are never reported by health responses.
 
 ## 7. Environment variables
 

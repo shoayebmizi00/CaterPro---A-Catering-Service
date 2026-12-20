@@ -108,6 +108,10 @@ function packageImageValues(images: ManagerPackageImage[]) {
   return images.map((image, index) => ({ ...image, sortOrder: index }));
 }
 
+function isLocalUpload(url: string) {
+  return new URL(url).pathname.startsWith("/uploads/");
+}
+
 export function PackageForm({
   mode,
   packageId,
@@ -502,6 +506,7 @@ export function PackageForm({
                       fill
                       sizes="(max-width: 640px) 45vw, 240px"
                       className="object-cover"
+                      unoptimized={isLocalUpload(imageUrls[image.publicId])}
                     />
                   )}
                   <button
@@ -632,6 +637,7 @@ export function PackageForm({
                           width={48}
                           height={48}
                           className="size-12 rounded-lg object-cover"
+                          unoptimized={isLocalUpload(imageUrls[imagePublicId])}
                         />
                       )}
                       {imagePublicId && (
