@@ -78,7 +78,7 @@ to exercise the case is not implemented.
 | E2E-003 | Admin category/manager/transaction read screens | Partial: mocked route/UI smoke only |
 | E2E-004 | Browser session refresh, direct route guard, API error/retry, and public-page responsive layout | Partial/verified by mocked browser tests |
 | E2E-005 | Full Customer journey through actual payment callback and persisted payment history | Blocked: gateway integration is absent |
-| E2E-006 | Customer review submission | Blocked: review feature is not implemented; explicitly skipped |
+| E2E-006 | Customer review submission | Verified in component tests, strict API route tests, and mocked desktop/mobile Playwright flow; live persisted review against a disposable replica set remains a follow-up |
 
 ## Security scenarios that must be added to a live integration tier
 

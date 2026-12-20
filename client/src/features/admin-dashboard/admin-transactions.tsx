@@ -186,7 +186,7 @@ export function AdminTransactions() {
         />
       ) : (
         <>
-          <div className="border-border bg-card overflow-hidden rounded-2xl border">
+          <div className="border-border bg-card hidden overflow-hidden rounded-2xl border md:block">
             <div
               role="region"
               aria-label="Transactions table"
@@ -275,6 +275,87 @@ export function AdminTransactions() {
               </table>
             </div>
           </div>
+
+          <ul className="space-y-3 md:hidden">
+            {payments.map((payment) => (
+              <li
+                key={payment.id}
+                className="border-border bg-card rounded-2xl border p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Link
+                      href={`/dashboard/admin/transactions/${payment.id}`}
+                      className="font-mono text-xs break-all underline-offset-4 hover:underline"
+                    >
+                      {payment.transactionId}
+                    </Link>
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      {payment.bookingReference}
+                    </p>
+                  </div>
+                  <Badge variant={statusVariant(payment.paymentStatus)}>
+                    {payment.paymentStatus}
+                  </Badge>
+                </div>
+                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground text-xs">Customer</dt>
+                    <dd className="mt-1 font-medium break-words">
+                      {payment.customer?.id ? (
+                        <Link
+                          href={`/dashboard/admin/customers/${payment.customer.id}`}
+                          className="underline-offset-4 hover:underline"
+                        >
+                          {payment.customer.name}
+                        </Link>
+                      ) : (
+                        "Unknown"
+                      )}
+                    </dd>
+                    {payment.customer?.email && (
+                      <dd className="text-muted-foreground text-xs break-all">
+                        {payment.customer.email}
+                      </dd>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground text-xs">Manager</dt>
+                    <dd className="mt-1 break-words">
+                      {payment.manager?.businessName ||
+                        payment.manager?.name ||
+                        "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground text-xs">Amount</dt>
+                    <dd className="mt-1 font-semibold">
+                      {formatBdt(payment.amount)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground text-xs">
+                      Provider / method
+                    </dt>
+                    <dd className="mt-1">
+                      {payment.provider} ·{" "}
+                      {payment.paymentMethod ?? "Method unavailable"}
+                    </dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="text-muted-foreground text-xs">
+                      {payment.verified && payment.verifiedAt
+                        ? `Verified ${formatDate(payment.verifiedAt)}`
+                        : "Created"}
+                    </dt>
+                    <dd className="mt-1 text-xs">
+                      {formatDate(payment.createdAt, true)}
+                    </dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
 
           {totalPages > 1 && (
             <div className="mt-6">

@@ -243,7 +243,6 @@ export function RegisterForm({ callbackURL }: { callbackURL: string | null }) {
             id="name"
             autoComplete="name"
             aria-invalid={Boolean(errors.name)}
-            aria-describedby={errors.name ? "name-error" : undefined}
           />
         </FormField>
         <FormField
@@ -257,7 +256,6 @@ export function RegisterForm({ callbackURL }: { callbackURL: string | null }) {
             type="email"
             autoComplete="email"
             aria-invalid={Boolean(errors.email)}
-            aria-describedby={errors.email ? "email-error" : undefined}
           />
         </FormField>
         <FormField
@@ -277,7 +275,11 @@ export function RegisterForm({ callbackURL }: { callbackURL: string | null }) {
               type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               aria-invalid={Boolean(errors.password)}
-              aria-describedby={errors.password ? "password-error" : undefined}
+              aria-describedby={
+                errors.password
+                  ? "password-description password-error"
+                  : "password-description"
+              }
               className="pr-12"
             />
             <Button

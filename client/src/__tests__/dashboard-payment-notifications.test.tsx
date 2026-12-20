@@ -26,6 +26,16 @@ const notifApiMocks = vi.hoisted(() => ({
 vi.mock("@/features/bookings/api", () => bookingApiMocks);
 vi.mock("@/features/customer-dashboard/api", () => customerApiMocks);
 vi.mock("@/features/notifications/api", () => notifApiMocks);
+vi.mock("@/features/reviews/api", () => ({
+  fetchBookingReview: vi.fn().mockResolvedValue({
+    success: true,
+    message: "Booking review retrieved.",
+    data: null,
+    meta: {},
+  }),
+  fetchFeaturedReviews: vi.fn().mockResolvedValue([]),
+  submitBookingReview: vi.fn(),
+}));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));

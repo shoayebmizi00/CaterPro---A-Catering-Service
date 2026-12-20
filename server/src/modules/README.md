@@ -6,10 +6,12 @@ authentication, database access, response formatting, and notification event
 creation remains in the corresponding shared modules.
 
 Implemented modules include authentication, packages, categories, bookings,
-profiles (including Manager business profile), notifications, customer/manager/
-admin dashboard analytics (`analytics/`), customer/manager/admin payment-history
-reads and admin transaction operations, admin user management, contact and
-newsletter intake, and the grounded Gemini catering assistant (`ai/`).
+profiles (including Manager business profile), reviews (completed-booking
+customer reviews and public featured testimonials), notifications,
+customer/manager/admin dashboard analytics (`analytics/`), customer/manager/admin
+payment-history reads and admin transaction operations, admin user management,
+contact and newsletter intake, and the grounded Gemini catering assistant
+(`ai/`).
 
 The `analytics/` module exposes read-only role-scoped aggregation endpoints
 backed by shared payment-metric builders (`payment-metrics.js`); metric

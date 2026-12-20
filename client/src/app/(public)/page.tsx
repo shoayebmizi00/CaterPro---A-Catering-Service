@@ -12,13 +12,10 @@ import {
   ShieldCheck,
   UsersRound,
 } from "lucide-react";
-import {
-  PageContainer,
-  ResponsiveGrid,
-  SectionHeader,
-} from "@/components/layout/containers";
+import { PageContainer, SectionHeader } from "@/components/layout/containers";
 import { Reveal } from "@/components/motion/reveal";
 import { CatalogSections } from "@/features/public-catalog/catalog-sections";
+import { CustomerTestimonials } from "@/features/reviews/testimonials-section";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PublicAssistantLauncher } from "@/features/ai-assistant/public-assistant-launcher";
@@ -56,21 +53,33 @@ const journey = [
 const advantages = [
   {
     icon: ShieldCheck,
-    title: "Admin-reviewed partners",
+    title: "Verified Catering Partners",
     description:
-      "Catering manager access is approved by the CaterPro administration.",
+      "Every manager account is reviewed and approved by CaterPro administration before publishing menus.",
   },
   {
     icon: Leaf,
-    title: "Menus for your occasion",
+    title: "Flexible Catering Packages",
     description:
-      "Browse distinct packages and embedded menus for different kinds of events.",
+      "Compare distinct menus, guest-count ranges, and included dishes for different kinds of gatherings.",
+  },
+  {
+    icon: ClipboardList,
+    title: "Transparent Pricing",
+    description:
+      "See clear per-person prices in BDT and a server-calculated event total before you submit a request.",
+  },
+  {
+    icon: CalendarDays,
+    title: "Easy Booking Management",
+    description:
+      "Request a date, track confirmation and event progress, and manage everything from one dashboard.",
   },
   {
     icon: CreditCard,
-    title: "A clear payment policy",
+    title: "Secure Online Payments",
     description:
-      "Full payment is due only after the catering service is completed.",
+      "Payment opens only after an event is marked Completed, with provider-verified status — online checkout is not connected yet.",
   },
 ];
 
@@ -216,7 +225,7 @@ export default function Home() {
             title="Thoughtful details make planning easier."
             description="See the information you need before deciding what feels right for your gathering."
           />
-          <ResponsiveGrid columns={3}>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6 xl:grid-cols-5">
             {advantages.map(({ icon: Icon, title, description }) => (
               <article
                 key={title}
@@ -235,9 +244,11 @@ export default function Home() {
                 </p>
               </article>
             ))}
-          </ResponsiveGrid>
+          </div>
         </PageContainer>
       </section>
+
+      <CustomerTestimonials />
 
       <section className="py-section">
         <PageContainer>

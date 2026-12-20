@@ -96,15 +96,23 @@ function MetricCard({
 
 function ChartPanel({
   title,
+  summary,
   children,
 }: {
   title: string;
+  summary?: string;
   children: React.ReactNode;
 }) {
   return (
     <section className="border-border bg-card min-w-0 rounded-2xl border p-4 sm:p-5">
       <h3 className="font-medium">{title}</h3>
-      <div className="mt-4 h-64 w-full">{children}</div>
+      <div
+        className="mt-4 h-64 w-full"
+        role="img"
+        aria-label={summary ? `${title} chart. ${summary}` : `${title} chart`}
+      >
+        {children}
+      </div>
     </section>
   );
 }
@@ -276,7 +284,15 @@ export function AdminOverview() {
               </h2>
             </div>
             <div className="grid gap-5 xl:grid-cols-2">
-              <ChartPanel title="Monthly verified revenue">
+              <ChartPanel
+                title="Monthly verified revenue"
+                summary={overview.monthlyRevenue
+                  .map(
+                    (entry) =>
+                      `${monthLabel(entry.month)} ${formatBdt(entry.amount)}`,
+                  )
+                  .join("; ")}
+              >
                 {overview.monthlyRevenue.length === 0 ? (
                   <ChartEmpty>
                     Verified revenue will appear when gateway transactions are
@@ -328,7 +344,17 @@ export function AdminOverview() {
                   </ResponsiveContainer>
                 )}
               </ChartPanel>
-              <ChartPanel title="Booking trends">
+              <ChartPanel
+                title="Booking trends"
+                summary={overview.bookingTrends
+                  .map(
+                    (entry) =>
+                      `${monthLabel(entry.month)}: ${entry.count} ${
+                        entry.count === 1 ? "booking" : "bookings"
+                      }`,
+                  )
+                  .join("; ")}
+              >
                 {overview.bookingTrends.length === 0 ? (
                   <ChartEmpty>
                     Booking trend data will appear after the first customer
@@ -367,7 +393,12 @@ export function AdminOverview() {
                   </ResponsiveContainer>
                 )}
               </ChartPanel>
-              <ChartPanel title="Booking status distribution">
+              <ChartPanel
+                title="Booking status distribution"
+                summary={overview.bookingStatusDistribution
+                  .map((entry) => `${entry.status}: ${entry.count}`)
+                  .join("; ")}
+              >
                 {overview.bookingStatusDistribution.length === 0 ? (
                   <ChartEmpty>
                     Status distribution will appear after bookings are created.
@@ -403,7 +434,12 @@ export function AdminOverview() {
                   </ResponsiveContainer>
                 )}
               </ChartPanel>
-              <ChartPanel title="Payment status distribution">
+              <ChartPanel
+                title="Payment status distribution"
+                summary={overview.paymentStatusDistribution
+                  .map((entry) => `${entry.status}: ${entry.count}`)
+                  .join("; ")}
+              >
                 {overview.paymentStatusDistribution.length === 0 ? (
                   <ChartEmpty>
                     Payment status breakdown will appear after the first gateway
@@ -448,7 +484,17 @@ export function AdminOverview() {
                   </ResponsiveContainer>
                 )}
               </ChartPanel>
-              <ChartPanel title="Popular packages">
+              <ChartPanel
+                title="Popular packages"
+                summary={overview.popularPackages
+                  .map(
+                    (entry) =>
+                      `${entry.name}: ${entry.bookings} ${
+                        entry.bookings === 1 ? "booking" : "bookings"
+                      }`,
+                  )
+                  .join("; ")}
+              >
                 {overview.popularPackages.length === 0 ? (
                   <ChartEmpty>
                     Package popularity will appear after booking requests.

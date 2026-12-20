@@ -42,7 +42,10 @@ export function CustomerOverview() {
         title="A clear view of every gathering"
         description="Track requests, stay close to event progress, and keep your catering plans in one place."
         action={
-          <Link href="/packages" className={buttonVariants()}>
+          <Link
+            href="/dashboard/customer/packages"
+            className={buttonVariants()}
+          >
             Explore packages <ArrowUpRight aria-hidden="true" />
           </Link>
         }
@@ -179,7 +182,10 @@ export function CustomerOverview() {
                 title="Your next event starts here"
                 description="Once you submit a package request, its latest details and progress will appear here."
                 action={
-                  <Link href="/packages" className={buttonVariants()}>
+                  <Link
+                    href="/dashboard/customer/packages"
+                    className={buttonVariants()}
+                  >
                     Explore catering packages
                   </Link>
                 }

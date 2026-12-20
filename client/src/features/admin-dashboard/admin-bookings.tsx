@@ -244,7 +244,7 @@ export function AdminBookings() {
         />
       ) : (
         <>
-          <div className="border-border bg-card overflow-hidden rounded-2xl border">
+          <div className="border-border bg-card hidden overflow-hidden rounded-2xl border md:block">
             <div
               role="region"
               aria-label="All bookings table"
@@ -324,6 +324,84 @@ export function AdminBookings() {
               </table>
             </div>
           </div>
+
+          <ul className="space-y-3 md:hidden">
+            {bookings.map((booking) => (
+              <li
+                key={booking.id}
+                className="border-border bg-card rounded-2xl border p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Link
+                      href={`/dashboard/admin/bookings/${booking.id}`}
+                      className="font-medium break-words underline-offset-4 hover:underline"
+                    >
+                      {booking.eventType}
+                    </Link>
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      {booking.packageSnapshot.name} · {booking.guestCount}{" "}
+                      guests
+                    </p>
+                  </div>
+                  <Badge variant={statusVariant(booking.bookingStatus)}>
+                    {booking.bookingStatus}
+                  </Badge>
+                </div>
+                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground text-xs">Customer</dt>
+                    <dd className="mt-1 font-medium break-words">
+                      {booking.customer?.id ? (
+                        <Link
+                          href={`/dashboard/admin/customers/${booking.customer.id}`}
+                          className="underline-offset-4 hover:underline"
+                        >
+                          {booking.customer.name}
+                        </Link>
+                      ) : (
+                        "Unknown customer"
+                      )}
+                    </dd>
+                    {booking.customer?.email && (
+                      <dd className="text-muted-foreground text-xs break-all">
+                        {booking.customer.email}
+                      </dd>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground text-xs">Manager</dt>
+                    <dd className="mt-1 break-words">
+                      {booking.manager?.businessName ||
+                        booking.manager?.name ||
+                        "Unassigned"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground text-xs">Event</dt>
+                    <dd className="mt-1">
+                      {formatDate(booking.eventDate)} ·{" "}
+                      {booking.eventLocation.city}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground text-xs">Amount</dt>
+                    <dd className="mt-1 font-semibold">
+                      {formatBdt(booking.totalAmount)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground text-xs">Payment</dt>
+                    <dd className="mt-1">
+                      <Badge variant={statusVariant(booking.paymentStatus)}>
+                        {booking.paymentStatus}
+                      </Badge>
+                    </dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
 
           {totalPages > 1 && (
             <div className="mt-6">

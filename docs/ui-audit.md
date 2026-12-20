@@ -28,16 +28,16 @@ the dashboard. Route URLs are unchanged.
 
 | Area | Routes / boundaries reviewed | Shell and navigation |
 | --- | --- | --- |
-| Public | `/`, `/about`, `/contact`, `/design-system`, `/login`, `/register`, `/packages`, `/packages/[id]` | `AuthNavbar` + `SiteFooter` via `(public)/layout.tsx` |
+| Public | `/`, `/about`, `/contact`, `/design-system`, `/login`, `/register`, `/packages`, `/packages/[id]`, `/unauthorized` | `AuthNavbar` + `SiteFooter` via `(public)/layout.tsx` |
 | Public booking | `/bookings/new` | `AuthNavbar` + `SiteFooter`; `PageContainer` provides `<main id="main-content">` |
 | System boundaries | `error.tsx`, `global-error.tsx`, `loading.tsx`, `not-found.tsx`, `robots.ts`, `sitemap.ts` | Standalone recovery UI; all include an `id="main-content"` main landmark |
-| Customer dashboard | `/dashboard/customer`, `/bookings`, `/bookings/[id]`, `/payments`, `/notifications`, `/profile`, `/assistant` | `CustomerDashboardShell` with sidebar + mobile Sheet nav |
+| Customer dashboard | `/dashboard/customer`, `/bookings`, `/bookings/[id]`, `/packages`, `/payments`, `/notifications`, `/profile`, `/assistant` | `CustomerDashboardShell` with sidebar + mobile Sheet nav |
 | Manager dashboard | `/dashboard/manager`, `/bookings`, `/bookings/[id]`, `/events`, `/packages`, `/packages/new`, `/packages/[id]/edit`, `/payments`, `/business-profile`, `/notifications` | `ManagerDashboardShell` with sidebar + mobile Sheet nav |
 | Admin dashboard | `/dashboard/admin`, `/bookings`, `/bookings/[id]`, `/packages`, `/packages/[id]`, `/categories`, `/customers`, `/customers/[id]`, `/managers`, `/managers/[id]`, `/transactions`, `/transactions/[id]`, `/settings`, `/notifications` | `AdminDashboardShell` with sidebar + mobile Sheet nav |
-| Dashboard guard | `/dashboard/layout.tsx` session verification, role checks, access-required states | `DashboardContainer` (`<main id="main-content">`) for loading/error/access states |
+| Dashboard guard | `/dashboard/layout.tsx` session verification, role checks, shared `AccessDenied` state | `DashboardContainer` (`<main id="main-content">`) for loading/error/access states |
 
-Production build output: 46 routes generated successfully, including all
-public, customer, manager, and admin pages.
+Production build output: 48 routes generated successfully, including all
+public, customer, manager, admin, and unauthorized pages.
 
 ## 3. Problems identified
 
@@ -62,6 +62,8 @@ public, customer, manager, and admin pages.
 | UI-17 | Consistency | Root `error.tsx`, `loading.tsx`, and `not-found.tsx` sit outside the `(public)` layout, so they render without the public header/footer. |
 | UI-18 | Verification gap | No automated accessibility/visual test suite or manual screen-reader pass exists yet. |
 | UI-19 | Code quality | Nine client files from earlier phases did not match Prettier formatting checks. |
+| UI-20 | Responsive navigation | The customer dashboard shell linked "Explore Packages" to the public `/packages` route instead of a dedicated customer dashboard catalog route. |
+| UI-21 | Accessibility | `register-form.tsx` duplicated `aria-describedby` values that `FormField` already merged automatically. |
 
 ## 4. Problems fixed
 
@@ -83,6 +85,10 @@ public, customer, manager, and admin pages.
 | UI-14 | Added `scroll-padding-top: 6rem` on `html` so anchor targets clear the top navigation. | `client/src/app/globals.css` |
 | UI-04 (cont.) | Catalog and dashboard filter forms now use consistent `NativeSelect` controls with associated labels/`aria-label`s; the catalog filter form has `aria-label="Filter catering packages"`, search hint wiring, and price-range error wiring. | `package-catalog.tsx`, filter bars across admin/manager/customer/notifications |
 | UI-19 | Formatted remaining earlier-phase client files so Prettier checks pass across the workspace. | 9 client files (formatting only) |
+| UI-15 | Added `md:hidden` stacked card fallbacks to admin bookings, packages and transactions, keeping desktop tables in labeled focusable scroll regions from `md` upward. Admin package cards retain moderation controls. | `admin-bookings.tsx`, `admin-packages.tsx`, `admin-transactions.tsx` |
+| UI-16 | Added accessible `role="img"` chart containers with computed text summaries to admin and manager analytics `ChartPanel` components (monthly revenue, booking trends, booking/payment status distributions, popular packages). | `admin-overview.tsx`, `manager-overview.tsx` |
+| UI-20 | Added a dedicated customer catalog route at `/dashboard/customer/packages`, reusing the public `PackageCatalog` in embedded mode (no nested `<main>` or duplicate `main-content` id) and updated customer shell and overview links. | `(public)/packages` catalog reuse, `src/app/dashboard/customer/packages/page.tsx` (new), `package-catalog.tsx`, `customer-dashboard-shell.tsx`, `customer-overview.tsx` |
+| UI-21 | Removed redundant manual `aria-describedby` attributes from register form controls while retaining the password description wiring through `FormField`. | `register-form.tsx` |
 
 ### Contrast verification
 
@@ -133,57 +139,41 @@ Buttons and icon controls use `min-h-11` / `size` tokens as appropriate.
 These items were identified but not changed in this pass, or require runtime
 verification outside this environment:
 
-1. **Analytics charts (UI-16):** Recharts SVG charts in customer/manager/admin
-   overviews do not expose an accessible name, text summary, or data-table
-   alternative. KPI cards and summary text cover headline totals, but
-   trend/distribution/popular-package series are not available to screen-reader
-   users. Add `role="img"` plus a concise `aria-label`, or a visually hidden
-   data table / `<details>` summary for each chart.
-2. **Automated and assistive-technology testing (UI-18):** No axe-core/Lighthouse
+1. **Automated and assistive-technology testing (UI-18):** No axe-core/Lighthouse
    run, Playwright accessibility assertions, or manual NVDA/VoiceOver keyboard
    pass has been executed. The current audit is code inspection plus contrast
    math. Recommended next step: add `@axe-core/playwright` checks for `/`,
    `/packages`, `/packages/[id]`, `/login`, `/register`, `/bookings/new`, and
    representative dashboard routes, plus a keyboard-only walkthrough of the
    Sheet, Dropdown, Dialog, Popover, and notification bell.
-3. **Base UI overlays and toasts:** Dialog/Sheet/Dropdown/Popover focus trap,
+2. **Base UI overlays and toasts:** Dialog/Sheet/Dropdown/Popover focus trap,
    Escape handling, and `aria-*` wiring are inherited from `@base-ui/react`;
    Sonner toasts use its built-in live region. These should be confirmed with
    real screen readers, especially the notification bell popover and assistant
    dialog flow.
-4. **Root-level boundaries (UI-17):** `error.tsx`, `loading.tsx`, and
+3. **Root-level boundaries (UI-17):** `error.tsx`, `loading.tsx`, and
    `not-found.tsx` render outside `(public)/layout.tsx`, so those states have no
    site header/footer. They remain keyboard accessible with a skip target and
    recovery links (`Back to CaterPro`, `Try again`, `Go home`). If brand chrome
    is desired on errors, render it explicitly in those boundaries.
-5. **Minor redundancy:** `register-form.tsx` still passes explicit
-   `aria-describedby` values alongside `FormField`'s automatic merge. The values
-   are deduplicated by `FormField`, so behavior is correct, but the redundant
-   attributes can be removed in a cleanup pass.
-6. **Color contrast beyond audited tokens:** Token-level math passes for the
+4. **Color contrast beyond audited tokens:** Token-level math passes for the
    semantic pairs used across the app. Inline opacity utilities (for example
    `text-muted-foreground/70` or decorative overlays) were not exhaustively
    enumerated; verify with a browser contrast scanner on rendered pages.
 
 ## 7. Remaining responsive issues
 
-1. **Wide admin tables (UI-15):** Admin bookings (`min-w-[960px]`), admin packages
-   (`min-w-[880px]`), and admin transactions (`min-w-[1000px]`) still require
-   horizontal scrolling on mobile and narrow tablets. Their scroll regions are
-   now keyboard-focusable, labeled, and visibly focus-ringed, and page-level
-   overflow is contained, but a stacked card layout below `md` (like the
-   existing fallbacks in admin users, manager payments, customer bookings, and
-   customer payment history) would be a better mobile experience.
-2. **Device verification:** Breakpoint behavior was reviewed from Tailwind
+1. **Device verification:** Breakpoint behavior was reviewed from Tailwind
    classes across small mobile, large mobile, tablet, laptop, desktop, and large
    desktop containers (`max-w-content`, dashboard `max-w-[90rem]`,
-   `lg:grid-cols-[15rem_minmax(0,1fr)]`, `sm:/md:/lg:/xl:/2xl:` grids). No live
-   viewport sweep was run, so newly added pages should be spot-checked at
-   320–375px, 768px, 1024px, 1440px, and 1920px widths.
-3. **Long-content overflow:** Many name/description cells use `truncate` or
-   `min-w-0`; the wide admin tables intentionally scroll rather than truncate.
-   Verify long Bengali or accented names in the mobile Sheet headers during
-   device QA.
+   `lg:grid-cols-[15rem_minmax(0,1fr)]`, `sm:/md:/lg:/xl:/2xl:` grids). Wide
+   admin tables now switch to stacked cards below `md`. No live viewport sweep
+   was run, so newly added pages should be spot-checked at 320–375px, 768px,
+   1024px, 1440px, and 1920px widths.
+2. **Long-content overflow:** Many name/description cells use `truncate` or
+   `min-w-0`; desktop admin tables intentionally scroll rather than truncate.
+   Verify long Bengali or accented names in the mobile Sheet headers and card
+   fallbacks during device QA.
 
 ## 8. Performance improvements
 
@@ -251,8 +241,11 @@ Run from `client/`:
 | Formatting | `npm run format:check` | Pass (all matched files use Prettier style) |
 | TypeScript | `npm run typecheck` | Pass |
 | Lint | `npm run lint` | Pass |
-| Production build | `NEXT_PUBLIC_API_BASE_URL="https://api.caterpro.test/api/v1" npm run build` | Pass; 46 routes generated |
+| Production build | `NEXT_PUBLIC_API_BASE_URL="https://api.caterpro.test/api/v1" npm run build` | Pass; 48 routes generated |
+| Tests | `npm test` | Pass; 35 tests |
+| Browser tests | `npx playwright test` | Pass; 14 tests across desktop and mobile (review flow no longer skipped) |
 
-No server code was modified in Phase 21, so Phase 20 server verification remains
-unchanged. No commit was created; existing uncommitted work from earlier phases
-was preserved.
+Server verification after follow-up: lint passed and the full suite passed (285
+tests passed, 7 skipped). The follow-up also added the reviews module, customer
+catalog route, shared unauthorized page, dynamic testimonials and footer
+contact/social configuration.

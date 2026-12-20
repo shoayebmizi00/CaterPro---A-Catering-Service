@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BookingReview } from "@/features/reviews/booking-review";
 import { cancelCustomerBooking, fetchCustomerBooking, formatBdt } from "./api";
 
 const eventSteps = [
@@ -257,6 +258,10 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
               </p>
             )}
           </section>
+
+          {booking.bookingStatus === "Completed" && (
+            <BookingReview bookingId={booking.id} />
+          )}
         </div>
 
         <aside className="border-border bg-muted/50 rounded-2xl border p-5">

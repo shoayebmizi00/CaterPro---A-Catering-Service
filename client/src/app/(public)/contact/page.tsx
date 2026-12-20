@@ -46,8 +46,10 @@ export default function ContactPage() {
               Admins for review.
             </p>
             <p className="text-muted-foreground border-brand-gold mt-5 border-l pl-4 text-sm leading-6">
-              We haven’t published a phone number or office address. Please use
-              this form rather than relying on unverified contact details.
+              Prefer to write it down? Use this form so your question reaches
+              the team with all the event details in one place. Published email,
+              phone, and address details appear in the site footer when the
+              platform has configured them.
             </p>
           </div>
           <Suspense fallback={<ContactFormFallback />}>

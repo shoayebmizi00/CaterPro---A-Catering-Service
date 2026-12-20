@@ -15,9 +15,9 @@ running; deployment configuration and real credentials were not tested.
 
 | Area                          | Status                  | Evidence / remaining work                                                                                                                                                                                                  |
 | ----------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend build                | Verified locally        | Next.js production build succeeded; generated 46 static/partially prerendered routes plus a dynamic sitemap. Build environment used reserved `.example` API hosts, not deployment URLs.                                    |
-| Frontend tests                | Verified locally        | 30 tests passed after the performance changes.                                                                                                                                                                             |
-| Backend tests                 | Verified locally        | Latest full suite: 278 passed, 7 skipped.                                                                                                                                                                                  |
+| Frontend build                | Verified locally        | Next.js production build succeeded; generated 48 static/partially prerendered routes plus a dynamic sitemap. Build environment used reserved `.example` API hosts, not deployment URLs.                                    |
+| Frontend tests                | Verified locally        | 35 tests passed after the reviews, customer catalog and accessibility additions.                                                                                                                                           |
+| Backend tests                 | Verified locally        | Latest full suite: 285 passed, 7 skipped.                                                                                                                                                                                  |
 | API liveness                  | Implemented             | `GET /api/v1/health/live` returns process liveness without a database dependency.                                                                                                                                          |
 | API readiness                 | Implemented             | `GET /api/v1/health/ready` returns 503 when MongoDB is disconnected and 200 after a successful database ping.                                                                                                              |
 | Graceful shutdown             | Present in source       | SIGINT/SIGTERM stop the HTTP server and close the MongoDB client. Verify termination behavior in the selected hosting platform.                                                                                            |
@@ -31,7 +31,7 @@ running; deployment configuration and real credentials were not tested.
 | Error monitoring and alerting | **Missing**             | Structured logs exist, but no deployed log sink, exception monitor, uptime alert, or service-level alert was verified.                                                                                                     |
 | Multi-instance rate limits    | **Conditional blocker** | Rate limiting is process-local. Configure a shared store before horizontally scaling API instances so limits are consistent.                                                                                               |
 | Production image storage      | Conditional             | Production upload code requires Cloudinary configuration; local disk storage is development-only. Validate upload limits, CDN delivery, and account separation in deployment.                                              |
-| SEO sitemap coverage          | Partial                 | Robots and metadata exist. The sitemap currently includes only four static public routes, not individual published packages.                                                                                               |
+| SEO sitemap coverage          | Implemented             | Robots and metadata exist. The sitemap now includes static public routes plus published package URLs when the public catalog API is reachable, with a static-only fallback if it is not.                                    |
 | Production workload testing   | **Unverified**          | No representative production dataset, load test, real API latency, or MongoDB query-plan measurement was available.                                                                                                        |
 
 ## Required release gates
@@ -62,16 +62,17 @@ running; deployment configuration and real credentials were not tested.
 
 ### P2 — operational quality
 
-1. Expand the sitemap with published package URLs and verify canonical metadata.
+1. Verify canonical metadata and sitemap entries against the deployed public
+   origin, including availability of the catalog API at build/runtime.
 2. Repeat mobile and desktop Lighthouse audits against the deployed site with
    healthy API dependencies; collect field Core Web Vitals after launch.
 3. Establish retention, incident response, and payment-support runbooks.
 
 ## Local verification performed
 
-- Frontend tests: 30 passed.
-- Backend full suite after the health-probe change: 278 passed, 7 skipped.
-- Frontend production build: succeeded.
+- Frontend tests: 35 passed.
+- Backend full suite: 285 passed, 7 skipped.
+- Frontend production build: succeeded (48 routes).
 - Frontend lint/typecheck and backend lint: passed.
 - Lighthouse local homepage: Performance 99/100, SEO 100/100. See
   [performance-report.md](./performance-report.md) for the actual metrics and

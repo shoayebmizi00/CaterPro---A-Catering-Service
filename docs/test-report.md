@@ -1,28 +1,29 @@
 # CaterPro Test Report
 
-**Execution date:** 2026-12-19 (local time, UTC+06:00)  
+**Execution date:** 2026-12-20 (local time, UTC+06:00)  
 **Environment:** Windows local worktree; synthetic test data; no production
 database or provider calls.  
-**Purpose:** Record observed execution results for Phase 22. Passing results
-apply only to the scope each test actually exercises.
+**Purpose:** Record observed execution results after the reviews, customer
+catalog, accessibility and responsive follow-up pass. Passing results apply only
+to the scope each test actually exercises.
 
 ## Result summary
 
 | Check | Result | Observed output |
 | --- | --- | --- |
-| Backend tests | PASS with skips | 42 test files: 41 passed, 1 skipped; 264 tests passed, 6 skipped (270 total); 17.76 seconds |
-| Backend lint | PASS | `npm.cmd run lint` |
-| Frontend component tests | PASS | 4 files passed; 18 tests passed |
-| Frontend typecheck | PASS | `npm.cmd run typecheck` |
-| Frontend lint | PASS | `npm.cmd run lint` |
-| Frontend formatting | PASS | `npm.cmd run format:check`; all matched files formatted |
-| Frontend production build | PASS | `npm.cmd run build`; generated 46 routes |
-| Playwright | PASS with explicit skips | 12 passed, 2 skipped across desktop Chromium and mobile Chromium; 9.2 seconds |
+| Backend tests | PASS with skips | 47 test files: 46 passed, 1 skipped; 285 tests passed, 7 skipped (292 total) |
+| Backend lint | PASS | `npm run lint` |
+| Frontend component tests | PASS | 9 files passed; 35 tests passed |
+| Frontend typecheck | PASS | `npm run typecheck` |
+| Frontend lint | PASS | `npm run lint` |
+| Frontend formatting | PASS | `npm run format:check`; all matched files formatted |
+| Frontend production build | PASS | `npm run build`; generated 48 routes |
+| Playwright | PASS | 14 passed, 0 skipped across desktop Chromium and mobile Chromium; 10.6 seconds |
 
 The skipped backend cases are BetterAuth/MongoDB registration integration tests
 gated on `AUTH_TEST_MONGODB_URI`. That variable was not configured for this
-run, so no external database was used. The two Playwright skips are the
-Customer-review scenario on desktop and mobile; reviews are not implemented.
+run, so no external database was used. The Playwright customer review scenario
+is now implemented and passes on desktop and mobile using mocked API fixtures.
 
 ## Run details
 
@@ -31,20 +32,19 @@ Customer-review scenario on desktop and mobile; reviews are not implemented.
 Executed from `server/`:
 
 ```text
-npm.cmd test
-Test Files  41 passed | 1 skipped (42)
-Tests       264 passed | 6 skipped (270)
-Duration    17.76s
+npm run test
+Test Files  46 passed | 1 skipped (47)
+Tests       285 passed | 7 skipped (292)
 ```
 
 The suite includes service/domain tests, Supertest API tests, security tests,
-and analytics aggregation tests. Supertest's route harness uses mocked
-repositories. Analytics aggregation uses an in-memory MongoDB where enabled.
-The six skipped BetterAuth integration tests require a dedicated test MongoDB
-URI; they were not run.
+review route tests, and analytics aggregation tests. Supertest's route harness
+uses mocked repositories. Analytics aggregation uses an in-memory MongoDB where
+enabled. The BetterAuth integration tests require a dedicated test MongoDB URI;
+they were not run.
 
 ```text
-npm.cmd run lint
+npm run lint
 exit code 0
 ```
 
@@ -53,46 +53,41 @@ exit code 0
 Executed from `client/`:
 
 ```text
-npm.cmd test
-Test Files  4 passed (4)
-Tests       18 passed (18)
-Duration    10.90s
+npm test
+Test Files  9 passed (9)
+Tests       35 passed (35)
 
-npm.cmd run typecheck
+npm run typecheck
 exit code 0
 
-npm.cmd run lint
+npm run lint
 exit code 0
 
-npm.cmd run format:check
+npm run format:check
 All matched files use Prettier code style!
 ```
 
-The production build completed successfully and generated 46 routes. A
-temporary HTTPS API base URL was supplied to the build process and removed
-afterward; no source environment file was changed for this check.
+The production build completed successfully and generated 48 routes. A
+temporary HTTPS API base URL was supplied to the build process; no source
+environment file was changed for this check.
 
 ### Browser tests
 
-The first attempt used an existing process on port 3000 that showed a failed
-Next.js HMR handshake and asset errors. It was not used as final evidence.
-Playwright was rerun against a separate, freshly started production frontend
-on port 3010, with its API requests intercepted and answered using synthetic
-fixtures:
+Playwright was run against a freshly started production frontend on port 3010,
+with API requests intercepted and answered using synthetic fixtures:
 
 ```text
-npm.cmd run test:e2e -- --workers=2
-12 passed
-2 skipped
-Duration 9.2s
+npx playwright test --workers=2
+14 passed
+Duration 10.6s
 ```
 
-Coverage includes Customer, Manager, and Admin read-screen navigation,
-private-route redirect, API error/retry, and tested desktop/mobile public-page
-overflow. These are UI smoke tests. They do not call live backend services,
-persist bookings, execute Manager/Admin mutations, or verify actual gateway
-payments. The suite name “journeys” should not be read as proof of full
-business workflow integration.
+Coverage includes Customer, Manager, and Admin read-screen navigation, private-
+route redirect, API error/retry, desktop/mobile public-page overflow, and a
+Customer review submission flow on a Completed booking. These are UI smoke tests.
+They do not call live backend services, persist reviews or bookings, execute
+Manager/Admin mutations, or verify actual gateway payments. The suite name
+“journeys” should not be read as proof of full business workflow integration.
 
 ## Findings and release risks
 
@@ -120,18 +115,19 @@ They cannot certify MongoDB transaction rollback, lock contention, snapshot
 immutability under concurrent writes, or idempotent notification/payment
 records. Add an isolated replica-set integration tier before production.
 
-### Medium — browser suite exercises read views, not complete mutations
+### Medium — browser suite exercises mocked flows, not complete mutations
 
-The browser suite validates UI navigation and error states with route
-intercepts. The full Customer create/accept/progress/pay journey and Manager
-create/publish/accept/complete journey are not executed end-to-end. Admin
-browser coverage is also read-only. Add deterministic mutation tests when API
-and data setup are available.
+The browser suite validates UI navigation, the mocked review submission flow,
+and error states with route intercepts. The full Customer create/accept/progress
+journey and Manager create/publish/accept/complete journey are not executed
+end-to-end with persistence. Admin browser coverage is also read-only. Add
+deterministic mutation tests when API and data setup are available.
 
-### Low — review journey is explicitly skipped
+### Low — review persistence is not covered by browser tests
 
-Customer reviews are not implemented, so the review E2E case is skipped on
-both viewports rather than reported as passing.
+The review UI submission flow is tested with mocked API routes, and the review
+API route tests mock repository storage. A live atomically persisted review
+against a disposable replica set remains a follow-up integration check.
 
 ## Verdict
 

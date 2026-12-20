@@ -331,8 +331,67 @@ test.describe("CaterPro E2E Journeys", () => {
     ).toBeVisible();
   });
 
-  test.skip("Journey A.12: submit customer review (blocked: review feature not implemented)", async () => {
-    // Intentionally skipped per Phase 22 honest reporting rule.
+  test("Journey A.12: submit a customer review for a completed booking", async ({
+    page,
+  }) => {
+    const review = {
+      id: "66f000000000000000000901",
+      bookingId: SAMPLE_BOOKING_ID,
+      rating: 5,
+      comment: "A warm, beautifully paced dinner from start to finish.",
+      customerDisplayName: "Aisha R.",
+      packageName: "Royal Wedding Feast",
+      eventType: "Wedding reception",
+      createdAt: "2026-12-20T10:00:00.000Z",
+    };
+
+    await mockAuthSession(page, {
+      id: "cust-1",
+      name: "Aisha Rahman",
+      email: "aisha@example.test",
+      role: "customer",
+    });
+    await mockCommonReadApis(page);
+    await page.route("**/api/v1/reviews**", async (route) => {
+      const request = route.request();
+      const pathname = new URL(request.url()).pathname;
+      if (request.method() === "POST" && pathname.endsWith("/reviews")) {
+        await route.fulfill({
+          ...jsonEnvelope(review),
+          status: 201,
+        });
+        return;
+      }
+      if (pathname.includes("/booking/")) {
+        await route.fulfill(jsonEnvelope(null));
+        return;
+      }
+      await route.fulfill(jsonEnvelope([review]));
+    });
+    await page.route(
+      `**/api/v1/bookings/${SAMPLE_BOOKING_ID}**`,
+      async (route) => {
+        await route.fulfill(
+          jsonEnvelope(
+            makeBooking("Completed", "Unpaid", "2027-02-20T18:00:00.000Z"),
+          ),
+        );
+      },
+    );
+
+    await page.goto(`/dashboard/customer/bookings/${SAMPLE_BOOKING_ID}`);
+    await expect(
+      page.getByRole("heading", { name: "Your experience" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "5 stars" }).click();
+    await page
+      .getByLabel("Your review")
+      .fill("A warm, beautifully paced dinner from start to finish.");
+    await page.getByRole("button", { name: "Publish review" }).click();
+    await expect(page.getByText("Published as Aisha R.")).toBeVisible();
+    await expect(
+      page.getByText("A warm, beautifully paced dinner from start to finish."),
+    ).toBeVisible();
   });
 
   test("Journey B (Manager): view dashboard, packages, bookings, and payments", async ({
@@ -447,6 +506,15 @@ test.describe("CaterPro E2E Journeys", () => {
       );
     });
     await page.route("**/api/v1/admin/users**", async (route) => {
+      const requestUrl = new URL(route.request().url());
+      if (
+        requestUrl.searchParams.get("managerApplicationStatus") === "pending"
+      ) {
+        await route.fulfill(
+          jsonEnvelope([], { page: 1, limit: 10, total: 0, totalPages: 1 }),
+        );
+        return;
+      }
       await route.fulfill(
         jsonEnvelope(
           [

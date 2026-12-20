@@ -24,6 +24,7 @@ import { managerPaymentsRouter } from "../modules/payments/manager-payments.rout
 import { adminPaymentsRouter } from "../modules/payments/admin-payments.routes.js";
 import { profilesRouter } from "../modules/profiles/profiles.routes.js";
 import { managerBusinessProfileRouter } from "../modules/profiles/business-profile.routes.js";
+import { reviewsRouter } from "../modules/reviews/reviews.routes.js";
 import { healthRouter } from "./health.routes.js";
 import { aiRouter } from "../modules/ai/ai.routes.js";
 
@@ -45,6 +46,7 @@ apiRouter.use("/payments", customerPaymentsRouter);
 apiRouter.use("/admin/transactions", adminPaymentsRouter);
 apiRouter.use("/packages", packagesRouter);
 apiRouter.use("/profiles", profilesRouter);
+apiRouter.use("/reviews", reviewsRouter);
 apiRouter.use("/manager/packages", managerPackagesRouter);
 apiRouter.use("/admin/packages", adminPackagesRouter);
 apiRouter.use("/contact", contactRouter);

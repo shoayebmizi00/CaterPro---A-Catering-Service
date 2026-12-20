@@ -208,7 +208,7 @@ export function AdminPackages() {
         />
       ) : (
         <>
-          <div className="border-border bg-card overflow-hidden rounded-2xl border">
+          <div className="border-border bg-card hidden overflow-hidden rounded-2xl border md:block">
             <div
               role="region"
               aria-label="All packages table"
@@ -252,6 +252,98 @@ export function AdminPackages() {
               </table>
             </div>
           </div>
+
+          <ul className="space-y-3 md:hidden">
+            {packages.map((pkg) => (
+              <li
+                key={pkg.id}
+                className="border-border bg-card rounded-2xl border p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Link
+                      href={`/dashboard/admin/packages/${pkg.id}`}
+                      className="font-medium break-words underline-offset-4 hover:underline"
+                    >
+                      {pkg.name}
+                    </Link>
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      {pkg.category?.name ?? "Uncategorised"} ·{" "}
+                      {pkg.minGuestCount}+ guests
+                    </p>
+                  </div>
+                  <Badge variant={statusVariant(pkg.publicationStatus)}>
+                    {pkg.publicationStatus}
+                  </Badge>
+                </div>
+                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground text-xs">Manager</dt>
+                    <dd className="mt-1 break-words">
+                      {pkg.manager?.id ? (
+                        <Link
+                          href={`/dashboard/admin/managers/${pkg.manager.id}`}
+                          className="underline-offset-4 hover:underline"
+                        >
+                          {pkg.manager.businessName ||
+                            pkg.manager.name ||
+                            "Unassigned"}
+                        </Link>
+                      ) : (
+                        "Unassigned"
+                      )}
+                    </dd>
+                    {pkg.manager?.email && (
+                      <dd className="text-muted-foreground text-xs break-all">
+                        {pkg.manager.email}
+                      </dd>
+                    )}
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground text-xs">
+                      Price per person
+                    </dt>
+                    <dd className="mt-1 font-semibold">
+                      {formatBdt(pkg.pricePerPerson)}
+                    </dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="text-muted-foreground text-xs">
+                      Updated {formatDate(pkg.updatedAt)}
+                    </dt>
+                    <dd className="mt-2">
+                      <label
+                        className="sr-only"
+                        htmlFor={`mobile-moderate-${pkg.id}`}
+                      >
+                        Moderation status for {pkg.name}
+                      </label>
+                      <NativeSelect
+                        id={`mobile-moderate-${pkg.id}`}
+                        className="h-9 w-full rounded-lg px-2 text-xs"
+                        value={pkg.publicationStatus}
+                        onChange={(event) =>
+                          setModeration({
+                            package: pkg,
+                            status: event.target
+                              .value as AdminPackage["publicationStatus"],
+                          })
+                        }
+                      >
+                        {(["draft", "published", "archived"] as const).map(
+                          (option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ),
+                        )}
+                      </NativeSelect>
+                    </dd>
+                  </div>
+                </dl>
+              </li>
+            ))}
+          </ul>
 
           {totalPages > 1 && (
             <div className="mt-6">

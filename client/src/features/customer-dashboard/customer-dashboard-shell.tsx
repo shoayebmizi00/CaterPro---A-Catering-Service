@@ -39,7 +39,11 @@ const navigation = [
     label: "CaterPro Assistant",
     icon: Sparkles,
   },
-  { href: "/packages", label: "Explore Packages", icon: Search },
+  {
+    href: "/dashboard/customer/packages",
+    label: "Explore Packages",
+    icon: Search,
+  },
   {
     href: "/dashboard/customer/bookings",
     label: "My Bookings",
@@ -87,11 +91,17 @@ function currentSection(pathname: string) {
       href: "/dashboard/customer/notifications",
     };
   }
+  if (pathname.startsWith("/dashboard/customer/packages")) {
+    return {
+      label: "Explore Packages",
+      href: "/dashboard/customer/packages",
+    };
+  }
   if (pathname.startsWith("/dashboard/customer/profile")) {
     return { label: "My Profile", href: "/dashboard/customer/profile" };
   }
   if (pathname.startsWith("/packages")) {
-    return { label: "Explore Packages", href: "/packages" };
+    return { label: "Explore Packages", href: "/dashboard/customer/packages" };
   }
   return { label: "Overview", href: "/dashboard/customer" };
 }
@@ -149,7 +159,7 @@ export function CustomerDashboardShell({
           <div className="mt-auto">
             <div className="border-border mt-6 border-t px-3 pt-5">
               <Link
-                href="/packages"
+                href="/dashboard/customer/packages"
                 className="text-brand-forest text-sm font-medium underline-offset-4 hover:underline"
               >
                 Find a catering partner

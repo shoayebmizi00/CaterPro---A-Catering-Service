@@ -1,13 +1,78 @@
 import Link from "next/link";
-import { ArrowUpRight, Sprout } from "lucide-react";
+import { ArrowUpRight, Mail, MapPin, Phone, Sprout } from "lucide-react";
 import { PageContainer } from "./containers";
 import { NewsletterSignup } from "@/features/contact/newsletter-signup";
-import { publicSocialLinks } from "@/lib/site-config";
+import { publicContact, publicSocialLinks } from "@/lib/site-config";
+
+function SocialIcon({ label }: { label: string }) {
+  const commonProps = {
+    "aria-hidden": true,
+    viewBox: "0 0 24 24",
+    width: 16,
+    height: 16,
+  } as const;
+
+  if (label === "Instagram") {
+    return (
+      <svg
+        {...commonProps}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+        <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+      </svg>
+    );
+  }
+  if (label === "Facebook") {
+    return (
+      <svg
+        {...commonProps}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+      </svg>
+    );
+  }
+  if (label === "LinkedIn") {
+    return (
+      <svg
+        {...commonProps}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
+        <rect width="4" height="12" x="2" y="9" />
+        <circle cx="4" cy="4" r="2" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...commonProps} fill="currentColor">
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    </svg>
+  );
+}
 
 export function SiteFooter() {
+  const hasPublishedContact = Boolean(
+    publicContact.email || publicContact.phone || publicContact.address,
+  );
+
   return (
     <footer className="border-border bg-card/60 border-t">
-      <PageContainer className="grid gap-10 py-10 lg:grid-cols-[1fr_1fr_auto] lg:items-start">
+      <PageContainer className="grid gap-10 py-12 lg:grid-cols-[1.15fr_0.7fr_0.95fr_1fr] lg:items-start">
         <div className="max-w-sm">
           <Link href="/" className="inline-flex items-center gap-2">
             <span className="bg-brand-forest text-primary-foreground flex size-9 items-center justify-center rounded-full">
@@ -16,68 +81,127 @@ export function SiteFooter() {
             <span className="font-display text-xl">CaterPro</span>
           </Link>
           <p className="text-muted-foreground mt-3 max-w-md text-sm leading-6">
-            Thoughtful catering for gatherings worth remembering.
+            Thoughtful catering for gatherings worth remembering. Compare
+            verified packages, book with confidence, and follow every event from
+            one calm dashboard.
           </p>
           {publicSocialLinks.length > 0 && (
-            <nav aria-label="Social media" className="mt-5 flex gap-2">
-              {publicSocialLinks.map(({ label, url }) => {
-                return (
-                  <a
-                    key={label}
-                    href={url}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={`CaterPro on ${label}`}
-                    className="border-border text-muted-foreground hover:bg-muted hover:text-foreground inline-flex min-h-10 items-center gap-1 rounded-full border px-3 text-xs transition-colors"
-                  >
-                    {label} <ArrowUpRight aria-hidden="true" size={13} />
-                  </a>
-                );
-              })}
+            <nav
+              aria-label="Social media"
+              className="mt-5 flex flex-wrap gap-2"
+            >
+              {publicSocialLinks.map(({ label, url }) => (
+                <a
+                  key={label}
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`CaterPro on ${label}`}
+                  className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex size-10 items-center justify-center rounded-full border transition-colors outline-none focus-visible:ring-3"
+                >
+                  <SocialIcon label={label} />
+                </a>
+              ))}
             </nav>
           )}
         </div>
-        <nav
-          aria-label="Footer navigation"
-          className="flex flex-wrap gap-x-6 gap-y-3 lg:pt-1"
-        >
-          <div className="grid content-start gap-3">
+
+        <nav aria-label="Footer navigation" className="text-sm">
+          <p className="font-display text-lg">Explore</p>
+          <div className="mt-3 grid gap-2.5">
             <Link
-              className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+              className="text-muted-foreground hover:text-foreground inline-flex min-h-8 items-center transition-colors"
               href="/packages"
             >
               Catering services
             </Link>
             <Link
-              className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+              className="text-muted-foreground hover:text-foreground inline-flex min-h-8 items-center transition-colors"
               href="/about"
             >
               About us
             </Link>
             <Link
-              className="text-muted-foreground hover:text-foreground text-sm transition-colors"
-              href="/contact"
+              className="text-muted-foreground hover:text-foreground inline-flex min-h-8 items-center transition-colors"
+              href="/dashboard"
             >
-              Contact
+              Dashboard
             </Link>
             <Link
-              className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+              className="text-muted-foreground hover:text-foreground inline-flex min-h-8 items-center transition-colors"
               href="/login"
             >
               Login
             </Link>
+            <Link
+              className="text-muted-foreground hover:text-foreground inline-flex min-h-8 items-center gap-1 transition-colors"
+              href="/register"
+            >
+              Register <ArrowUpRight aria-hidden="true" size={13} />
+            </Link>
           </div>
-          <Link
-            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm transition-colors"
-            href="/register"
-          >
-            Register <ArrowUpRight aria-hidden="true" size={14} />
-          </Link>
         </nav>
+
+        <div className="text-sm">
+          <p className="font-display text-lg">Contact</p>
+          {hasPublishedContact ? (
+            <address className="mt-3 grid gap-3 not-italic">
+              {publicContact.email && (
+                <a
+                  className="text-muted-foreground hover:text-foreground flex items-start gap-2.5 transition-colors"
+                  href={`mailto:${publicContact.email}`}
+                >
+                  <Mail
+                    aria-hidden="true"
+                    className="text-brand-forest mt-0.5 shrink-0"
+                    size={15}
+                  />
+                  <span className="break-all">{publicContact.email}</span>
+                </a>
+              )}
+              {publicContact.phone && (
+                <a
+                  className="text-muted-foreground hover:text-foreground flex items-start gap-2.5 transition-colors"
+                  href={`tel:${publicContact.phone.replace(/[^+\d]/g, "")}`}
+                >
+                  <Phone
+                    aria-hidden="true"
+                    className="text-brand-forest mt-0.5 shrink-0"
+                    size={15}
+                  />
+                  <span>{publicContact.phone}</span>
+                </a>
+              )}
+              {publicContact.address && (
+                <span className="text-muted-foreground flex items-start gap-2.5">
+                  <MapPin
+                    aria-hidden="true"
+                    className="text-brand-forest mt-0.5 shrink-0"
+                    size={15}
+                  />
+                  <span>{publicContact.address}</span>
+                </span>
+              )}
+            </address>
+          ) : (
+            <p className="text-muted-foreground mt-3 text-sm leading-6">
+              Questions about a package, an event, or partnering with CaterPro?
+              Send the team a note and the right person will follow up.
+            </p>
+          )}
+          <Link
+            href="/contact"
+            className="text-brand-forest mt-3 inline-flex min-h-9 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
+          >
+            Contact form <ArrowUpRight aria-hidden="true" size={14} />
+          </Link>
+        </div>
+
         <div className="max-w-sm">
           <NewsletterSignup />
         </div>
-        <p className="text-muted-foreground border-border border-t pt-5 text-xs lg:col-span-3">
+
+        <p className="text-muted-foreground border-border border-t pt-5 text-xs lg:col-span-4">
           © 2026 CaterPro. Made for meaningful gatherings.
         </p>
       </PageContainer>

@@ -5,11 +5,12 @@
 This is the approved API contract for the currently approved requirements.
 Authentication, public category/package discovery, manager package/menu
 management, Cloudinary package image uploads, Admin package moderation, and
-contact/newsletter intake, Customer booking workflows, profiles, notifications,
-payment-history reads, role-scoped dashboard analytics, and the AI catering
-assistant are implemented. Provider checkout/callback contracts that do not yet
-have implemented endpoints are marked as contracts only on their individual
-entries.
+contact/newsletter intake, Customer booking workflows, profiles, reviews and
+featured testimonials, notifications, payment-history reads, role-scoped
+dashboard analytics, and the AI catering assistant are implemented. Provider
+checkout/callback contracts that do not yet have implemented endpoints are
+marked as contracts only on their individual entries; the payment gateway is
+not connected.
 Assignment-specific fields not established by Phase 01 are marked as
 provisional and must be confirmed before implementation.
 
@@ -690,6 +691,14 @@ manager ownership, price, totals, and status are derived server-side.
 
 ## 12. Payments
 
+**Implementation status:** Online payment collection is not connected.
+`POST /api/v1/bookings/:bookingId/payment-session` and
+`POST /api/v1/payments/sslcommerz/callback` are contract-only and are not
+mounted. Customer and Manager payment-history reads are implemented; payment
+detail/verification endpoints remain contract only. The Pay Now UI control is
+disabled with a clear notice, and no endpoint allows a Manager to mark a
+booking Paid.
+
 ### POST `/api/v1/bookings/:bookingId/payment-session`
 
 - **Roles/auth:** Customer; authentication required.
@@ -916,6 +925,32 @@ All analytics endpoints enforce server-side role scoping and aggregate persisted
 - **Side effects:** None. No booking, payment, or database write is performed. No date availability is checked or promised.
 - **Possible errors:** `VALIDATION_ERROR` (400), `PROMPT_INJECTION_REJECTED` (400), `UNAUTHENTICATED` (401), `FORBIDDEN` / `ACCOUNT_INACTIVE` (403), `RATE_LIMITED` (429), `AI_PROVIDER_UNAVAILABLE` (502), `AI_RESPONSE_REJECTED` (502). See `docs/api-error-codes.md`.
 
+## 15.1 Reviews and testimonials
+
+Reviews are stored in the `reviews` collection with a unique index on `bookingId`
+(one review per booking).
+
+### GET `/api/v1/reviews/featured`
+
+- **Roles/auth:** Public, no authentication.
+- **Query:** `limit` integer 1–12 (default 6, strict schema).
+- **Behavior:** returns reviews with `rating >= 4`, newest first, projected to public display fields only (`id`, `bookingId`, `rating`, `comment`, `customerDisplayName`, `packageName`, `eventType`, `createdAt`). The home page hides the testimonials section when the list is empty or unavailable.
+- **Success status:** `200`. **Errors:** `VALIDATION_ERROR` (400).
+
+### GET `/api/v1/reviews/booking/:bookingId`
+
+- **Roles/auth:** Active Customer; authentication required.
+- **Ownership:** booking must belong to the authenticated Customer, otherwise `404 BOOKING_NOT_FOUND`.
+- **Behavior:** returns the existing review for that booking, or `data: null` if not yet reviewed. **Success status:** `200`. **Errors:** `VALIDATION_ERROR` (400), `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `BOOKING_NOT_FOUND` (404).
+
+### POST `/api/v1/reviews`
+
+- **Roles/auth:** Active Customer; authentication required.
+- **Body (strict):** `{ "bookingId": "<ObjectId>", "rating": 1..5 integer, "comment": "10..600 trimmed characters" }`.
+- **Eligibility:** booking must belong to the Customer and have `bookingStatus: "Completed"`; otherwise `404 BOOKING_NOT_FOUND` or `422 REVIEW_NOT_ELIGIBLE`. A second review for the same booking returns `409 REVIEW_ALREADY_SUBMITTED`.
+- **Behavior:** stores rating, comment, public display name derived from the Customer name, package snapshot name, event type and booking/manager/package references; returns `201` with the serialized review. Reviews with rating 4–5 may appear in featured testimonials.
+- **Errors:** `VALIDATION_ERROR` (400), `UNAUTHENTICATED` (401), `FORBIDDEN` (403), `BOOKING_NOT_FOUND` (404), `REVIEW_ALREADY_SUBMITTED` (409), `REVIEW_NOT_ELIGIBLE` (422).
+
 ## 16. Optional image upload signature
 
 Package/category image workflows require an upload mechanism. If direct browser upload is selected, implement:
@@ -1035,3 +1070,4 @@ HTTP/1.1 400 Bad Request
 | Manager analytics                           | `GET /api/v1/analytics/manager`                                                                                                                                                                  |
 | Admin analytics                             | `GET /api/v1/analytics/admin`                                                                                                                                                                   |
 | AI assistant                                | `POST /api/v1/ai/recommendations`                                                                                                                                                                |
+| Reviews and testimonials                    | `GET /api/v1/reviews/featured` (public), `GET /api/v1/reviews/booking/:bookingId` (Customer), `POST /api/v1/reviews` (Customer, Completed booking only)                                        |

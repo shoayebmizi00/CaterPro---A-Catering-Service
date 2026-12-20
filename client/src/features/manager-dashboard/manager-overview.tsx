@@ -236,7 +236,15 @@ export function ManagerOverview() {
               </h2>
             </div>
             <div className="grid gap-5 xl:grid-cols-2">
-              <ChartPanel title="Monthly verified revenue">
+              <ChartPanel
+                title="Monthly verified revenue"
+                summary={overview.monthlyRevenue
+                  .map(
+                    (entry) =>
+                      `${monthLabel(entry.month)} ${formatBdt(entry.amount)}`,
+                  )
+                  .join("; ")}
+              >
                 {overview.monthlyRevenue.length === 0 ? (
                   <ChartEmpty message="Verified revenue will appear when customer payments have been recorded." />
                 ) : (
@@ -287,7 +295,17 @@ export function ManagerOverview() {
                 )}
               </ChartPanel>
 
-              <ChartPanel title="Booking requests by month">
+              <ChartPanel
+                title="Booking requests by month"
+                summary={overview.bookingTrends
+                  .map(
+                    (entry) =>
+                      `${monthLabel(entry.month)}: ${entry.count} ${
+                        entry.count === 1 ? "request" : "requests"
+                      }`,
+                  )
+                  .join("; ")}
+              >
                 {overview.bookingTrends.length === 0 ? (
                   <ChartEmpty message="Booking trends will appear after your first customer request." />
                 ) : (
@@ -327,7 +345,12 @@ export function ManagerOverview() {
                 )}
               </ChartPanel>
 
-              <ChartPanel title="Booking status distribution">
+              <ChartPanel
+                title="Booking status distribution"
+                summary={overview.bookingStatusDistribution
+                  .map((entry) => `${entry.status}: ${entry.count}`)
+                  .join("; ")}
+              >
                 {overview.bookingStatusDistribution.length === 0 ? (
                   <ChartEmpty message="Status distribution will appear when bookings are assigned to your business." />
                 ) : (
@@ -362,7 +385,17 @@ export function ManagerOverview() {
                 )}
               </ChartPanel>
 
-              <ChartPanel title="Popular packages">
+              <ChartPanel
+                title="Popular packages"
+                summary={overview.popularPackages
+                  .map(
+                    (entry) =>
+                      `${entry.name}: ${entry.bookings} ${
+                        entry.bookings === 1 ? "booking" : "bookings"
+                      }`,
+                  )
+                  .join("; ")}
+              >
                 {overview.popularPackages.length === 0 ? (
                   <ChartEmpty message="Popular packages will appear after customers submit booking requests." />
                 ) : (
@@ -434,15 +467,23 @@ function TransactionMetric({
 
 function ChartPanel({
   title,
+  summary,
   children,
 }: {
   title: string;
+  summary?: string;
   children: React.ReactNode;
 }) {
   return (
     <section className="border-border bg-card min-w-0 rounded-2xl border p-4 sm:p-5">
       <h3 className="font-medium">{title}</h3>
-      <div className="mt-4 h-64 w-full">{children}</div>
+      <div
+        className="mt-4 h-64 w-full"
+        role="img"
+        aria-label={summary ? `${title} chart. ${summary}` : `${title} chart`}
+      >
+        {children}
+      </div>
     </section>
   );
 }

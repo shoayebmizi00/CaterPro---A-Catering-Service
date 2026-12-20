@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ApiRequestError, apiRequest } from "@/lib/api-client";
 import { DashboardContainer } from "@/components/layout/containers";
+import { AccessDenied } from "@/components/auth/access-denied";
 import { authClient } from "@/lib/auth-client";
 import { CustomerDashboardShell } from "@/features/customer-dashboard/customer-dashboard-shell";
 import { ManagerDashboardShell } from "@/features/manager-dashboard/manager-dashboard-shell";
@@ -115,18 +116,7 @@ export function DashboardLayoutClient({ children }: { children: ReactNode }) {
   ) {
     return (
       <DashboardContainer className="flex flex-1 items-center justify-center">
-        <section className="border-border w-full max-w-lg rounded-xl border p-6">
-          <h1 className="text-xl font-semibold">
-            Administrator access required
-          </h1>
-          <p
-            className="text-muted-foreground mt-2 text-sm leading-6"
-            role="alert"
-          >
-            Platform administration is available only to authorized Admin
-            accounts.
-          </p>
-        </section>
+        <AccessDenied role="admin" />
       </DashboardContainer>
     );
   }
@@ -137,15 +127,7 @@ export function DashboardLayoutClient({ children }: { children: ReactNode }) {
   ) {
     return (
       <DashboardContainer className="flex flex-1 items-center justify-center">
-        <section className="border-border w-full max-w-lg rounded-xl border p-6">
-          <h1 className="text-xl font-semibold">Manager access required</h1>
-          <p
-            className="text-muted-foreground mt-2 text-sm leading-6"
-            role="alert"
-          >
-            Package management is available only to active Catering Managers.
-          </p>
-        </section>
+        <AccessDenied role="manager" />
       </DashboardContainer>
     );
   }
@@ -167,16 +149,7 @@ export function DashboardLayoutClient({ children }: { children: ReactNode }) {
   if (pathname.startsWith("/dashboard/customer")) {
     return (
       <DashboardContainer className="flex flex-1 items-center justify-center">
-        <section className="border-border w-full max-w-lg rounded-xl border p-6">
-          <h1 className="text-xl font-semibold">Customer access required</h1>
-          <p
-            className="text-muted-foreground mt-2 text-sm leading-6"
-            role="alert"
-          >
-            Customer booking history is available only to the Customer who
-            submitted each request.
-          </p>
-        </section>
+        <AccessDenied role="customer" />
       </DashboardContainer>
     );
   }
