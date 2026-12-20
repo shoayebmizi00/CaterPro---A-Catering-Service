@@ -15,6 +15,17 @@ export const authClient = createAuthClient({
         role: { type: "string", required: false, input: false },
         status: { type: "string", required: false, input: false },
         phone: { type: "string", required: false },
+        requestedRole: { type: "string", required: false, input: true },
+        applicationBusinessName: {
+          type: "string",
+          required: false,
+          input: true,
+        },
+        applicationMessage: {
+          type: "string",
+          required: false,
+          input: true,
+        },
       },
     }),
     jwtClient(),

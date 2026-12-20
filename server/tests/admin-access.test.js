@@ -17,9 +17,7 @@ vi.mock("../src/middlewares/authentication.js", async (importOriginal) => {
   const keyPair = await generateKeyPair("EdDSA");
   const publicJwk = await exportJWK(keyPair.publicKey);
   const jwks = createLocalJWKSet({
-    keys: [
-      { ...publicJwk, kid: "auth-test-key", alg: "EdDSA", use: "sig" },
-    ],
+    keys: [{ ...publicJwk, kid: "auth-test-key", alg: "EdDSA", use: "sig" }],
   });
 
   harness.createToken = (subject) =>
@@ -51,17 +49,38 @@ const OBJECT_ID = "66f000000000000000000001";
 
 const adminOperations = [
   ["get", "/admin/users?page=1"],
-  ["post", "/admin/users", { name: "New Manager", email: "manager@example.test", password: "a-very-long-password" }],
+  [
+    "post",
+    "/admin/users",
+    {
+      name: "New Manager",
+      email: "manager@example.test",
+      password: "a-very-long-password",
+    },
+  ],
   ["get", `/admin/users/${OBJECT_ID}`],
   ["patch", `/admin/users/${OBJECT_ID}/role`, { role: "manager" }],
   ["patch", `/admin/users/${OBJECT_ID}/status`, { status: "inactive" }],
   ["post", `/admin/users/${OBJECT_ID}/manager-approval`, {}],
+  [
+    "patch",
+    `/admin/users/${OBJECT_ID}/manager-application`,
+    { decision: "approved" },
+  ],
   ["get", "/admin/bookings?page=1"],
   ["get", `/admin/bookings/${OBJECT_ID}`],
-  ["post", `/admin/bookings/${OBJECT_ID}/investigations`, { reason: "Refund requested by customer." }],
+  [
+    "post",
+    `/admin/bookings/${OBJECT_ID}/investigations`,
+    { reason: "Refund requested by customer." },
+  ],
   ["get", "/admin/transactions?page=1"],
   ["get", `/admin/transactions/${OBJECT_ID}`],
-  ["post", `/admin/transactions/${OBJECT_ID}/investigations`, { reason: "Gateway receipt could not be matched." }],
+  [
+    "post",
+    `/admin/transactions/${OBJECT_ID}/investigations`,
+    { reason: "Gateway receipt could not be matched." },
+  ],
   ["get", "/admin/packages?page=1"],
   ["get", `/admin/packages/${OBJECT_ID}`],
   ["patch", `/admin/packages/${OBJECT_ID}/status`, { status: "published" }],
@@ -69,7 +88,15 @@ const adminOperations = [
   ["get", "/admin/newsletter-subscriptions?page=1"],
   ["get", "/categories?activeOnly=false"],
   ["get", `/categories/${OBJECT_ID}?includeInactive=true`],
-  ["post", "/categories", { name: "Wedding", slug: "wedding", description: "Wedding catering events." }],
+  [
+    "post",
+    "/categories",
+    {
+      name: "Wedding",
+      slug: "wedding",
+      description: "Wedding catering events.",
+    },
+  ],
   ["patch", `/categories/${OBJECT_ID}`, { name: "Weddings" }],
   ["delete", `/categories/${OBJECT_ID}`],
   ["get", "/analytics/admin"],
@@ -128,14 +155,8 @@ describe("admin-only API authorization", () => {
 
     for (const [method, path, body] of adminOperations) {
       const response = await call(method, path, body, adminToken);
-      expect(
-        response.status,
-        `${method.toUpperCase()} ${path}`,
-      ).not.toBe(401);
-      expect(
-        response.status,
-        `${method.toUpperCase()} ${path}`,
-      ).not.toBe(403);
+      expect(response.status, `${method.toUpperCase()} ${path}`).not.toBe(401);
+      expect(response.status, `${method.toUpperCase()} ${path}`).not.toBe(403);
     }
   });
 

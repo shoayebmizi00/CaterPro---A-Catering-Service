@@ -18,23 +18,34 @@ const profileSchema = z.object({
     .optional(),
 });
 
+const managerApplicationSchema = z.object({
+  businessName: z.string().trim().min(2).max(120),
+  message: z.string().trim().max(1000).optional(),
+});
+
 export function createBetterAuth({
   database = getDatabase(),
   mongoClient = getMongoClient(),
 } = {}) {
   if (!env.BETTER_AUTH_SECRET) {
-    throw new Error("BETTER_AUTH_SECRET must be configured before auth startup.");
+    throw new Error(
+      "BETTER_AUTH_SECRET must be configured before auth startup.",
+    );
   }
 
-  const socialProviders =
-    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
-      ? {
-          google: {
-            clientId: env.GOOGLE_CLIENT_ID,
-            clientSecret: env.GOOGLE_CLIENT_SECRET,
-          },
-        }
-      : {};
+  const socialProviders = {};
+  if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
+    socialProviders.google = {
+      clientId: env.GOOGLE_CLIENT_ID,
+      clientSecret: env.GOOGLE_CLIENT_SECRET,
+    };
+  }
+  if (env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET) {
+    socialProviders.github = {
+      clientId: env.GITHUB_CLIENT_ID,
+      clientSecret: env.GITHUB_CLIENT_SECRET,
+    };
+  }
 
   return betterAuth({
     appName: "CaterPro",
@@ -65,6 +76,53 @@ export function createBetterAuth({
           defaultValue: "customer",
           input: false,
         },
+        requestedRole: {
+          type: ["customer", "manager"],
+          required: false,
+          defaultValue: "customer",
+          input: true,
+        },
+        applicationBusinessName: {
+          type: "string",
+          required: false,
+          input: true,
+        },
+        applicationMessage: {
+          type: "string",
+          required: false,
+          input: true,
+        },
+        managerApplicationStatus: {
+          type: ["none", "pending", "approved", "rejected"],
+          required: false,
+          defaultValue: "none",
+          input: false,
+        },
+        managerApplicationBusinessName: {
+          type: "string",
+          required: false,
+          input: false,
+        },
+        managerApplicationMessage: {
+          type: "string",
+          required: false,
+          input: false,
+        },
+        managerApplicationSubmittedAt: {
+          type: "string",
+          required: false,
+          input: false,
+        },
+        managerApplicationReviewedAt: {
+          type: "string",
+          required: false,
+          input: false,
+        },
+        managerApplicationReviewedBy: {
+          type: "string",
+          required: false,
+          input: false,
+        },
         status: {
           type: ["active", "inactive"],
           required: false,
@@ -93,12 +151,26 @@ export function createBetterAuth({
         }
 
         if (
-          source?.oauth?.providerId === "google" &&
+          user.requestedRole === "manager" &&
+          !managerApplicationSchema.safeParse({
+            businessName: user.applicationBusinessName,
+            message: user.applicationMessage,
+          }).success
+        ) {
+          return {
+            error: "invalid_manager_application",
+            errorDescription: "The manager application details are invalid.",
+          };
+        }
+
+        if (
+          ["google", "github"].includes(source?.oauth?.providerId) &&
           user.emailVerified !== true
         ) {
           return {
-            error: "unverified_google_email",
-            errorDescription: "Google must verify the account email address.",
+            error: "unverified_oauth_email",
+            errorDescription:
+              "The identity provider must verify the account email address.",
           };
         }
       },
@@ -114,13 +186,45 @@ export function createBetterAuth({
     databaseHooks: {
       user: {
         create: {
-          before: async (user) => ({
-            data: {
-              ...user,
-              role: "customer",
-              status: "active",
-            },
-          }),
+          before: async (user) => {
+            const {
+              requestedRole,
+              applicationBusinessName,
+              applicationMessage,
+              ...userData
+            } = user;
+            for (const field of [
+              "managerApplicationStatus",
+              "managerApplicationBusinessName",
+              "managerApplicationMessage",
+              "managerApplicationSubmittedAt",
+              "managerApplicationReviewedAt",
+              "managerApplicationReviewedBy",
+            ]) {
+              delete userData[field];
+            }
+
+            const isManagerApplication = requestedRole === "manager";
+            return {
+              data: {
+                ...userData,
+                role: "customer",
+                status: "active",
+                managerApplicationStatus: isManagerApplication
+                  ? "pending"
+                  : "none",
+                ...(isManagerApplication
+                  ? {
+                      managerApplicationBusinessName:
+                        applicationBusinessName.trim(),
+                      managerApplicationMessage:
+                        applicationMessage?.trim() ?? "",
+                      managerApplicationSubmittedAt: new Date().toISOString(),
+                    }
+                  : {}),
+              },
+            };
+          },
         },
       },
     },
@@ -129,7 +233,7 @@ export function createBetterAuth({
       defaultCookieAttributes: {
         httpOnly: true,
         secure: env.NODE_ENV === "production",
-        sameSite: env.NODE_ENV === "production" ? "none" : "lax",
+        sameSite: "lax",
       },
       database: {
         joins: true,

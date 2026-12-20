@@ -127,6 +127,8 @@ Required server configuration:
 - `CLIENT_ORIGINS`
 - `GOOGLE_CLIENT_ID`
 - `GOOGLE_CLIENT_SECRET`
+- `GITHUB_CLIENT_ID`
+- `GITHUB_CLIENT_SECRET`
 - `AUTH_RATE_LIMIT_WINDOW_MS`
 - `AUTH_RATE_LIMIT_MAX`
 - `GEMINI_API_KEY`
@@ -137,6 +139,24 @@ development localhost default in production and will not start if MongoDB
 initialization fails. Payment initiation and callback verification are not
 implemented; SSLCommerz settings are not currently consumed, and payments must
 remain disabled until that workflow is built and verified.
+
+Google and GitHub OAuth credentials must remain server-side. The Better Auth
+base URL is the frontend origin; Next.js proxies `/api/auth/*` to Express.
+Locally set `BETTER_AUTH_URL=http://localhost:3000` and register:
+
+- `http://localhost:3000/api/auth/callback/google`
+- `http://localhost:3000/api/auth/callback/github`
+
+In production, set `BETTER_AUTH_URL`, `JWT_ISSUER`,
+`NEXT_PUBLIC_AUTH_BASE_URL`, and `NEXT_PUBLIC_SITE_URL` to the same HTTPS
+frontend origin, and register `${BETTER_AUTH_URL}/api/auth/callback/google`
+and `${BETTER_AUTH_URL}/api/auth/callback/github` with the providers. Ensure
+the frontend rewrites forward `/api/auth/:path*` to
+`${NEXT_PUBLIC_API_BASE_URL}`'s Express origin.
+
+Both providers are required in production. For local development, set each
+provider's ID and secret together; an unconfigured provider returns an
+authentication error instead of being silently enabled.
 
 Cloudinary is optional for API startup and local development. Without
 Cloudinary, development stores uploaded package and profile images under
@@ -154,6 +174,9 @@ Public Next.js variables must contain only safe values. Secrets must never use a
 The public website also uses:
 
 - `NEXT_PUBLIC_API_BASE_URL`: the Express `/api/v1` base URL.
+- `NEXT_PUBLIC_AUTH_BASE_URL`: the frontend origin used for Better Auth. The
+  Next.js rewrites proxy auth requests to Express, so OAuth callback URLs and
+  session cookies use this origin.
 - `NEXT_PUBLIC_SITE_URL`: the canonical HTTPS origin used for metadata and the
   sitemap in production. Sitemap entries are omitted if it is not configured.
 - `NEXT_PUBLIC_INSTAGRAM_URL`, `NEXT_PUBLIC_FACEBOOK_URL`, and

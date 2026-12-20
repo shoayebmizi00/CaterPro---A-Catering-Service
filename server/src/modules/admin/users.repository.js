@@ -21,6 +21,12 @@ const USER_PROJECTION = {
   phone: 1,
   role: 1,
   status: 1,
+  managerApplicationStatus: 1,
+  managerApplicationBusinessName: 1,
+  managerApplicationMessage: 1,
+  managerApplicationSubmittedAt: 1,
+  managerApplicationReviewedAt: 1,
+  managerApplicationReviewedBy: 1,
   businessProfile: 1,
   createdAt: 1,
   updatedAt: 1,
@@ -36,6 +42,14 @@ function serializeUser(user) {
     phone: user.phone ?? null,
     role: user.role,
     status: user.status ?? "active",
+    managerApplication: {
+      status: user.managerApplicationStatus ?? "none",
+      businessName: user.managerApplicationBusinessName ?? null,
+      message: user.managerApplicationMessage ?? "",
+      submittedAt: user.managerApplicationSubmittedAt ?? null,
+      reviewedAt: user.managerApplicationReviewedAt ?? null,
+      reviewedBy: user.managerApplicationReviewedBy ?? null,
+    },
     businessProfile: user.businessProfile
       ? {
           name: user.businessProfile.name ?? "",
@@ -65,14 +79,11 @@ function isTransactionsUnsupported(error) {
 async function withAdminTransaction(operation) {
   const session = getMongoClient().startSession();
   try {
-    return await session.withTransaction(
-      () => operation(session),
-      {
-        readConcern: { level: "snapshot" },
-        writeConcern: { w: "majority" },
-        readPreference: "primary",
-      },
-    );
+    return await session.withTransaction(() => operation(session), {
+      readConcern: { level: "snapshot" },
+      writeConcern: { w: "majority" },
+      readPreference: "primary",
+    });
   } catch (error) {
     if (isTransactionsUnsupported(error)) {
       throw new AppError(
@@ -91,6 +102,9 @@ export async function listAdminUsers(query) {
   const filter = {};
   if (query.role) filter.role = query.role;
   if (query.status) filter.status = query.status;
+  if (query.managerApplicationStatus) {
+    filter.managerApplicationStatus = query.managerApplicationStatus;
+  }
   if (query.q) {
     const expression = { $regex: escapedSearch(query.q), $options: "i" };
     filter.$or = [{ name: expression }, { email: expression }];
@@ -184,8 +198,7 @@ export async function findAdminUserById(userId) {
       eventDate: booking.eventDate?.toISOString?.() ?? null,
       packageName: booking.packageSnapshot?.name ?? "Package unavailable",
       totalAmount:
-        booking.totalAmount?.toString?.() ??
-        String(booking.totalAmount ?? "0"),
+        booking.totalAmount?.toString?.() ?? String(booking.totalAmount ?? "0"),
       bookingStatus: booking.bookingStatus,
       paymentStatus: booking.paymentStatus,
       createdAt: booking.createdAt?.toISOString?.() ?? null,
@@ -199,7 +212,7 @@ async function changeUser(
   actorId,
   action,
   changes,
-  { expectedRole } = {},
+  { expectedRole, expectedManagerApplicationStatus } = {},
 ) {
   return withAdminTransaction(async (session) => {
     await getCollection("adminLocks").updateOne(
@@ -225,10 +238,35 @@ async function changeUser(
         "Only an existing Customer account can be approved as a Manager.",
       );
     }
+    if (
+      expectedManagerApplicationStatus &&
+      current.managerApplicationStatus !== expectedManagerApplicationStatus
+    ) {
+      throw new AppError(
+        409,
+        "MANAGER_APPLICATION_CHANGED",
+        "This manager application is no longer awaiting review.",
+      );
+    }
 
     const nextRole = changes.role ?? current.role;
     const nextStatus = changes.status ?? current.status ?? "active";
-    if (nextRole === current.role && nextStatus === (current.status ?? "active")) {
+    const effectiveChanges = { ...changes };
+    if (
+      nextRole === "manager" &&
+      current.managerApplicationStatus === "pending" &&
+      !("managerApplicationStatus" in effectiveChanges)
+    ) {
+      effectiveChanges.managerApplicationStatus = "approved";
+      effectiveChanges.managerApplicationReviewedAt = new Date().toISOString();
+      effectiveChanges.managerApplicationReviewedBy = actorId;
+    }
+    if (
+      nextRole === current.role &&
+      nextStatus === (current.status ?? "active") &&
+      effectiveChanges.managerApplicationStatus ===
+        current.managerApplicationStatus
+    ) {
       return serializeUser(current);
     }
 
@@ -254,7 +292,7 @@ async function changeUser(
       { _id, role: current.role, status: current.status },
       {
         $set: {
-          ...changes,
+          ...effectiveChanges,
           updatedAt: new Date(),
         },
       },
@@ -283,6 +321,9 @@ async function changeUser(
           role: updated.role,
           previousStatus: current.status ?? "active",
           status: updated.status ?? "active",
+          previousManagerApplicationStatus:
+            current.managerApplicationStatus ?? "none",
+          managerApplicationStatus: updated.managerApplicationStatus ?? "none",
         },
       },
       session,
@@ -309,21 +350,31 @@ export function approveManagerAccount(userId, actorId) {
   );
 }
 
+export function reviewManagerApplication(userId, decision, actorId) {
+  return changeUser(
+    userId,
+    actorId,
+    `MANAGER_APPLICATION_${decision.toUpperCase()}`,
+    {
+      ...(decision === "approved" ? { role: "manager" } : {}),
+      managerApplicationStatus: decision,
+      managerApplicationReviewedAt: new Date().toISOString(),
+      managerApplicationReviewedBy: actorId,
+    },
+    {
+      expectedRole: "customer",
+      expectedManagerApplicationStatus: "pending",
+    },
+  );
+}
+
 function isDuplicateKeyError(error) {
   return error?.code === 11000;
 }
 
-export async function insertManagerAccount({
-  name,
-  email,
-  password,
-  phone,
-}) {
+export async function insertManagerAccount({ name, email, password, phone }) {
   const users = getCollection("users");
-  const existing = await users.findOne(
-    { email },
-    { projection: { _id: 1 } },
-  );
+  const existing = await users.findOne({ email }, { projection: { _id: 1 } });
   if (existing) return { duplicate: true };
 
   const passwordHash = await hashPassword(password);

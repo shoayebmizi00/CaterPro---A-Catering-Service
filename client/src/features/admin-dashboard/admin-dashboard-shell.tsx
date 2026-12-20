@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { DashboardProfileMenu } from "@/components/dashboard/dashboard-profile-menu";
+import { DashboardSidebarAccount } from "@/components/dashboard/dashboard-sidebar-account";
 import { NotificationBell } from "@/features/notifications/notification-bell";
 
 const navigation = [
@@ -117,6 +118,7 @@ export function AdminDashboardShell({
     <div className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-5 sm:px-7 lg:px-8 lg:py-8">
       <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-9">
         <aside className="border-border bg-card hidden rounded-2xl border p-4 lg:block">
+          <DashboardSidebarAccount user={user} roleLabel="Administrator" />
           <div className="px-3 py-3">
             <p className="font-display text-xl">Platform administration</p>
             <p className="text-muted-foreground mt-1 text-xs">
@@ -151,6 +153,10 @@ export function AdminDashboardShell({
                       Platform oversight and account controls
                     </SheetDescription>
                   </SheetHeader>
+                  <DashboardSidebarAccount
+                    user={user}
+                    roleLabel="Administrator"
+                  />
                   <nav
                     aria-label="Mobile admin dashboard"
                     className="space-y-1"

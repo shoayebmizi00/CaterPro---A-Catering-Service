@@ -7,6 +7,8 @@ const validProductionConfiguration = {
   BETTER_AUTH_URL: "https://auth.example.com",
   GOOGLE_CLIENT_ID: "google-client-id",
   GOOGLE_CLIENT_SECRET: "google-client-secret",
+  GITHUB_CLIENT_ID: "github-client-id",
+  GITHUB_CLIENT_SECRET: "github-client-secret",
   JWT_ISSUER: "https://auth.example.com",
   JWT_JWKS_URL: "https://auth.example.com/api/auth/jwks",
   CLIENT_ORIGINS: "https://app.example.com",

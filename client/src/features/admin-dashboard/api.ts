@@ -53,6 +53,14 @@ export interface AdminUser {
   phone: string | null;
   role: "admin" | "manager" | "customer";
   status: "active" | "inactive" | "pending";
+  managerApplication: {
+    status: "none" | "pending" | "approved" | "rejected";
+    businessName: string | null;
+    message: string;
+    submittedAt: string | null;
+    reviewedAt: string | null;
+    reviewedBy: string | null;
+  };
   businessProfile: {
     name: string;
     description: string;
@@ -225,6 +233,7 @@ export function fetchAdminOverview(signal?: AbortSignal) {
 export function fetchAdminUsers(query: {
   role?: "admin" | "manager" | "customer";
   status?: string;
+  managerApplicationStatus?: "pending" | "approved" | "rejected";
   q?: string;
   page: number;
   limit?: number;
@@ -233,6 +242,7 @@ export function fetchAdminUsers(query: {
   const search = queryString({
     role: query.role,
     status: query.status === "all" ? undefined : query.status,
+    managerApplicationStatus: query.managerApplicationStatus,
     q: query.q || undefined,
     page: String(query.page),
     limit: String(query.limit ?? 10),
@@ -240,6 +250,16 @@ export function fetchAdminUsers(query: {
   return authenticatedApiRequest(`/admin/users?${search}`, {
     signal: query.signal,
   });
+}
+
+export function reviewAdminManagerApplication(
+  userId: string,
+  decision: "approved" | "rejected",
+) {
+  return apiRequest<AdminUser>(
+    `/admin/users/${encodeURIComponent(userId)}/manager-application`,
+    { method: "PATCH", body: JSON.stringify({ decision }) },
+  );
 }
 
 export function fetchAdminUser(userId: string, signal?: AbortSignal) {

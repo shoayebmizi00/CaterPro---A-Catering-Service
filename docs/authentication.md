@@ -14,16 +14,20 @@
 - Express business APIs verify JWTs with JOSE and Better Auth's public JWKS.
 
 The Better Auth handler is mounted at `/api/auth/*splat` before Express body
-parsing. Better Auth endpoints keep their documented response format; business
-APIs use the CaterPro `/api/v1` response envelope.
+parsing. The browser uses the frontend origin for Better Auth. Next.js rewrites
+`/api/auth/*` to Express, so the provider callback and session cookie stay on
+the frontend host while Better Auth is still executed by the Express service.
+Better Auth endpoints keep their documented response format; business APIs use
+the CaterPro `/api/v1` response envelope.
 
 ## 2. Authentication flow
 
-1. A customer registers by email/password or signs in with Google using the
-   Next.js Better Auth client.
-2. Express validates the trusted origin and issues an HttpOnly session cookie.
-   The session is stored in MongoDB, lasts seven days, and refreshes after one
-   day of use.
+1. A customer registers by email/password or signs in with Google or GitHub
+   using the Next.js Better Auth client.
+2. The browser sends the auth request to the same-origin Next.js `/api/auth`
+   route. Next.js proxies it to Express, which validates the trusted origin
+   and issues an HttpOnly session cookie for the frontend host. The session is
+   stored in MongoDB, lasts seven days, and refreshes after one day of use.
 3. The client calls `authClient.token()` when it needs an Express API request.
    The JWT plugin endpoint requires the active Better Auth session.
 4. The client sends the returned short-lived token in
@@ -75,6 +79,12 @@ remote JWKS resolver.
 - The user creation hook forces `role: "customer"` and `status: "active"` for
   email and OAuth registration. Extra public registration fields cannot grant
   Admin or Manager access.
+- The signup page's Manager choice submits a manager application with a
+  business name and optional message. The account remains a Customer while
+  pending or rejected; only an Admin review can promote it to Manager.
+- Admins review pending applications from the manager-management page. Approval
+  updates the account role, application status, and audit record in one
+  transaction. Declining leaves the account as a Customer.
 - The Admin role endpoint
   `PATCH /api/v1/admin/users/:userId/role` is protected by verified JWT and
   current database role. It permits only `customer` and `manager`; it cannot
@@ -99,35 +109,50 @@ Admin already exists, and uses a one-time MongoDB state lock and transaction to
 prevent concurrent bootstrap. It does not create an account or accept a role
 from an HTTP request.
 
-## 5. Google OAuth
+## 5. Google and GitHub OAuth
 
-Set server-only `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. In Google Cloud
-Console, add the following authorized redirect URI:
+Set server-only provider credentials. For local development, set
+`BETTER_AUTH_URL` and `JWT_ISSUER` to `http://localhost:3000`, set
+`JWT_JWKS_URL` to `http://localhost:3000/api/auth/jwks`, and set the frontend
+`NEXT_PUBLIC_AUTH_BASE_URL` to `http://localhost:3000`. Add these exact callback
+URLs in the provider consoles:
 
-```text
-http://localhost:5000/api/auth/callback/google
-```
+- Google Cloud Console → OAuth client → **Authorized redirect URIs**:
+  `http://localhost:3000/api/auth/callback/google`
+- GitHub Developer Settings → OAuth App → **Authorization callback URL**:
+  `http://localhost:3000/api/auth/callback/github`
 
-For production, register the corresponding HTTPS Express origin:
+For Google, also add `http://localhost:3000` as an authorized JavaScript
+origin. The Express service still listens on port 5000; its API base remains
+`NEXT_PUBLIC_API_BASE_URL=http://localhost:5000/api/v1`.
 
-```text
-https://<api-host>/api/auth/callback/google
-```
+The browser and provider callback use the frontend host. Next.js proxies the
+callback request to Express using its `/api/auth/:path*` rewrite. Do not
+register the Express host (`localhost:5000`) as the callback while using this
+setup. Better Auth derives the OAuth `redirect_uri` from `BETTER_AUTH_URL`;
+leaving it set to `http://localhost:5000` causes the provider's
+`redirect_uri_mismatch` even when its console has the `localhost:3000` URL.
+Restart both the Express and Next.js development servers after changing these
+environment values.
 
-Also configure the frontend origin as an authorized JavaScript origin where
-required by the Google OAuth client. The callback belongs to Express, not the
-Next.js origin.
+For production, set `NEXT_PUBLIC_AUTH_BASE_URL`, `NEXT_PUBLIC_SITE_URL`,
+`BETTER_AUTH_URL`, and `JWT_ISSUER` to the same HTTPS frontend origin. Set
+`JWT_JWKS_URL` to
+`${NEXT_PUBLIC_AUTH_BASE_URL}/api/auth/jwks`, and confirm the frontend proxy
+rewrites `/api/auth/*` to the Express API origin. Register the resulting
+frontend callback URLs in both provider consoles.
 
 Better Auth account linking is enabled only for matching verified email
 addresses; different emails cannot be linked. Google identities must report a
-verified email before they can create or link an account. Existing verified
-email/password accounts can be implicitly linked when the user signs in with
-the same verified Google email. No provider is configured as trusted to bypass
-email verification.
+verified email before they can create or link an account. The same verified
+email requirement applies to GitHub. Existing verified email/password accounts
+can be linked when a provider returns the same verified email. Provider
+credentials remain server-only and must never use a `NEXT_PUBLIC_*` variable.
 
-OAuth failures return to `/login?error=oauth`, where the user receives a
-safe, actionable message. Google provider secrets must never use a
-`NEXT_PUBLIC_*` variable.
+OAuth failures return to `/login?error=oauth&provider=<provider>`, where the
+user receives a provider-specific message. Manager applications currently use
+email registration so the business details can be submitted securely with the
+registration request; social registration creates a Customer account.
 
 ## 6. Environment variables
 
@@ -137,7 +162,7 @@ store:
 | Variable                    | Purpose                                                                    |
 | --------------------------- | -------------------------------------------------------------------------- |
 | `BETTER_AUTH_SECRET`        | High-entropy Better Auth encryption/signing secret; at least 32 characters |
-| `BETTER_AUTH_URL`           | Public Express origin used as Better Auth base URL                         |
+| `BETTER_AUTH_URL`           | Public frontend origin used by Better Auth for OAuth callbacks and issuer  |
 | `JWT_ISSUER`                | JWT issuer; defaults to `BETTER_AUTH_URL`                                  |
 | `JWT_AUDIENCE`              | API audience; defaults to `caterpro-api`                                   |
 | `JWT_JWKS_URL`              | Public Better Auth JWKS endpoint                                           |
@@ -146,6 +171,8 @@ store:
 | `AUTH_RATE_LIMIT_MAX`       | Sensitive auth-route request limit per IP/window; default 10               |
 | `GOOGLE_CLIENT_ID`          | Google OAuth client ID                                                     |
 | `GOOGLE_CLIENT_SECRET`      | Google OAuth client secret; server-only                                    |
+| `GITHUB_CLIENT_ID`          | GitHub OAuth client ID                                                     |
+| `GITHUB_CLIENT_SECRET`      | GitHub OAuth client secret; server-only                                    |
 | `MONGODB_URI`               | MongoDB connection string                                                  |
 | `MONGODB_DB_NAME`           | Application database                                                       |
 
@@ -156,25 +183,28 @@ node -e "process.stdout.write(require('node:crypto').randomBytes(48).toString('b
 ```
 
 The frontend uses `NEXT_PUBLIC_API_BASE_URL`, which must include `/api/v1` (for
-example `http://localhost:5000/api/v1`). This variable contains only a public
-API URL, never a secret.
+example `http://localhost:5000/api/v1`), and `NEXT_PUBLIC_AUTH_BASE_URL`, the
+frontend origin (for example `http://localhost:3000`). Next.js proxies
+Better Auth and local image requests to the API origin. These are public URLs,
+not secrets.
 
 Production configuration requires HTTPS for the Better Auth URL, JWKS URL,
 issuer, API URL, and all allowed client origins, plus the Better Auth secret
-and Google OAuth credentials.
+and Google and GitHub OAuth credentials.
 
 ## 7. Cookies, CORS, and deployment
 
 - Development: `HttpOnly; SameSite=Lax`; Secure is off for local HTTP.
-- Production: `HttpOnly; Secure; SameSite=None` for cross-site Vercel-to-Express
-  auth requests. Cookies remain host-only.
+- Production: `HttpOnly; Secure; SameSite=Lax`. The frontend proxy makes browser
+  auth calls same-origin; cookies remain host-only.
 - Express CORS allows only the configured `CLIENT_ORIGINS` and enables
   credentials for Better Auth cookie requests.
 - Better Auth `trustedOrigins` uses the same explicit frontend allowlist;
   built-in CSRF and origin checks remain enabled.
 - Auth client calls use `credentials: "include"`. API client calls use
   `credentials: "omit"` and a Bearer token.
-- Configure the production Express URL, Google callback, and Vercel
+- Configure the production Express URL, frontend authentication origin,
+  provider callbacks, Next.js proxy destination, and Vercel
   `NEXT_PUBLIC_API_BASE_URL` consistently.
 
 ## 8. Verification

@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppError } from "../src/utils/app-error.js";
-import { createManagerAccount } from "../src/modules/admin/users.service.js";
+import {
+  createManagerAccount,
+  reviewManagerApplicationRequest,
+} from "../src/modules/admin/users.service.js";
 
 const repository = vi.hoisted(() => ({
   approveManagerAccount: vi.fn(),
   findAdminUserById: vi.fn(),
   insertManagerAccount: vi.fn(),
   listAdminUsers: vi.fn(),
+  reviewManagerApplication: vi.fn(),
   updateUserRole: vi.fn(),
   updateUserStatus: vi.fn(),
 }));
@@ -111,5 +115,55 @@ describe("admin manager account creation", () => {
 
     expect(user.role).toBe("manager");
     expect(user.status).toBe("active");
+  });
+
+  it("approves a pending application through the Admin review path", async () => {
+    repository.reviewManagerApplication.mockResolvedValue({
+      id: "customer-id",
+      role: "manager",
+      managerApplication: { status: "approved" },
+      updatedAt: "2026-12-20T00:00:00.000Z",
+    });
+
+    const user = await reviewManagerApplicationRequest({
+      userId: "customer-id",
+      decision: "approved",
+      actorId: "admin-account",
+    });
+
+    expect(repository.reviewManagerApplication).toHaveBeenCalledWith(
+      "customer-id",
+      "approved",
+      "admin-account",
+    );
+    expect(user.role).toBe("manager");
+    expect(notifications.createNotificationEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "MANAGER_APPLICATION_APPROVED",
+        userId: "customer-id",
+      }),
+    );
+  });
+
+  it("declines an application while leaving the account a Customer", async () => {
+    repository.reviewManagerApplication.mockResolvedValue({
+      id: "customer-id",
+      role: "customer",
+      managerApplication: { status: "rejected" },
+    });
+
+    const user = await reviewManagerApplicationRequest({
+      userId: "customer-id",
+      decision: "rejected",
+      actorId: "admin-account",
+    });
+
+    expect(user.role).toBe("customer");
+    expect(notifications.createNotificationEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "MANAGER_APPLICATION_REJECTED",
+        userId: "customer-id",
+      }),
+    );
   });
 });

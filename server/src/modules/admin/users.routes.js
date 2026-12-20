@@ -7,12 +7,14 @@ import {
   createManagerAccountController,
   getAdminUserController,
   listAdminUsersController,
+  reviewManagerApplicationController,
   updateUserRole,
   updateUserStatusController,
 } from "./users.controller.js";
 import {
   adminUsersQuerySchema,
   createManagerBodySchema,
+  managerApplicationDecisionBodySchema,
   updateUserRoleBodySchema,
   updateUserStatusBodySchema,
   userIdParamsSchema,
@@ -56,4 +58,12 @@ adminUsersRouter.post(
   "/:userId/manager-approval",
   validateRequest({ params: userIdParamsSchema }),
   approveManager,
+);
+adminUsersRouter.patch(
+  "/:userId/manager-application",
+  validateRequest({
+    params: userIdParamsSchema,
+    body: managerApplicationDecisionBodySchema,
+  }),
+  reviewManagerApplicationController,
 );

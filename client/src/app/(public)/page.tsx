@@ -21,6 +21,7 @@ import { Reveal } from "@/components/motion/reveal";
 import { CatalogSections } from "@/features/public-catalog/catalog-sections";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { PublicAssistantLauncher } from "@/features/ai-assistant/public-assistant-launcher";
 
 const heroImage =
   "https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=1800&q=85";
@@ -88,6 +89,7 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <main id="main-content" className="flex-1">
+      <PublicAssistantLauncher />
       <section className="py-8 sm:py-12 lg:py-16">
         <PageContainer>
           <div className="grid items-stretch gap-8 lg:grid-cols-[0.88fr_1.12fr] lg:gap-12">

@@ -5,12 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Eye, EyeOff } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 import { getSafeCallbackPath } from "@/lib/auth-redirect";
+import { SocialAuthButtons } from "./social-auth-buttons";
 
 const loginSchema = z.object({
   email: z.email(),
@@ -23,15 +25,18 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const oauthFailed = searchParams.get("error") === "oauth";
+  const oauthProvider =
+    searchParams.get("provider") === "github" ? "GitHub" : "Google";
   const callbackURL = searchParams.get("callbackURL");
   const registerHref = callbackURL
     ? `/register?callbackURL=${encodeURIComponent(callbackURL)}`
     : "/register";
   const [formError, setFormError] = useState(
     oauthFailed
-      ? "Google sign-in failed. Please try again or use your email."
+      ? `${oauthProvider} sign-in failed. Please try again or use your email.`
       : "",
   );
+  const [showPassword, setShowPassword] = useState(false);
   const {
     register,
     handleSubmit,
@@ -64,32 +69,6 @@ export function LoginForm() {
     }
   }
 
-  async function signInWithGoogle() {
-    setFormError("");
-    const callbackPath = getSafeCallbackPath(
-      callbackURL,
-      window.location.origin,
-    );
-    const errorCallbackURL = new URL("/login", window.location.origin);
-    errorCallbackURL.searchParams.set("error", "oauth");
-    if (callbackPath !== "/dashboard") {
-      errorCallbackURL.searchParams.set("callbackURL", callbackPath);
-    }
-    try {
-      const { error } = await authClient.signIn.social({
-        provider: "google",
-        callbackURL: `${window.location.origin}${callbackPath}`,
-        errorCallbackURL: errorCallbackURL.toString(),
-      });
-
-      if (error) {
-        setFormError("Google sign-in failed. Please try again.");
-      }
-    } catch {
-      setFormError("Google sign-in is temporarily unavailable.");
-    }
-  }
-
   return (
     <section className="border-border bg-card rounded-card shadow-soft w-full max-w-md border p-6 sm:p-9">
       <p className="text-brand-forest text-xs font-semibold tracking-[0.18em] uppercase">
@@ -100,20 +79,12 @@ export function LoginForm() {
         Access your CaterPro account to manage your events.
       </p>
 
-      <Button
-        type="button"
-        variant="outline"
-        className="mt-7 w-full"
-        disabled={isSubmitting}
-        onClick={signInWithGoogle}
-      >
-        Continue with Google
-      </Button>
-
-      <div className="text-muted-foreground my-6 flex items-center gap-3 text-xs">
-        <span className="bg-border h-px flex-1" />
-        <span>OR WITH EMAIL</span>
-        <span className="bg-border h-px flex-1" />
+      <div className="mt-7">
+        <SocialAuthButtons
+          callbackURL={callbackURL}
+          disabled={isSubmitting}
+          onError={setFormError}
+        />
       </div>
 
       <form className="space-y-5" onSubmit={handleSubmit(submit)} noValidate>
@@ -136,14 +107,32 @@ export function LoginForm() {
           label="Password"
           error={errors.password ? "Enter your password." : undefined}
         >
-          <Input
-            {...register("password")}
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            aria-invalid={Boolean(errors.password)}
-            aria-describedby={errors.password ? "password-error" : undefined}
-          />
+          <div className="relative">
+            <Input
+              {...register("password")}
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              aria-invalid={Boolean(errors.password)}
+              aria-describedby={errors.password ? "password-error" : undefined}
+              className="pr-12"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="absolute top-1/2 right-1 h-9 w-9 -translate-y-1/2"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((visible) => !visible)}
+            >
+              {showPassword ? (
+                <EyeOff aria-hidden="true" size={17} />
+              ) : (
+                <Eye aria-hidden="true" size={17} />
+              )}
+            </Button>
+          </div>
         </FormField>
         {formError && (
           <p className="text-destructive text-sm" role="alert">

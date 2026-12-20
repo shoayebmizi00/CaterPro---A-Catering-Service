@@ -25,17 +25,22 @@ export const adminUsersQuerySchema = z
     q: z.string().trim().max(100).default(""),
     role: z.enum(["customer", "manager", "admin"]).optional(),
     status: z.enum(["active", "inactive", "pending"]).optional(),
+    managerApplicationStatus: z
+      .enum(["none", "pending", "approved", "rejected"])
+      .optional(),
+  })
+  .strict();
+
+export const managerApplicationDecisionBodySchema = z
+  .object({
+    decision: z.enum(["approved", "rejected"]),
   })
   .strict();
 
 export const createManagerBodySchema = z
   .object({
     name: z.string().trim().min(2).max(100),
-    email: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .pipe(z.email().max(254)),
+    email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
     password: z.string().min(12).max(128),
     phone: z
       .string()

@@ -31,6 +31,7 @@ import {
   approveAdminManager,
   createAdminManager,
   fetchAdminUsers,
+  reviewAdminManagerApplication,
   updateAdminUserRole,
   updateAdminUserStatus,
   type AdminUser,
@@ -63,6 +64,7 @@ function statusVariant(status: string) {
 export function AdminUsers({ role }: { role: "manager" | "customer" }) {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
+  const [applicationPage, setApplicationPage] = useState(1);
   const [status, setStatus] = useState("all");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -74,6 +76,10 @@ export function AdminUsers({ role }: { role: "manager" | "customer" }) {
     type: "role" | "status";
     role?: AdminUserRole;
     status?: "active" | "inactive";
+  } | null>(null);
+  const [applicationAction, setApplicationAction] = useState<{
+    user: AdminUser;
+    decision: "approved" | "rejected";
   } | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -121,6 +127,17 @@ export function AdminUsers({ role }: { role: "manager" | "customer" }) {
         signal,
       }),
   });
+  const applicationsQuery = useQuery({
+    queryKey: ["admin-manager-applications", applicationPage],
+    queryFn: ({ signal }) =>
+      fetchAdminUsers({
+        managerApplicationStatus: "pending",
+        page: applicationPage,
+        limit: 10,
+        signal,
+      }),
+    enabled: role === "manager",
+  });
   const changeMutation = useMutation({
     mutationFn: async (target: NonNullable<typeof action>) => {
       if (target.type === "status" && target.status) {
@@ -146,8 +163,39 @@ export function AdminUsers({ role }: { role: "manager" | "customer" }) {
     },
     onError: (error) => toast.error(error.message),
   });
+  const applicationReviewMutation = useMutation({
+    mutationFn: (target: NonNullable<typeof applicationAction>) =>
+      reviewAdminManagerApplication(target.user.id, target.decision),
+    onSuccess: async (_user, target) => {
+      toast.success(
+        target.decision === "approved"
+          ? "Manager application approved."
+          : "Manager application declined.",
+      );
+      setApplicationAction(null);
+      setApplicationPage(1);
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["admin-manager-applications"],
+        }),
+        queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
+      ]);
+    },
+    onError: (error) => toast.error(error.message),
+  });
 
   const users = usersQuery.data?.data ?? [];
+  const applications = applicationsQuery.data?.data ?? [];
+  const applicationMeta = applicationsQuery.data?.meta;
+  const applicationTotalPages =
+    typeof applicationMeta?.totalPages === "number"
+      ? applicationMeta.totalPages
+      : 1;
+  const applicationTotal =
+    typeof applicationMeta?.total === "number"
+      ? applicationMeta.total
+      : applications.length;
   const meta = usersQuery.data?.meta;
   const totalPages = typeof meta?.totalPages === "number" ? meta.totalPages : 1;
   const total = typeof meta?.total === "number" ? meta.total : users.length;
@@ -172,6 +220,129 @@ export function AdminUsers({ role }: { role: "manager" | "customer" }) {
           ) : undefined
         }
       />
+
+      {isManagerList && (
+        <section
+          aria-labelledby="manager-applications-title"
+          className="border-border bg-card mb-8 rounded-2xl border p-5 sm:p-6"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-brand-gold text-xs font-semibold tracking-[0.16em] uppercase">
+                Review queue
+              </p>
+              <h2
+                id="manager-applications-title"
+                className="font-display mt-2 text-2xl"
+              >
+                Manager applications
+              </h2>
+              <p className="text-muted-foreground mt-1 text-sm">
+                Applicants retain Customer access until you approve them.
+              </p>
+            </div>
+            {!applicationsQuery.isPending && !applicationsQuery.isError && (
+              <Badge variant="secondary">{applicationTotal} pending</Badge>
+            )}
+          </div>
+
+          {applicationsQuery.isPending ? (
+            <div
+              className="mt-5 space-y-3"
+              role="status"
+              aria-label="Loading manager applications"
+            >
+              {[0, 1].map((item) => (
+                <Skeleton className="h-28 w-full rounded-xl" key={item} />
+              ))}
+            </div>
+          ) : applicationsQuery.isError ? (
+            <ErrorState
+              title="Manager applications could not be loaded"
+              description={applicationsQuery.error.message}
+              action={
+                <Button
+                  variant="outline"
+                  onClick={() => void applicationsQuery.refetch()}
+                >
+                  Try again
+                </Button>
+              }
+            />
+          ) : applications.length ? (
+            <ul className="mt-5 space-y-3">
+              {applications.map((applicant) => (
+                <li
+                  key={applicant.id}
+                  className="border-border rounded-xl border p-4 sm:p-5"
+                >
+                  <div className="flex flex-col justify-between gap-4 sm:flex-row">
+                    <div className="min-w-0">
+                      <p className="font-medium">{applicant.name}</p>
+                      <p className="text-muted-foreground mt-1 text-sm break-all">
+                        {applicant.email}
+                      </p>
+                      <p className="text-brand-gold mt-3 text-sm font-medium">
+                        {applicant.managerApplication.businessName}
+                      </p>
+                      {applicant.managerApplication.message && (
+                        <p className="text-muted-foreground mt-2 max-w-3xl text-sm leading-6">
+                          {applicant.managerApplication.message}
+                        </p>
+                      )}
+                      <p className="text-muted-foreground mt-3 text-xs">
+                        Submitted{" "}
+                        {formatDate(applicant.managerApplication.submittedAt)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-start gap-2">
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          setApplicationAction({
+                            user: applicant,
+                            decision: "approved",
+                          })
+                        }
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setApplicationAction({
+                            user: applicant,
+                            decision: "rejected",
+                          })
+                        }
+                      >
+                        Decline
+                      </Button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState
+              className="mt-5"
+              title="No pending manager applications"
+              description="New applications will appear here for review."
+            />
+          )}
+          {applicationTotalPages > 1 && (
+            <div className="mt-5">
+              <Pagination
+                currentPage={applicationPage}
+                totalPages={applicationTotalPages}
+                onPageChange={setApplicationPage}
+                label="Manager application pages"
+              />
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="mb-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
         <div className="relative sm:max-w-sm">
@@ -544,6 +715,38 @@ export function AdminUsers({ role }: { role: "manager" | "customer" }) {
         }
         onConfirm={() => {
           if (action) changeMutation.mutate(action);
+        }}
+      />
+      <ConfirmationDialog
+        open={Boolean(applicationAction)}
+        onOpenChange={(open) => {
+          if (!open) setApplicationAction(null);
+        }}
+        title={
+          applicationAction?.decision === "approved"
+            ? `Approve ${applicationAction.user.name} as a Manager?`
+            : `Decline ${applicationAction?.user.name}'s application?`
+        }
+        description={
+          applicationAction?.decision === "approved"
+            ? "This grants Manager access to the account and records the approval in the Admin audit trail."
+            : "The application will be recorded as declined. The account remains a Customer and cannot access manager tools."
+        }
+        confirmLabel={
+          applicationReviewMutation.isPending
+            ? "Saving…"
+            : applicationAction?.decision === "approved"
+              ? "Approve application"
+              : "Decline application"
+        }
+        confirmDisabled={
+          applicationReviewMutation.isPending || !applicationAction
+        }
+        destructive={applicationAction?.decision === "rejected"}
+        onConfirm={() => {
+          if (applicationAction) {
+            applicationReviewMutation.mutate(applicationAction);
+          }
         }}
       />
     </section>

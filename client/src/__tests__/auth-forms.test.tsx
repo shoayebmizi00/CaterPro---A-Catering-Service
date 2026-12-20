@@ -43,6 +43,7 @@ describe("Authentication forms", () => {
     mocks.refresh.mockReset();
     mocks.signInEmail.mockReset();
     mocks.signInSocial.mockReset();
+    mocks.signInSocial.mockResolvedValue({ error: null });
     mocks.signUpEmail.mockReset();
     mocks.searchParams = new URLSearchParams();
   });
@@ -108,6 +109,35 @@ describe("Authentication forms", () => {
     );
   });
 
+  it("offers Google and GitHub sign-in and sends the selected provider", async () => {
+    const user = userEvent.setup();
+    render(<LoginForm />);
+
+    await user.click(
+      screen.getByRole("button", { name: "Continue with GitHub" }),
+    );
+    await waitFor(() =>
+      expect(mocks.signInSocial).toHaveBeenCalledWith(
+        expect.objectContaining({ provider: "github" }),
+      ),
+    );
+    expect(
+      screen.getByRole("button", { name: "Continue with Google" }),
+    ).toBeVisible();
+  });
+
+  it("toggles password visibility on the sign-in form", async () => {
+    const user = userEvent.setup();
+    render(<LoginForm />);
+    const password = screen.getByLabelText("Password");
+
+    expect(password).toHaveAttribute("type", "password");
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    expect(password).toHaveAttribute("type", "text");
+    await user.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(password).toHaveAttribute("type", "password");
+  });
+
   it("validates registration fields and submits without privileged role/status fields", async () => {
     const user = userEvent.setup();
     mocks.signUpEmail.mockResolvedValue({ error: null });
@@ -142,6 +172,48 @@ describe("Authentication forms", () => {
     const payload = mocks.signUpEmail.mock.calls[0][0];
     expect(payload).not.toHaveProperty("role");
     expect(payload).not.toHaveProperty("status");
+    expect(payload.requestedRole).toBe("customer");
     expect(mocks.replace).toHaveBeenCalledWith("/dashboard/customer");
+  });
+
+  it("submits manager applications without assigning the manager role", async () => {
+    const user = userEvent.setup();
+    mocks.signUpEmail.mockResolvedValue({ error: null });
+    render(<RegisterForm callbackURL="/dashboard/manager" />);
+
+    await user.click(screen.getByRole("radio", { name: /Catering Manager/ }));
+    await user.type(
+      screen.getByLabelText("Catering business name"),
+      "Aisha Catering",
+    );
+    await user.type(screen.getByLabelText("Full name"), "Aisha Rahman");
+    await user.type(
+      screen.getByLabelText("Email address"),
+      "aisha@example.test",
+    );
+    await user.type(screen.getByLabelText("Password"), "StrongPassword2026!");
+    await user.click(
+      screen.getByRole("button", { name: "Create account & apply" }),
+    );
+
+    await waitFor(() => expect(mocks.signUpEmail).toHaveBeenCalledOnce());
+    const payload = mocks.signUpEmail.mock.calls[0][0];
+    expect(payload).toMatchObject({
+      requestedRole: "manager",
+      applicationBusinessName: "Aisha Catering",
+    });
+    expect(payload).not.toHaveProperty("role");
+    expect(payload).not.toHaveProperty("status");
+    expect(mocks.replace).toHaveBeenCalledWith("/dashboard/customer");
+  });
+
+  it("toggles password visibility on the registration form", async () => {
+    const user = userEvent.setup();
+    render(<RegisterForm callbackURL={null} />);
+    const password = screen.getByLabelText("Password");
+
+    expect(password).toHaveAttribute("type", "password");
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    expect(password).toHaveAttribute("type", "text");
   });
 });

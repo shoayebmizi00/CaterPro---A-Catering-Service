@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   ArrowUpRight,
+  ChevronDown,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -19,7 +20,6 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { authClient } from "@/lib/auth-client";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 const navigationLinks = [
   { href: "/", label: "Home" },
@@ -49,6 +50,12 @@ function initials(name: string | undefined) {
       .map((part) => part[0]?.toUpperCase())
       .join("") || "CP"
   );
+}
+
+function roleLabel(role: string | null | undefined) {
+  if (role === "admin") return "Administrator";
+  if (role === "manager") return "Catering manager";
+  return "Customer";
 }
 
 export function AuthNavbar() {
@@ -114,8 +121,16 @@ export function AuthNavbar() {
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`Open account menu for ${session.user.name}`}
-          className="focus-visible:ring-ring rounded-full outline-none focus-visible:ring-3"
+          className="focus-visible:ring-ring hover:bg-muted/70 flex min-h-11 items-center gap-2 rounded-full px-1.5 py-1 transition-colors outline-none focus-visible:ring-3 sm:pl-3"
         >
+          <span className="hidden max-w-36 text-right sm:block">
+            <span className="block truncate text-sm leading-4 font-medium">
+              {session.user.name}
+            </span>
+            <span className="text-muted-foreground mt-1 block truncate text-[11px] leading-3">
+              {roleLabel(session.user.role)}
+            </span>
+          </span>
           <Avatar size="default">
             {session.user.image && (
               <AvatarImage
@@ -126,6 +141,11 @@ export function AuthNavbar() {
             )}
             <AvatarFallback>{initials(session.user.name)}</AvatarFallback>
           </Avatar>
+          <ChevronDown
+            aria-hidden="true"
+            className="text-muted-foreground"
+            size={15}
+          />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-60">
           <DropdownMenuGroup>
@@ -134,17 +154,15 @@ export function AuthNavbar() {
               <span className="text-muted-foreground block truncate text-xs font-normal">
                 {session.user.email}
               </span>
+              <span className="text-brand-gold mt-1 block text-xs font-medium">
+                {roleLabel(session.user.role)}
+              </span>
             </DropdownMenuLabel>
             <DropdownMenuItem render={<Link href={dashboardHref ?? "/"} />}>
               <LayoutDashboard aria-hidden="true" />
               Dashboard
             </DropdownMenuItem>
           </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={isSigningOut} onClick={signOut}>
-            <LogOut aria-hidden="true" />
-            {isSigningOut ? "Signing out…" : "Sign out"}
-          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     );
@@ -181,9 +199,6 @@ export function AuthNavbar() {
             </span>
           ) : session ? (
             <>
-              <span className="text-muted-foreground max-w-36 truncate px-2 text-sm">
-                {session.user.name}
-              </span>
               <Link
                 className={buttonVariants({ variant: "outline", size: "sm" })}
                 href={dashboardHref ?? "/"}
@@ -191,6 +206,17 @@ export function AuthNavbar() {
                 Dashboard
               </Link>
               {accountMenu()}
+              <ThemeToggle />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isSigningOut}
+                onClick={() => void signOut()}
+              >
+                <LogOut aria-hidden="true" />
+                {isSigningOut ? "Signing out…" : "Sign out"}
+              </Button>
             </>
           ) : (
             <>
@@ -203,6 +229,7 @@ export function AuthNavbar() {
               <Link className={buttonVariants({ size: "sm" })} href="/register">
                 Register
               </Link>
+              <ThemeToggle />
             </>
           )}
         </div>
@@ -216,6 +243,20 @@ export function AuthNavbar() {
             >
               Login
             </Link>
+          )}
+          <ThemeToggle />
+          {!isPending && session && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label={isSigningOut ? "Signing out" : "Sign out"}
+              title={isSigningOut ? "Signing out" : "Sign out"}
+              disabled={isSigningOut}
+              onClick={() => void signOut()}
+            >
+              <LogOut aria-hidden="true" />
+            </Button>
           )}
           <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
             <SheetTrigger
@@ -256,15 +297,6 @@ export function AuthNavbar() {
                         Open dashboard
                       </Link>
                     )}
-                    <Button
-                      className="w-full"
-                      disabled={isSigningOut}
-                      onClick={signOut}
-                      type="button"
-                      variant="outline"
-                    >
-                      {isSigningOut ? "Signing out…" : "Sign out"}
-                    </Button>
                   </>
                 ) : (
                   <Link

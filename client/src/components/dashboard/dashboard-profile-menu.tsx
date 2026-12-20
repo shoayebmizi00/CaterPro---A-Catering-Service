@@ -1,11 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { toast } from "sonner";
-import { Check, ChevronDown, LogOut, Moon, Sun, UserRound } from "lucide-react";
+import { ChevronDown, Moon, Sun, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -16,7 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { authClient } from "@/lib/auth-client";
 
 function initials(name: string) {
   return (
@@ -38,33 +34,24 @@ export function DashboardProfileMenu({
   profileHref: string;
   profileLabel: string;
 }) {
-  const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
-  const [isSigningOut, setIsSigningOut] = useState(false);
-
-  async function signOut() {
-    setIsSigningOut(true);
-    try {
-      const { error } = await authClient.signOut();
-      if (error) {
-        toast.error("Unable to sign out. Please try again.");
-        return;
-      }
-      router.replace("/");
-      router.refresh();
-    } catch {
-      toast.error("Unable to sign out. Please try again.");
-    } finally {
-      setIsSigningOut(false);
-    }
-  }
+  const nextTheme = resolvedTheme === "dark" ? "light" : "dark";
+  const ThemeIcon = nextTheme === "dark" ? Moon : Sun;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Open profile menu for ${user.name}`}
-        className="focus-visible:ring-ring flex min-h-11 items-center gap-1.5 rounded-full outline-none focus-visible:ring-3"
+        className="focus-visible:ring-ring hover:bg-muted/70 flex min-h-11 items-center gap-2 rounded-full px-1.5 py-1 transition-colors outline-none focus-visible:ring-3 sm:pl-3"
       >
+        <span className="hidden max-w-36 text-right sm:block">
+          <span className="block truncate text-sm leading-4 font-medium">
+            {user.name}
+          </span>
+          <span className="text-muted-foreground mt-1 block truncate text-[11px] leading-3">
+            Account
+          </span>
+        </span>
         <Avatar>
           {user.image && (
             <AvatarImage src={user.image} alt="" referrerPolicy="no-referrer" />
@@ -88,31 +75,11 @@ export function DashboardProfileMenu({
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Appearance</DropdownMenuLabel>
-          <DropdownMenuItem onClick={() => setTheme("light")}>
-            <Sun aria-hidden="true" />
-            Light theme
-            {resolvedTheme === "light" && (
-              <Check aria-hidden="true" className="ml-auto" size={16} />
-            )}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setTheme("dark")}>
-            <Moon aria-hidden="true" />
-            Dark theme
-            {resolvedTheme === "dark" && (
-              <Check aria-hidden="true" className="ml-auto" size={16} />
-            )}
+          <DropdownMenuItem onClick={() => setTheme(nextTheme)}>
+            <ThemeIcon aria-hidden="true" />
+            Switch to {nextTheme} mode
           </DropdownMenuItem>
         </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          disabled={isSigningOut}
-          onClick={signOut}
-          variant="destructive"
-        >
-          <LogOut aria-hidden="true" />
-          {isSigningOut ? "Signing out…" : "Sign out"}
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

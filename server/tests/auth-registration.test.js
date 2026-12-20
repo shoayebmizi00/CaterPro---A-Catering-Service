@@ -136,6 +136,32 @@ describeMongo("Better Auth MongoDB registration and token integration", () => {
     expect(response.body.user.role).toBe("customer");
   });
 
+  it("records a Manager application without granting manager privileges", async () => {
+    const email = createTestEmail("manager-application");
+    const response = await request(authApp)
+      .post("/api/auth/sign-up/email")
+      .set("Origin", env.CLIENT_ORIGINS[0])
+      .send({
+        name: "Test Applicant",
+        email,
+        password: "A-long-test-password-2026",
+        requestedRole: "manager",
+        applicationBusinessName: "Test Catering",
+        applicationMessage: "We serve local events.",
+        role: "admin",
+        managerApplicationStatus: "approved",
+      });
+
+    expect(response.status).toBeLessThan(400);
+    expect(response.body.user).toMatchObject({
+      role: "customer",
+      status: "active",
+      managerApplicationStatus: "pending",
+      managerApplicationBusinessName: "Test Catering",
+    });
+    expect(response.body.user.managerApplicationStatus).not.toBe("approved");
+  });
+
   it("rejects duplicate email registration", async () => {
     const response = await request(authApp)
       .post("/api/auth/sign-up/email")

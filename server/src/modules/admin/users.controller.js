@@ -5,18 +5,13 @@ import {
   changeUserStatus,
   createManagerAccount,
   getAdminUser,
+  reviewManagerApplicationRequest,
   searchAdminUsers,
 } from "./users.service.js";
 
 export async function listAdminUsersController(request, response) {
   const result = await searchAdminUsers(request.validated.query);
-  sendSuccess(
-    response,
-    200,
-    "Users retrieved.",
-    result.data,
-    result.meta,
-  );
+  sendSuccess(response, 200, "Users retrieved.", result.data, result.meta);
 }
 
 export async function getAdminUserController(request, response) {
@@ -40,6 +35,15 @@ export async function approveManager(request, response) {
     actorId: request.authenticatedUser.id,
   });
   sendSuccess(response, 200, "Manager account approved.", user);
+}
+
+export async function reviewManagerApplicationController(request, response) {
+  const user = await reviewManagerApplicationRequest({
+    userId: request.validated.params.userId,
+    decision: request.validated.body.decision,
+    actorId: request.authenticatedUser.id,
+  });
+  sendSuccess(response, 200, "Manager application reviewed.", user);
 }
 
 export async function createManagerAccountController(request, response) {

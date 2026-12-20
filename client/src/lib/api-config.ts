@@ -21,4 +21,27 @@ if (
 }
 
 export const apiBaseUrl = `${parsedApiUrl.origin}${apiPath}`;
-export const authBaseUrl = `${parsedApiUrl.origin}${apiPath.slice(0, -7)}`;
+const configuredAuthUrl =
+  process.env.NEXT_PUBLIC_AUTH_BASE_URL ??
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  "http://localhost:3000";
+const parsedAuthUrl = new URL(configuredAuthUrl);
+
+if (
+  parsedAuthUrl.pathname !== "/" ||
+  parsedAuthUrl.search ||
+  parsedAuthUrl.hash
+) {
+  throw new Error(
+    "NEXT_PUBLIC_AUTH_BASE_URL must be an origin without a path.",
+  );
+}
+
+if (
+  process.env.NODE_ENV === "production" &&
+  parsedAuthUrl.protocol !== "https:"
+) {
+  throw new Error("The production authentication URL must use HTTPS.");
+}
+
+export const authBaseUrl = parsedAuthUrl.origin;

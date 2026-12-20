@@ -7,6 +7,7 @@ import {
   findAdminUserById,
   insertManagerAccount,
   listAdminUsers,
+  reviewManagerApplication,
   updateUserRole,
   updateUserStatus,
 } from "./users.repository.js";
@@ -41,7 +42,10 @@ export async function changeUserRole({ userId, role, actorId }) {
     throw new AppError(404, "USER_NOT_FOUND", "The user was not found.");
   }
 
-  logger.info({ actorId, targetUserId: userId, role }, "Administrator changed a user role");
+  logger.info(
+    { actorId, targetUserId: userId, role },
+    "Administrator changed a user role",
+  );
   await notifyAccountModeration({
     userId: user.id,
     type: "ACCOUNT_ROLE_CHANGED",
@@ -67,9 +71,7 @@ export async function changeUserStatus({ userId, status, actorId }) {
     userId: user.id,
     type: "ACCOUNT_STATUS_CHANGED",
     title:
-      user.status === "active"
-        ? "Account reactivated"
-        : "Account deactivated",
+      user.status === "active" ? "Account reactivated" : "Account deactivated",
     message:
       user.status === "active"
         ? "An administrator reactivated your CaterPro account."
@@ -97,6 +99,40 @@ export async function approveUserAsManager({ userId, actorId }) {
       "Your CaterPro account was approved as a catering manager. Sign in to your manager dashboard to get started.",
     relatedResource: { type: "user", id: user.id },
     dedupeKey: `ACCOUNT_ROLE_CHANGED:${user.id}:${user.role}:${user.updatedAt ?? Date.now()}`,
+  });
+  return user;
+}
+
+export async function reviewManagerApplicationRequest({
+  userId,
+  decision,
+  actorId,
+}) {
+  const user = await reviewManagerApplication(userId, decision, actorId);
+  if (!user) {
+    throw new AppError(404, "USER_NOT_FOUND", "The user was not found.");
+  }
+
+  logger.info(
+    { actorId, targetUserId: userId, decision },
+    "Administrator reviewed a manager application",
+  );
+  await notifyAccountModeration({
+    userId: user.id,
+    type:
+      decision === "approved"
+        ? "MANAGER_APPLICATION_APPROVED"
+        : "MANAGER_APPLICATION_REJECTED",
+    title:
+      decision === "approved"
+        ? "Manager application approved"
+        : "Manager application not approved",
+    message:
+      decision === "approved"
+        ? "Your application was approved. Sign in to access your manager dashboard."
+        : "Your manager application was not approved. Your account remains a Customer account.",
+    relatedResource: { type: "user", id: user.id },
+    dedupeKey: `MANAGER_APPLICATION_${decision}:${user.id}:${user.updatedAt ?? Date.now()}`,
   });
   return user;
 }

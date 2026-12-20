@@ -21,6 +21,8 @@ const envSchema = z.object({
   JWT_JWKS_URL: z.string().url().optional(),
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  GITHUB_CLIENT_ID: z.string().min(1).optional(),
+  GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
   CLOUDINARY_CLOUD_NAME: z.string().min(1).optional(),
   CLOUDINARY_API_KEY: z.string().min(1).optional(),
   CLOUDINARY_API_SECRET: z.string().min(1).optional(),
@@ -90,6 +92,8 @@ export function validateProductionEnvironment(
     !configuration.BETTER_AUTH_URL.startsWith("https://") ||
     !configuration.GOOGLE_CLIENT_ID ||
     !configuration.GOOGLE_CLIENT_SECRET ||
+    !configuration.GITHUB_CLIENT_ID ||
+    !configuration.GITHUB_CLIENT_SECRET ||
     (configuration.JWT_ISSUER &&
       !configuration.JWT_ISSUER.startsWith("https://")) ||
     (configuration.JWT_JWKS_URL &&
@@ -99,7 +103,7 @@ export function validateProductionEnvironment(
     )
   ) {
     throw new Error(
-      "Production requires auth secrets, Google OAuth credentials, HTTPS URLs, and HTTPS client origins.",
+      "Production requires auth secrets, Google and GitHub OAuth credentials, HTTPS URLs, and HTTPS client origins.",
     );
   }
 }
@@ -121,6 +125,15 @@ if (
 ) {
   throw new Error(
     "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured together.",
+  );
+}
+
+if (
+  Boolean(parsedEnv.data.GITHUB_CLIENT_ID) !==
+  Boolean(parsedEnv.data.GITHUB_CLIENT_SECRET)
+) {
+  throw new Error(
+    "GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET must be configured together.",
   );
 }
 
