@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SectionHeader } from "@/components/layout/containers";
 import { toast } from "sonner";
+import { isLocalUploadUrl } from "@/lib/image-url";
 import { cn } from "@/lib/utils";
 import {
   archiveManagerPackage,
@@ -174,6 +175,7 @@ export function PackageList() {
                     fill
                     sizes="(max-width: 640px) 90vw, 144px"
                     className="object-cover"
+                    unoptimized={isLocalUploadUrl(packageItem.images[0].url)}
                   />
                 )}
               </div>

@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchPublicCategories } from "@/features/public-catalog/api";
+import { isLocalUploadUrl } from "@/lib/image-url";
 import {
   createManagerPackage,
   cleanupManagerPackageImages,
@@ -106,10 +107,6 @@ const defaultValues: PackageFormValues = {
 
 function packageImageValues(images: ManagerPackageImage[]) {
   return images.map((image, index) => ({ ...image, sortOrder: index }));
-}
-
-function isLocalUpload(url: string) {
-  return new URL(url).pathname.startsWith("/uploads/");
 }
 
 export function PackageForm({
@@ -506,7 +503,7 @@ export function PackageForm({
                       fill
                       sizes="(max-width: 640px) 45vw, 240px"
                       className="object-cover"
-                      unoptimized={isLocalUpload(imageUrls[image.publicId])}
+                      unoptimized={isLocalUploadUrl(imageUrls[image.publicId])}
                     />
                   )}
                   <button
@@ -637,7 +634,9 @@ export function PackageForm({
                           width={48}
                           height={48}
                           className="size-12 rounded-lg object-cover"
-                          unoptimized={isLocalUpload(imageUrls[imagePublicId])}
+                          unoptimized={isLocalUploadUrl(
+                            imageUrls[imagePublicId],
+                          )}
                         />
                       )}
                       {imagePublicId && (

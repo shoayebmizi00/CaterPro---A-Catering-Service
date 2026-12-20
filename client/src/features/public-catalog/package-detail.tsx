@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CustomerBookingCta } from "@/features/bookings/customer-booking-cta";
 import { ApiRequestError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { isLocalUploadUrl } from "@/lib/image-url";
 import { fetchPublicPackage, formatPrice, isSupportedImageUrl } from "./api";
 
 function PackageDetailSkeleton() {
@@ -133,6 +134,7 @@ export function PackageDetail({ packageId }: { packageId: string }) {
                     priority
                     sizes="(max-width: 1024px) 100vw, 60vw"
                     className="object-cover"
+                    unoptimized={isLocalUploadUrl(selectedImage.url)}
                   />
                 ) : (
                   <div
@@ -170,6 +172,7 @@ export function PackageDetail({ packageId }: { packageId: string }) {
                           fill
                           sizes="96px"
                           className="object-cover"
+                          unoptimized={isLocalUploadUrl(image.url)}
                         />
                       ) : (
                         <span className="bg-brand-forest-soft text-brand-forest flex size-full items-center justify-center">

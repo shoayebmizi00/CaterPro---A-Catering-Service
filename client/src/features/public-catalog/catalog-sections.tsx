@@ -12,6 +12,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { isLocalUploadUrl } from "@/lib/image-url";
 import {
   fetchPublicCategories,
   fetchPublicFeaturedPackages,
@@ -87,6 +88,7 @@ function CategoryTiles() {
                       fill
                       sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 25vw"
                       className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      unoptimized={isLocalUploadUrl(imageUrl)}
                     />
                   ) : (
                     <div className="bg-brand-forest-soft text-brand-forest absolute inset-0 flex items-center justify-center">
