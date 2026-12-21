@@ -8,6 +8,7 @@ import { apiRateLimit, authRateLimit } from "./middlewares/rate-limit.js";
 import { requestIdMiddleware } from "./middlewares/request-id.js";
 import { requestLogger } from "./middlewares/request-logger.js";
 import { corsPolicy, securityHeaders } from "./middlewares/security.js";
+import { stripeWebhookController } from "./modules/payments/stripe-payments.controller.js";
 import { apiRouter } from "./routes/index.js";
 
 export const app = express();
@@ -25,7 +26,10 @@ if (env.NODE_ENV !== "production") {
       index: false,
       setHeaders(response) {
         response.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-        response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        response.setHeader(
+          "Cache-Control",
+          "public, max-age=31536000, immutable",
+        );
       },
     }),
   );
@@ -39,7 +43,22 @@ app.use(
   authRateLimit,
 );
 app.all("/api/auth/*splat", apiRateLimit, handleAuthRequest);
+app.post(
+  "/api/v1/payments/stripe/webhook",
+  apiRateLimit,
+  express.raw({
+    type: "application/json",
+    limit: env.REQUEST_BODY_LIMIT_BYTES,
+  }),
+  stripeWebhookController,
+);
 app.use(express.json({ limit: env.REQUEST_BODY_LIMIT_BYTES }));
+app.use(
+  express.urlencoded({
+    extended: false,
+    limit: env.REQUEST_BODY_LIMIT_BYTES,
+  }),
+);
 app.use("/api/v1", apiRateLimit, apiRouter);
 
 app.use(notFoundHandler);

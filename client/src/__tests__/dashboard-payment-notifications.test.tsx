@@ -6,9 +6,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const bookingApiMocks = vi.hoisted(() => ({
   cancelCustomerBooking: vi.fn(),
+  createSslCommerzPaymentSession: vi.fn(),
   fetchCustomerBooking: vi.fn(),
   fetchCustomerBookings: vi.fn(),
   formatBdt: (value: string) => `BDT ${value}`,
+  verifySslCommerzPayment: vi.fn(),
 }));
 
 const customerApiMocks = vi.hoisted(() => ({
@@ -152,16 +154,16 @@ describe("Dashboard tables, status badges, payment UI, notifications, error & em
     expect(screen.getByText("Nothing here")).toBeInTheDocument();
   });
 
-  it("shows disabled Pay Now button with honest notice on Completed/Unpaid booking", async () => {
+  it("enables SSLCommerz checkout for a Completed/Unpaid booking", async () => {
     bookingApiMocks.fetchCustomerBooking.mockResolvedValue(makeBooking());
 
     renderWithQuery(<CustomerBookingDetail bookingId={BOOKING_ID} />);
 
     expect(await screen.findByText("Royal Feast")).toBeInTheDocument();
     const payButton = screen.getByRole("button", { name: "Pay Now" });
-    expect(payButton).toBeDisabled();
+    expect(payButton).toBeEnabled();
     expect(
-      screen.getByText(/secure checkout is not available yet/i),
+      screen.getByText(/marked Paid only after SSLCommerz confirms payment/i),
     ).toBeInTheDocument();
   });
 

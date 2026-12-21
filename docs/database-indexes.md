@@ -97,21 +97,24 @@ This should only enforce availability if the date-blocking rule is approved.
 
 ## 5. `payments` indexes
 
-| Index                        | Keys                                                 | Options                                                                                  | Query support                                |
-| ---------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------- |
-| unique active payment        | `{ bookingId: 1 }`                                   | partial unique on `paymentStatus: { $in: ["Initiated", "PendingVerification", "Paid"] }` | Prevent duplicate active/paid payment states |
-| unique server transaction ID | `{ transactionId: 1 }`                               | `unique: true`                                                                           | Session and reconciliation lookup            |
-| unique gateway reference     | `{ gatewayTransactionReference: 1 }`                 | partial unique                                                                           | Callback lookup                              |
-| booking lookup               | `{ bookingId: 1, createdAt: -1 }`                    | non-unique                                                                               | Booking payment history                      |
-| customer/payment             | `{ customerId: 1, paymentStatus: 1, createdAt: -1 }` | non-unique                                                                               | Customer payment history                     |
-| provider/status              | `{ provider: 1, paymentStatus: 1, createdAt: -1 }`   | non-unique                                                                               | Reconciliation                               |
+| Index                        | Keys                                                 | Options                                                                                     | Query support                                  |
+| ---------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| unique active payment        | `{ bookingId: 1 }`                                   | partial unique on `paymentStatus: { $in: ["Initiated", "PendingVerification"] }`             | Prevent concurrent open payment attempts       |
+| unique server transaction ID | `{ transactionId: 1 }`                               | partial unique on `transactionId: { $type: "string" }`                                      | Session and reconciliation lookup              |
+| unique Stripe session        | `{ stripeSessionId: 1 }`                             | partial unique on `stripeSessionId: { $type: "string" }`                                    | Stripe callback lookup                         |
+| unique gateway reference     | `{ gatewayTransactionReference: 1 }`                 | partial unique on `gatewayTransactionReference: { $type: "string" }`                        | Provider transaction lookup                    |
+| unique SSLCommerz session    | `{ gatewaySessionKey: 1 }`                           | partial unique on `gatewaySessionKey: { $type: "string" }`                                  | Idempotent SSLCommerz session lookup           |
+| booking lookup               | `{ bookingId: 1, createdAt: -1 }`                    | non-unique                                                                                  | Booking payment history                        |
+| customer/payment             | `{ customerId: 1, paymentStatus: 1, createdAt: -1 }` | non-unique                                                                                  | Customer payment history                       |
+| provider/status              | `{ provider: 1, paymentStatus: 1, createdAt: -1 }`   | non-unique                                                                                  | Reconciliation                                 |
 
 The customer payment history index `{ customerId: 1, createdAt: -1, _id: -1 }`
-is initialized by the read-only customer payment module. Payment initiation,
-gateway callback, and reconciliation indexes remain to be added with the
-verified SSLCommerz integration.
-
-The exact partial unique index for active booking payments must exclude terminal retry states and should be reviewed against the provider-state model.
+is initialized by the customer payment module. The partial unique active
+payment index excludes terminal statuses (`Failed`, `Cancelled`, `Expired`)
+and historical `Paid` records so retries and analytics fixtures do not conflict;
+booking-level `Paid` state and transactional settlement prevent duplicate
+payments. `initializeIndexes` replaces an existing index when its name matches
+but its definition changed, which migrates older deployments on startup.
 
 ## 6. `notifications` indexes
 

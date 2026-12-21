@@ -460,18 +460,21 @@ describe("QA security tests", () => {
     });
   });
 
-  describe("Unimplemented payment gateway endpoints fail closed", () => {
-    it("returns 404 (never 200) for payment session, callback, and verification routes", async () => {
+  describe("Payment gateway endpoints fail closed", () => {
+    it("rejects malformed session init, forged callbacks, and unimplemented payment reads", async () => {
       const sessionRes = await request(app)
         .post(`/api/v1/bookings/${VALID_ID}/payment-session`)
         .set("Authorization", `Bearer ${tokenCustA}`)
         .send({});
-      expect(sessionRes.status).toBe(404);
+      expect(sessionRes.status).toBe(400);
 
       const callbackRes = await request(app)
         .post("/api/v1/payments/sslcommerz/callback")
         .send({ status: "VALID", val_id: "replay-val-id", amount: "1.00" });
-      expect(callbackRes.status).toBe(404);
+      expect(callbackRes.status).toBe(400);
+      expect(callbackRes.body.errors?.[0]?.code).toBe(
+        "INVALID_GATEWAY_CALLBACK",
+      );
 
       const detailRes = await request(app)
         .get(`/api/v1/payments/${VALID_ID}`)

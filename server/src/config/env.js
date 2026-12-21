@@ -52,6 +52,27 @@ const envSchema = z.object({
     .min(1)
     .max(1000)
     .default(50),
+  STRIPE_SECRET_KEY: z.string().min(1).optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
+  STRIPE_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(60000)
+    .default(10000),
+  SSLCOMMERZ_STORE_ID: z.string().trim().min(1).optional(),
+  SSLCOMMERZ_STORE_PASSWORD: z.string().min(1).optional(),
+  SSLCOMMERZ_IS_LIVE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  SSLCOMMERZ_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(60000)
+    .default(15000),
+  API_PUBLIC_URL: z.string().url().optional(),
   MONGODB_URI: z
     .string()
     .min(1, "must not be empty")
@@ -94,6 +115,10 @@ export function validateProductionEnvironment(
     !configuration.GOOGLE_CLIENT_SECRET ||
     !configuration.GITHUB_CLIENT_ID ||
     !configuration.GITHUB_CLIENT_SECRET ||
+    !configuration.SSLCOMMERZ_STORE_ID ||
+    !configuration.SSLCOMMERZ_STORE_PASSWORD ||
+    !configuration.API_PUBLIC_URL ||
+    !configuration.API_PUBLIC_URL.startsWith("https://") ||
     (configuration.JWT_ISSUER &&
       !configuration.JWT_ISSUER.startsWith("https://")) ||
     (configuration.JWT_JWKS_URL &&
@@ -103,7 +128,7 @@ export function validateProductionEnvironment(
     )
   ) {
     throw new Error(
-      "Production requires auth secrets, Google and GitHub OAuth credentials, HTTPS URLs, and HTTPS client origins.",
+      "Production requires auth and SSLCommerz secrets, a public HTTPS API URL, Google and GitHub OAuth credentials, HTTPS URLs, and HTTPS client origins.",
     );
   }
 }
@@ -137,6 +162,15 @@ if (
   );
 }
 
+if (
+  Boolean(parsedEnv.data.SSLCOMMERZ_STORE_ID) !==
+  Boolean(parsedEnv.data.SSLCOMMERZ_STORE_PASSWORD)
+) {
+  throw new Error(
+    "SSLCOMMERZ_STORE_ID and SSLCOMMERZ_STORE_PASSWORD must be configured together.",
+  );
+}
+
 const cloudinaryConfigCount = [
   parsedEnv.data.CLOUDINARY_CLOUD_NAME,
   parsedEnv.data.CLOUDINARY_API_KEY,
@@ -160,4 +194,7 @@ export const env = Object.freeze({
   CLIENT_ORIGINS: parsedEnv.data.CLIENT_ORIGINS.split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),
+  API_PUBLIC_URL: (
+    parsedEnv.data.API_PUBLIC_URL ?? `http://localhost:${parsedEnv.data.PORT}`
+  ).replace(/\/+$/, ""),
 });

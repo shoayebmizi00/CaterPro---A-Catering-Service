@@ -101,6 +101,25 @@ describe("Authentication forms", () => {
     );
   });
 
+  it("explains an untrusted authentication origin on sign-in", async () => {
+    const user = userEvent.setup();
+    mocks.signInEmail.mockResolvedValue({
+      error: { code: "INVALID_ORIGIN" },
+    });
+    render(<LoginForm />);
+
+    await user.type(
+      screen.getByLabelText("Email address"),
+      "customer@example.test",
+    );
+    await user.type(screen.getByLabelText("Password"), "ValidPassword123!");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /not configured to accept authentication requests/i,
+    );
+  });
+
   it("redirects a customer to the public home page after sign-in by default", async () => {
     const user = userEvent.setup();
     mocks.signInEmail.mockResolvedValue({
@@ -249,6 +268,29 @@ describe("Authentication forms", () => {
     expect(payload).not.toHaveProperty("status");
     expect(payload.requestedRole).toBe("customer");
     expect(mocks.replace).toHaveBeenCalledWith("/dashboard/customer");
+  });
+
+  it("suggests signing in when the registration email already exists", async () => {
+    const user = userEvent.setup();
+    mocks.signUpEmail.mockResolvedValue({
+      error: { code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL" },
+    });
+    render(<RegisterForm callbackURL={null} />);
+
+    await user.type(screen.getByLabelText("Full name"), "Aisha Rahman");
+    await user.type(
+      screen.getByLabelText("Email address"),
+      "aisha@example.test",
+    );
+    await user.type(screen.getByLabelText("Password"), "StrongPassword2026!");
+    await user.click(
+      screen.getByRole("button", { name: "Create customer account" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /may already exist. Sign in or use a different email/i,
+    );
+    expect(mocks.replace).not.toHaveBeenCalled();
   });
 
   it("redirects a newly registered customer to the public home page by default", async () => {

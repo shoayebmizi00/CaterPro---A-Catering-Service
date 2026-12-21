@@ -269,6 +269,7 @@ test.describe("CaterPro E2E Journeys", () => {
       role: "customer",
     });
     await mockCommonReadApis(page);
+    let paymentStatus = "Unpaid";
     await page.route("**/api/v1/packages**", async (route) => {
       const url = route.request().url();
       if (url.includes(SAMPLE_PACKAGE_ID)) {
@@ -287,20 +288,65 @@ test.describe("CaterPro E2E Journeys", () => {
     await page.route(
       `**/api/v1/bookings/${SAMPLE_BOOKING_ID}**`,
       async (route) => {
+        const request = route.request();
+        const pathname = new URL(request.url()).pathname;
+        if (
+          request.method() === "POST" &&
+          pathname.endsWith("/payment-session")
+        ) {
+          expect(JSON.parse(request.postData() ?? "{}")).toEqual({
+            provider: "sslcommerz",
+          });
+          await route.fulfill(
+            jsonEnvelope({
+              paymentId: "66f000000000000000000501",
+              transactionId: "cp_e2etest",
+              provider: "SSLCommerz",
+              amount: "75000.00",
+              currency: "BDT",
+              redirectUrl:
+                "https://sandbox.sslcommerz.com/EasyCheckOut/test-e2e",
+              expiresAt: null,
+            }),
+          );
+          return;
+        }
         await route.fulfill(
           jsonEnvelope(
-            makeBooking("Completed", "Unpaid", "2027-02-20T18:00:00.000Z"),
+            makeBooking("Completed", paymentStatus, "2027-02-20T18:00:00.000Z"),
           ),
         );
       },
     );
+    await page.route("https://sandbox.sslcommerz.com/**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "text/html",
+        body: "<title>SSLCommerz sandbox test page</title><p>Hosted checkout</p>",
+      });
+    });
     await page.route("**/api/v1/payments**", async (route) => {
+      const request = route.request();
+      const pathname = new URL(request.url()).pathname;
+      if (
+        request.method() === "POST" &&
+        pathname.endsWith("/sslcommerz/verify")
+      ) {
+        expect(JSON.parse(request.postData() ?? "{}")).toEqual({
+          tranId: "cp_e2etest",
+        });
+        paymentStatus = "Paid";
+        await route.fulfill(
+          jsonEnvelope({ paymentStatus: "Paid", verified: true }),
+        );
+        return;
+      }
       await route.fulfill(
         jsonEnvelope(
           [
             {
               id: "pay-1",
-              transactionId: "TXN-E2E-001",
+              transactionId: "cp_e2etest",
               bookingId: SAMPLE_BOOKING_ID,
               bookingReference: "Royal Wedding Feast · 00000042",
               eventDate: "2027-02-20T12:00:00.000Z",
@@ -321,15 +367,30 @@ test.describe("CaterPro E2E Journeys", () => {
     await page.goto("/packages");
     await expect(page.getByText("Royal Wedding Feast")).toBeVisible();
 
-    // Open booking detail (Completed, Unpaid) -> Pay Now intentionally disabled until gateway connected
+    // Open a Completed, Unpaid booking and start hosted SSLCommerz checkout.
     await page.goto(`/dashboard/customer/bookings/${SAMPLE_BOOKING_ID}`);
     await expect(
       page.getByRole("heading", { name: "Royal Wedding Feast" }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Pay Now" })).toBeDisabled();
+    const payButton = page.getByRole("button", { name: "Pay Now" });
+    await expect(payButton).toBeEnabled();
     await expect(
-      page.getByText(/secure checkout is not available yet/i),
+      page.getByText(/marked Paid only after SSLCommerz confirms payment/i),
     ).toBeVisible();
+    await payButton.click();
+    await expect(page).toHaveURL(
+      "https://sandbox.sslcommerz.com/EasyCheckOut/test-e2e",
+    );
+    await expect(page).toHaveTitle("SSLCommerz sandbox test page");
+
+    await page.goto(
+      `/dashboard/customer/bookings/${SAMPLE_BOOKING_ID}?payment=success&tran_id=cp_e2etest`,
+    );
+    await expect(
+      page.getByText(/SSLCommerz confirmed your payment/i),
+    ).toBeVisible();
+    await expect(page.getByText("Paid", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pay Now" })).toHaveCount(0);
 
     // Check browser reload persistence on private route
     await page.reload();
@@ -340,7 +401,7 @@ test.describe("CaterPro E2E Journeys", () => {
     // View payment history and confirm the dashboard links back to the public site
     await page.goto("/dashboard/customer/payments");
     await expect(
-      page.getByText("TXN-E2E-001").filter({ visible: true }).first(),
+      page.getByText("cp_e2etest").filter({ visible: true }).first(),
     ).toBeVisible();
     if ((page.viewportSize()?.width ?? 1280) < 1024) {
       await page

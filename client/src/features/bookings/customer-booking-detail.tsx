@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
@@ -11,7 +11,14 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BookingReview } from "@/features/reviews/booking-review";
-import { cancelCustomerBooking, fetchCustomerBooking, formatBdt } from "./api";
+import {
+  cancelCustomerBooking,
+  createSslCommerzPaymentSession,
+  fetchCustomerBooking,
+  formatBdt,
+  verifySslCommerzPayment,
+  type CustomerBooking,
+} from "./api";
 
 const eventSteps = [
   { key: "confirmedAt", label: "Confirmed" },
@@ -27,9 +34,27 @@ function formatEventDate(value: string) {
   }).format(new Date(value));
 }
 
+function subscribeToLocation(callback: () => void) {
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+}
+
+function getPaymentReturnParams() {
+  if (typeof window === "undefined") return "|";
+  const params = new URLSearchParams(window.location.search);
+  return `${params.get("payment") ?? ""}|${params.get("tran_id") ?? ""}`;
+}
+
 export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
   const queryClient = useQueryClient();
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const processedTransactionId = useRef<string | null>(null);
+  const paymentReturnParams = useSyncExternalStore(
+    subscribeToLocation,
+    getPaymentReturnParams,
+    () => "|",
+  );
+  const [paymentResult, transactionId] = paymentReturnParams.split("|");
   const bookingQuery = useQuery({
     queryKey: ["customer-booking", bookingId],
     queryFn: ({ signal }) => fetchCustomerBooking(bookingId, signal),
@@ -47,6 +72,89 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
     },
     onError: (error) => toast.error(error.message),
   });
+  const verifyPaymentMutation = useMutation({
+    mutationFn: verifySslCommerzPayment,
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({
+        queryKey: ["customer-booking", bookingId],
+      });
+      if (result.verified && result.paymentStatus === "Paid") {
+        queryClient.setQueryData<CustomerBooking>(
+          ["customer-booking", bookingId],
+          (booking) =>
+            booking ? { ...booking, paymentStatus: "Paid" } : booking,
+        );
+      }
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname,
+      );
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    },
+  });
+  const checkoutMutation = useMutation({
+    mutationFn: () => createSslCommerzPaymentSession(bookingId),
+    onSuccess: ({ redirectUrl }) => {
+      window.location.assign(redirectUrl);
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const verifyPayment = verifyPaymentMutation.mutate;
+
+  useEffect(() => {
+    if (paymentResult !== "success" && paymentResult !== "pending") return;
+    if (!transactionId) {
+      return;
+    }
+    if (processedTransactionId.current === transactionId) return;
+
+    processedTransactionId.current = transactionId;
+    verifyPayment(transactionId);
+  }, [paymentResult, transactionId, verifyPayment]);
+
+  const paymentNotice = verifyPaymentMutation.isPending
+    ? {
+        kind: "pending",
+        message: "Verifying your payment with SSLCommerz…",
+        referenceId: verifyPaymentMutation.variables,
+      }
+    : verifyPaymentMutation.isError
+      ? {
+          kind: "error",
+          message: verifyPaymentMutation.error.message,
+          referenceId: verifyPaymentMutation.variables,
+        }
+      : verifyPaymentMutation.isSuccess
+        ? {
+            kind: verifyPaymentMutation.data.verified ? "success" : "pending",
+            message: verifyPaymentMutation.data.verified
+              ? "SSLCommerz confirmed your payment. Your booking is now marked Paid."
+              : "SSLCommerz has not confirmed payment yet. Your booking will remain unpaid until confirmation.",
+            referenceId: undefined,
+          }
+        : paymentResult === "cancelled"
+          ? {
+              kind: "cancelled",
+              message: "Checkout was cancelled. Your booking remains unpaid.",
+              referenceId: undefined,
+            }
+          : paymentResult === "failed"
+            ? {
+                kind: "error",
+                message:
+                  "Payment failed. Your booking remains unpaid, and you can try again.",
+                referenceId: undefined,
+              }
+            : (paymentResult === "success" || paymentResult === "pending") &&
+                !transactionId
+              ? {
+                  kind: "error",
+                  message:
+                    "SSLCommerz did not return a transaction reference.",
+                  referenceId: undefined,
+                }
+              : null;
 
   if (!/^[a-f\d]{24}$/i.test(bookingId)) {
     return (
@@ -290,6 +398,30 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
               : "Payment is available only after the event is completed."}{" "}
             This booking request does not reserve event-date availability.
           </p>
+          {paymentNotice && (
+            <div
+              className="border-border bg-background mt-4 rounded-lg border p-3 text-sm"
+              role="status"
+            >
+              <p>{paymentNotice.message}</p>
+              {paymentNotice.kind === "error" &&
+                paymentNotice.referenceId && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mt-3"
+                    disabled={verifyPaymentMutation.isPending}
+                    onClick={() =>
+                      verifyPaymentMutation.mutate(paymentNotice.referenceId)
+                    }
+                  >
+                    {verifyPaymentMutation.isPending
+                      ? "Verifying…"
+                      : "Retry verification"}
+                  </Button>
+                )}
+            </div>
+          )}
           {booking.bookingStatus === "Pending" && (
             <Button
               type="button"
@@ -304,13 +436,20 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
           {booking.bookingStatus === "Completed" &&
             booking.paymentStatus === "Unpaid" && (
               <div className="mt-5">
-                <Button type="button" className="w-full" disabled>
-                  Pay Now
+                <Button
+                  type="button"
+                  className="w-full"
+                  disabled={checkoutMutation.isPending}
+                  onClick={() => checkoutMutation.mutate()}
+                >
+                  {checkoutMutation.isPending
+                    ? "Starting checkout…"
+                    : "Pay Now"}
                 </Button>
                 <p className="text-muted-foreground mt-2 text-xs leading-5">
-                  Secure checkout is not available yet. Your booking is
-                  completed and ready for payment; no payment will be recorded
-                  until the payment gateway is connected.
+                  Pay the full booking amount securely through SSLCommerz. Your
+                  booking is marked Paid only after SSLCommerz confirms
+                  payment.
                 </p>
               </div>
             )}

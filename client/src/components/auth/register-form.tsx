@@ -13,6 +13,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { authClient } from "@/lib/auth-client";
+import { getAuthErrorMessage } from "@/lib/auth-error";
 import { getSafeCallbackPath, resolvePostAuthPath } from "@/lib/auth-redirect";
 import { SocialAuthButtons } from "./social-auth-buttons";
 
@@ -109,9 +110,7 @@ export function RegisterForm({ callbackURL }: { callbackURL: string | null }) {
       });
 
       if (error) {
-        setFormError(
-          "We could not create your account. Check the details or try signing in.",
-        );
+        setFormError(getAuthErrorMessage(error.code, "sign-up"));
         return;
       }
 

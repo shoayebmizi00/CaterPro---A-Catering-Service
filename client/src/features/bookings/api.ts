@@ -102,6 +102,21 @@ export interface CreateBookingInput {
   specialInstructions: string;
 }
 
+export interface SslCommerzPaymentSession {
+  paymentId: string;
+  transactionId: string;
+  provider: "SSLCommerz";
+  amount: string;
+  currency: string;
+  redirectUrl: string;
+  expiresAt: string | null;
+}
+
+export interface SslCommerzPaymentVerification {
+  paymentStatus: string;
+  verified: boolean;
+}
+
 interface CurrentUser {
   id: string;
   role: "admin" | "manager" | "customer";
@@ -152,6 +167,26 @@ export function fetchCustomerBooking(bookingId: string, signal?: AbortSignal) {
   return apiRequest<CustomerBooking>(
     `/bookings/${encodeURIComponent(bookingId)}`,
     { signal },
+  );
+}
+
+export function createSslCommerzPaymentSession(bookingId: string) {
+  return apiRequest<SslCommerzPaymentSession>(
+    `/bookings/${encodeURIComponent(bookingId)}/payment-session`,
+    {
+      method: "POST",
+      body: JSON.stringify({ provider: "sslcommerz" }),
+    },
+  );
+}
+
+export function verifySslCommerzPayment(tranId: string) {
+  return apiRequest<SslCommerzPaymentVerification>(
+    "/payments/sslcommerz/verify",
+    {
+      method: "POST",
+      body: JSON.stringify({ tranId }),
+    },
   );
 }
 

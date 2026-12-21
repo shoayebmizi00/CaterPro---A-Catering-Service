@@ -691,13 +691,15 @@ manager ownership, price, totals, and status are derived server-side.
 
 ## 12. Payments
 
-**Implementation status:** Online payment collection is not connected.
-`POST /api/v1/bookings/:bookingId/payment-session` and
-`POST /api/v1/payments/sslcommerz/callback` are contract-only and are not
-mounted. Customer and Manager payment-history reads are implemented; payment
-detail/verification endpoints remain contract only. The Pay Now UI control is
-disabled with a clear notice, and no endpoint allows a Manager to mark a
-booking Paid.
+**Implementation status:** SSLCommerz Sandbox payment collection is connected.
+Customers can start a hosted session from a Completed/Unpaid booking, and
+server-side callbacks/IPN verification settle the payment idempotently.
+Browser return endpoints (`/api/v1/payments/sslcommerz/success`, `/fail`, and
+`/cancel`) verify provider state before redirecting to the booking detail page;
+`/api/v1/payments/sslcommerz/verify` lets the owning Customer re-check a
+transaction. Customer and Manager payment-history reads are implemented; payment
+detail reads remain contract only. No endpoint allows a Manager to mark a
+booking Paid or perform a refund.
 
 ### POST `/api/v1/bookings/:bookingId/payment-session`
 
@@ -705,19 +707,20 @@ booking Paid.
 - **Ownership:** booking belongs to authenticated Customer.
 - **Body:** `{ "provider": "sslcommerz" }`; no amount or currency accepted.
 - **Validation:** booking is Completed and Unpaid; exact persisted amount/currency resolved server-side; one active session; idempotency key may be supplied in `Idempotency-Key`.
-- **Behavior:** server creates a full-payment SSLCommerz Sandbox session. No advance/partial payment.
+- **Behavior:** server creates or reuses one active full-payment SSLCommerz session using the persisted booking total and returns the hosted gateway URL. No advance/partial payment.
 - **Success data:** `{ paymentId, transactionId, provider, amount, currency, redirectUrl, expiresAt }`.
-- **Possible errors:** `BOOKING_NOT_FOUND`, `FORBIDDEN`, `PAYMENT_NOT_ELIGIBLE`, `DUPLICATE_PAYMENT_SESSION`, `GATEWAY_UNAVAILABLE`, `VALIDATION_ERROR`.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `FORBIDDEN`, `PAYMENT_ALREADY_PAID`, `PAYMENT_NOT_ELIGIBLE`, `PAYMENT_CURRENCY_MISMATCH`, `DUPLICATE_PAYMENT_SESSION`, `GATEWAY_UNAVAILABLE`, `GATEWAY_CONFIGURATION_REQUIRED`, `VALIDATION_ERROR`.
 
 ### POST `/api/v1/payments/sslcommerz/callback`
 
 - **Roles/auth:** No browser/user JWT; gateway-to-server callback endpoint. Provider authenticity/transaction validation is mandatory.
 - **Ownership:** Resolve booking/payment only from server-generated transaction reference and verified provider response.
 - **Body:** SSLCommerz callback fields, parsed per provider specification and allowlisted.
-- **Validation:** verify source/signature as supported, transaction ID, amount, currency, gateway status, current booking Completed/Unpaid; optionally query provider validation API. Never trust browser redirect or arbitrary callback `status`.
-- **Success data:** standardized acknowledgment `{ accepted: true }` after idempotent processing; do not reveal customer details.
+- **Validation:** always validates `val_id` through the SSLCommerz server-side `validate` API and checks transaction ID, amount, currency, gateway status, and current booking Completed/Unpaid. Never trusts browser redirect or arbitrary callback `status` to establish Paid.
+- **Behavior:** atomically marks both payment and booking Paid only after successful validation; repeats are idempotent. Failed/cancelled callbacks leave the booking Unpaid and permit a new session.
+- **Success data:** standardized acknowledgment `{ accepted: true }` after idempotent processing; never reveals customer details.
 - **Possible errors:** `INVALID_GATEWAY_CALLBACK`, `PAYMENT_VERIFICATION_FAILED`, `PAYMENT_AMOUNT_MISMATCH`, `PAYMENT_CURRENCY_MISMATCH`, `INTERNAL_ERROR`; invalid callbacks do not change Paid state.
-- **Response:** use the CaterPro JSON envelope on this API endpoint unless SSLCommerz's pinned integration specification requires a different acknowledgment.
+- **Response:** use the CaterPro JSON envelope on this API endpoint unless SSLCommerz's pinned integration specification requires a different acknowledgment. `POST /api/v1/payments/sslcommerz/ipn` also uses the JSON envelope; browser return endpoints redirect with `303` to the Customer booking page.
 
 ### GET `/api/v1/payments`
 
@@ -1061,8 +1064,8 @@ HTTP/1.1 400 Bad Request
 | Customer bookings                           | `POST /api/v1/bookings`, `GET /api/v1/bookings/my`, `GET /api/v1/bookings/:id`, `PATCH /api/v1/bookings/:id/cancel`                                                                              |
 | Manager booking decisions                   | `GET /api/v1/manager/bookings`, `GET /api/v1/manager/bookings/:id`, `PATCH /api/v1/manager/bookings/:id/decision`                                                                                |
 | Event progress                              | `GET /api/v1/manager/events`, `PATCH /api/v1/bookings/:id/status`                                                                                                                                |
-| Payment initiation                          | `POST /api/v1/bookings/:bookingId/payment-session` (contract only; no active checkout UI/API)                                                                                                    |
-| Payment verification                        | `POST /api/v1/payments/sslcommerz/callback`, read-only `GET /api/v1/payments/:paymentId/verification` (contract only)                                                                            |
+| Payment initiation                          | `POST /api/v1/bookings/:bookingId/payment-session` implemented with SSLCommerz Sandbox hosted checkout                                                                                           |
+| Payment verification                        | `POST /api/v1/payments/sslcommerz/callback` plus `/ipn` and browser return endpoints implemented; read-only `GET /api/v1/payments/:paymentId/verification` remains contract only                 |
 | Payment history                             | Customer-owned `GET /api/v1/payments` and read-only Manager-owned `GET /api/v1/manager/payments` implemented; payment detail reads remain contract only                                          |
 | Notifications                               | `GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, `PATCH /api/v1/notifications/:notificationId/read`, `PATCH /api/v1/notifications/read-all`, `DELETE /api/v1/notifications/:notificationId` |
 | Customer analytics                          | Customer-scoped MongoDB aggregation at `GET /api/v1/analytics/customer`                                                                                                                          |

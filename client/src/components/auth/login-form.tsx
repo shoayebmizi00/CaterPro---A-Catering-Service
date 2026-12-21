@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { getAuthErrorMessage } from "@/lib/auth-error";
 import { getSafeCallbackPath, resolvePostAuthPath } from "@/lib/auth-redirect";
 import { SocialAuthButtons } from "./social-auth-buttons";
 
@@ -64,7 +65,7 @@ export function LoginForm() {
       });
 
       if (error) {
-        setFormError("Email or password is incorrect. Please try again.");
+        setFormError(getAuthErrorMessage(error.code, "sign-in"));
         return;
       }
 

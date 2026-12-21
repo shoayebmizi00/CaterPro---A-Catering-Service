@@ -143,9 +143,16 @@ Required server configuration:
 
 Production must set `MONGODB_URI` explicitly. The server does not use its
 development localhost default in production and will not start if MongoDB
-initialization fails. Payment initiation and callback verification are not
-implemented; SSLCommerz settings are not currently consumed, and payments must
-remain disabled until that workflow is built and verified.
+initialization fails. Online payment initiation and callback verification use
+the SSLCommerz server-side API with `SSLCOMMERZ_STORE_ID`,
+`SSLCOMMERZ_STORE_PASSWORD`, `SSLCOMMERZ_IS_LIVE`, and `API_PUBLIC_URL`.
+`API_PUBLIC_URL` must be a public HTTPS origin in production because SSLCommerz
+posts both browser returns and IPN callbacks to it; localhost credentials and
+callbacks should be verified against a tunnel or deployed sandbox environment
+before enabling live mode. Browser return callbacks can reach a local Express
+server, but IPN delivery requires a publicly reachable HTTPS `API_PUBLIC_URL`.
+Customer/shipping fields sent to SSLCommerz are sanitized to ASCII because the
+gateway rejects non-ASCII values in those fields.
 
 Google and GitHub OAuth credentials must remain server-side. The Better Auth
 base URL is the frontend origin; Next.js proxies `/api/auth/*` to Express.

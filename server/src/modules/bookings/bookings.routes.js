@@ -16,6 +16,8 @@ import {
   customerBookingsQuerySchema,
   managerEventStatusSchema,
 } from "./bookings.validation.js";
+import { createSslCommerzPaymentSessionController } from "../payments/sslcommerz-payments.controller.js";
+import { sslCommerzPaymentSessionSchema } from "../payments/sslcommerz-payments.validation.js";
 
 export const bookingsRouter = Router();
 
@@ -39,6 +41,16 @@ bookingsRouter.get(
   requireRole("customer"),
   validateRequest({ params: bookingIdParamsSchema }),
   getCustomerBookingController,
+);
+bookingsRouter.post(
+  "/:id/payment-session",
+  requireAuth,
+  requireRole("customer"),
+  validateRequest({
+    params: bookingIdParamsSchema,
+    body: sslCommerzPaymentSessionSchema,
+  }),
+  createSslCommerzPaymentSessionController,
 );
 bookingsRouter.patch(
   "/:id/cancel",
