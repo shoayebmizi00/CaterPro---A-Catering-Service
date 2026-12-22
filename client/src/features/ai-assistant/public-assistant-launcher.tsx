@@ -38,7 +38,7 @@ export function PublicAssistantLauncher() {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
-        className="bg-brand-gold text-primary-foreground shadow-lifted hover:bg-brand-gold/90 focus-visible:ring-ring fixed right-5 bottom-5 z-40 inline-flex size-14 items-center justify-center rounded-full transition-transform hover:scale-105 focus-visible:ring-3"
+        className="bg-brand-gold shadow-lifted hover:bg-brand-gold/90 focus-visible:ring-ring fixed right-5 bottom-5 z-40 inline-flex size-14 items-center justify-center rounded-full text-[#18362a] transition-transform hover:scale-105 focus-visible:ring-3"
         aria-label="Open CaterPro Assistant"
         title="Ask CaterPro Assistant"
       >

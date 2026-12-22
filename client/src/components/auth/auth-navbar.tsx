@@ -103,12 +103,21 @@ export function AuthNavbar() {
           onClick={mobile ? () => setIsMenuOpen(false) : undefined}
           className={cn(
             mobile
-              ? "hover:bg-muted rounded-xl px-3 py-3 text-sm transition-colors"
-              : "text-muted-foreground hover:text-foreground text-sm transition-colors",
-            active && "text-brand-forest font-medium",
+              ? "hover:bg-muted text-foreground/85 flex items-center justify-between rounded-xl px-3 py-3 text-sm transition-colors"
+              : "text-muted-foreground hover:text-foreground after:bg-brand-terracotta relative py-1 text-sm transition-colors after:absolute after:-bottom-1 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:transition-transform after:duration-300 hover:after:scale-x-100",
+            active &&
+              (mobile
+                ? "bg-brand-forest-soft text-brand-forest font-semibold"
+                : "text-foreground font-medium after:scale-x-100"),
           )}
         >
           {label}
+          {mobile && active && (
+            <span
+              aria-hidden="true"
+              className="bg-brand-terracotta size-1.5 rounded-full"
+            />
+          )}
         </Link>
       );
     });
@@ -177,26 +186,26 @@ export function AuthNavbar() {
   }
 
   return (
-    <header className="border-border/80 bg-background/90 sticky top-0 z-40 border-b backdrop-blur-xl">
+    <header className="border-border/70 bg-background/80 supports-[backdrop-filter]:bg-background/70 sticky top-0 z-40 border-b backdrop-blur-xl">
       <nav
         aria-label="Main navigation"
         className="max-w-content mx-auto flex min-h-18 w-full items-center justify-between gap-5 px-5 sm:px-8"
       >
         <Link href="/" className="group flex items-center gap-3">
-          <span className="bg-brand-forest text-primary-foreground flex size-10 items-center justify-center rounded-full transition-transform duration-200 group-hover:rotate-[-7deg]">
+          <span className="bg-brand-forest text-primary-foreground ring-brand-gold/40 ring-offset-background flex size-10 items-center justify-center rounded-full ring-1 ring-offset-2 transition-transform duration-300 group-hover:rotate-[-7deg]">
             <Sprout aria-hidden="true" size={20} />
           </span>
           <span>
             <span className="font-display block text-xl leading-none tracking-tight">
               CaterPro
             </span>
-            <span className="text-muted-foreground mt-1 hidden text-[10px] tracking-[0.16em] uppercase sm:block">
+            <span className="text-muted-foreground mt-1 hidden text-[10px] tracking-[0.18em] uppercase sm:block">
               Gather beautifully
             </span>
           </span>
         </Link>
 
-        <div className="hidden items-center gap-6 lg:flex">
+        <div className="hidden items-center gap-7 lg:flex">
           {renderNavigationLinks()}
         </div>
 
@@ -247,12 +256,19 @@ export function AuthNavbar() {
             </SheetTrigger>
             <SheetContent side="right">
               <SheetHeader>
-                <SheetTitle>Explore CaterPro</SheetTitle>
+                <div className="flex items-center gap-3">
+                  <span className="bg-brand-forest text-primary-foreground flex size-10 items-center justify-center rounded-full">
+                    <Sprout aria-hidden="true" size={19} />
+                  </span>
+                  <SheetTitle className="font-display text-2xl">
+                    Explore CaterPro
+                  </SheetTitle>
+                </div>
                 <SheetDescription>
                   A more considered way to bring people together.
                 </SheetDescription>
               </SheetHeader>
-              <nav aria-label="Mobile navigation" className="grid gap-2">
+              <nav aria-label="Mobile navigation" className="grid gap-1.5">
                 {renderNavigationLinks(true)}
                 {isPending ? (
                   <p

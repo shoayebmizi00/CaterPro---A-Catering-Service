@@ -71,16 +71,22 @@ export function SiteFooter() {
   );
 
   return (
-    <footer className="border-border bg-card/60 border-t">
-      <PageContainer className="grid gap-10 py-12 lg:grid-cols-[1.15fr_0.7fr_0.95fr_1fr] lg:items-start">
+    <footer className="border-border/80 bg-card/60 relative border-t">
+      <div
+        aria-hidden="true"
+        className="via-brand-gold/50 pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent to-transparent"
+      />
+      <PageContainer className="grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-[1.2fr_0.65fr_0.95fr_1.05fr] lg:items-start lg:gap-12">
         <div className="max-w-sm">
-          <Link href="/" className="inline-flex items-center gap-2">
-            <span className="bg-brand-forest text-primary-foreground flex size-9 items-center justify-center rounded-full">
+          <Link href="/" className="inline-flex items-center gap-2.5">
+            <span className="bg-brand-forest text-primary-foreground ring-brand-gold/40 ring-offset-background flex size-10 items-center justify-center rounded-full ring-1 ring-offset-2">
               <Sprout aria-hidden="true" size={18} />
             </span>
-            <span className="font-display text-xl">CaterPro</span>
+            <span className="font-display text-2xl tracking-tight">
+              CaterPro
+            </span>
           </Link>
-          <p className="text-muted-foreground mt-3 max-w-md text-sm leading-6">
+          <p className="text-muted-foreground mt-4 max-w-md text-sm leading-6">
             Thoughtful catering for gatherings worth remembering. Compare
             verified packages, book with confidence, and follow every event from
             one calm dashboard.
@@ -88,7 +94,7 @@ export function SiteFooter() {
           {publicSocialLinks.length > 0 && (
             <nav
               aria-label="Social media"
-              className="mt-5 flex flex-wrap gap-2"
+              className="mt-6 flex flex-wrap gap-2"
             >
               {publicSocialLinks.map(({ label, url }) => (
                 <a
@@ -97,7 +103,7 @@ export function SiteFooter() {
                   target="_blank"
                   rel="noreferrer"
                   aria-label={`CaterPro on ${label}`}
-                  className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring inline-flex size-10 items-center justify-center rounded-full border transition-colors outline-none focus-visible:ring-3"
+                  className="border-border/80 bg-background/60 text-muted-foreground hover:border-brand-gold/60 hover:bg-brand-forest hover:text-primary-foreground focus-visible:ring-ring inline-flex size-10 items-center justify-center rounded-full border transition-colors outline-none focus-visible:ring-3"
                 >
                   <SocialIcon label={label} />
                 </a>
@@ -107,8 +113,8 @@ export function SiteFooter() {
         </div>
 
         <nav aria-label="Footer navigation" className="text-sm">
-          <p className="font-display text-lg">Explore</p>
-          <div className="mt-3 grid gap-2.5">
+          <p className="font-display text-xl">Explore</p>
+          <div className="mt-4 grid gap-1.5">
             <Link
               className="text-muted-foreground hover:text-foreground inline-flex min-h-8 items-center transition-colors"
               href="/packages"
@@ -143,9 +149,9 @@ export function SiteFooter() {
         </nav>
 
         <div className="text-sm">
-          <p className="font-display text-lg">Contact</p>
+          <p className="font-display text-xl">Contact</p>
           {hasPublishedContact ? (
-            <address className="mt-3 grid gap-3 not-italic">
+            <address className="mt-4 grid gap-3 not-italic">
               {publicContact.email && (
                 <a
                   className="text-muted-foreground hover:text-foreground flex items-start gap-2.5 transition-colors"
@@ -184,24 +190,24 @@ export function SiteFooter() {
               )}
             </address>
           ) : (
-            <p className="text-muted-foreground mt-3 text-sm leading-6">
+            <p className="text-muted-foreground mt-4 text-sm leading-6">
               Questions about a package, an event, or partnering with CaterPro?
               Send the team a note and the right person will follow up.
             </p>
           )}
           <Link
             href="/contact"
-            className="text-brand-forest mt-3 inline-flex min-h-9 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
+            className="text-brand-forest mt-4 inline-flex min-h-9 items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
           >
             Contact form <ArrowUpRight aria-hidden="true" size={14} />
           </Link>
         </div>
 
-        <div className="max-w-sm">
+        <div className="border-border/80 bg-background/70 max-w-sm rounded-2xl border p-5">
           <NewsletterSignup />
         </div>
 
-        <p className="text-muted-foreground border-border border-t pt-5 text-xs lg:col-span-4">
+        <p className="text-muted-foreground border-border/80 border-t pt-5 text-xs md:col-span-2 lg:col-span-4">
           © 2026 CaterPro. Made for meaningful gatherings.
         </p>
       </PageContainer>

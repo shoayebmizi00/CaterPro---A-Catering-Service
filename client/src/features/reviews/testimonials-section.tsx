@@ -25,6 +25,10 @@ function RatingStars({ rating }: { rating: number }) {
   );
 }
 
+function reviewerInitial(name: string) {
+  return name.trim().charAt(0).toUpperCase() || "C";
+}
+
 export function CustomerTestimonials() {
   const reviewsQuery = useQuery({
     queryKey: ["featured-reviews"],
@@ -38,7 +42,7 @@ export function CustomerTestimonials() {
 
   return (
     <section
-      className="border-border bg-card/60 py-section border-y"
+      className="py-section"
       aria-labelledby="customer-testimonials-heading"
     >
       <PageContainer>
@@ -53,23 +57,32 @@ export function CustomerTestimonials() {
           {reviews.map((review) => (
             <figure
               key={review.id}
-              className="border-border bg-background relative flex flex-col rounded-2xl border p-6"
+              className="group border-border/80 bg-card/85 rounded-card hover:border-brand-gold/45 hover:shadow-lifted shadow-soft relative flex flex-col border p-6 transition-[border-color,box-shadow] duration-300 sm:p-7"
             >
-              <Quote
-                aria-hidden="true"
-                className="text-brand-gold/45 absolute top-5 right-5 size-8"
-              />
-              <RatingStars rating={review.rating} />
-              <blockquote className="mt-4 flex-1 text-base leading-7">
+              <div className="flex items-center justify-between gap-4">
+                <RatingStars rating={review.rating} />
+                <span className="bg-brand-gold/12 text-brand-gold flex size-10 items-center justify-center rounded-full">
+                  <Quote aria-hidden="true" className="size-5" />
+                </span>
+              </div>
+              <blockquote className="font-display mt-5 flex-1 text-xl leading-[1.5] tracking-tight">
                 “{review.comment}”
               </blockquote>
-              <figcaption className="border-border mt-5 border-t pt-4 text-sm">
-                <span className="block font-medium">
-                  {review.customerDisplayName}
+              <figcaption className="border-border/80 mt-6 flex items-center gap-3 border-t pt-5">
+                <span
+                  aria-hidden="true"
+                  className="bg-brand-forest-soft text-brand-forest flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+                >
+                  {reviewerInitial(review.customerDisplayName)}
                 </span>
-                <span className="text-muted-foreground mt-0.5 block text-xs">
-                  {review.packageName}
-                  {review.eventType ? ` · ${review.eventType}` : ""}
+                <span className="min-w-0 text-sm">
+                  <span className="block truncate font-semibold">
+                    {review.customerDisplayName}
+                  </span>
+                  <span className="text-muted-foreground mt-0.5 block truncate text-xs">
+                    {review.packageName}
+                    {review.eventType ? ` · ${review.eventType}` : ""}
+                  </span>
                 </span>
               </figcaption>
             </figure>

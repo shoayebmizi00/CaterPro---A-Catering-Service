@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
-import { Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const subscribe = () => () => {};
@@ -28,7 +28,11 @@ export function ThemeToggle() {
       title={mounted ? `Switch to ${nextTheme} mode` : "Toggle color theme"}
       onClick={() => setTheme(nextTheme)}
     >
-      <Sun aria-hidden="true" size={17} />
+      {mounted && resolvedTheme === "dark" ? (
+        <Sun aria-hidden="true" size={17} />
+      ) : (
+        <Moon aria-hidden="true" size={17} />
+      )}
     </Button>
   );
 }
