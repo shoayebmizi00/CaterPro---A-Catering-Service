@@ -5,9 +5,10 @@ const mocks = vi.hoisted(() => ({
   retrieveGroundedPackages: vi.fn(),
 }));
 
-vi.mock("../src/modules/ai/gemini.provider.js", () => ({
-  callGemini: mocks.callGemini,
-}));
+vi.mock("../src/modules/ai/gemini.provider.js", async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, callGemini: mocks.callGemini };
+});
 vi.mock("../src/modules/ai/package-retrieval.service.js", () => ({
   retrieveGroundedPackages: mocks.retrieveGroundedPackages,
 }));

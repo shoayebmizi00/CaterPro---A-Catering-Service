@@ -14,8 +14,8 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isLocalUploadUrl } from "@/lib/image-url";
 import {
+  fetchHomePackageHighlights,
   fetchPublicCategories,
-  fetchPublicFeaturedPackages,
   isSupportedImageUrl,
 } from "./api";
 import { PackageCard } from "./package-card";
@@ -114,20 +114,19 @@ function CategoryTiles() {
 
 function FeaturedPackages() {
   const featured = useQuery({
-    queryKey: ["featured-public-packages"],
-    queryFn: ({ signal }) =>
-      fetchPublicFeaturedPackages("page=1&limit=12", signal),
+    queryKey: ["home-public-packages"],
+    queryFn: ({ signal }) => fetchHomePackageHighlights(signal),
   });
 
-  const featuredPackages = featured.data?.data ?? [];
+  const featuredPackages = featured.data ?? [];
 
   return (
     <section className="py-section">
       <PageContainer>
         <SectionHeader
-          eyebrow="Selected for you"
+          eyebrow="Catering services"
           title="A few ways to gather beautifully."
-          description="Explore packages selected by our catering partners. Every listed price is per person."
+          description="Explore published menus from our catering partners. Every listed price is per person."
           action={
             <Link
               className="text-foreground inline-flex min-h-11 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline"
@@ -163,8 +162,8 @@ function FeaturedPackages() {
           />
         ) : featuredPackages.length === 0 ? (
           <EmptyState
-            title="Featured packages are coming soon"
-            description="There are no published featured packages available yet. Browse all available services instead."
+            title="Catering services are coming soon"
+            description="There are no published catering packages available yet. Check back soon as our partners add their menus."
             action={
               <Link
                 className="text-foreground text-sm font-medium underline underline-offset-4"

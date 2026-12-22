@@ -20,6 +20,7 @@ import { formatBdt } from "@/features/bookings/api";
 import { cn } from "@/lib/utils";
 import {
   askCaterProAssistant,
+  type AiActionLink,
   type AiAssistantContext,
   type AiExcludedPackage,
   type AiRecommendation,
@@ -35,6 +36,8 @@ type ChatMessage =
       recommendations?: AiRecommendation[];
       excludedPackages?: AiExcludedPackage[];
       missingRequirements?: string[];
+      actions?: AiActionLink[];
+      suggestedPrompts?: string[];
     };
 
 type AskPayload = Parameters<typeof askCaterProAssistant>[0];
@@ -45,15 +48,52 @@ const MAX_STORED_MESSAGES = 30;
 const INTRO_MESSAGE: ChatMessage = {
   role: "assistant",
   content:
-    "Tell me about your event, guest count, budget, and menu preferences. I’ll compare only published CaterPro packages and verify the prices before suggesting options.",
+    "Ask me about published CaterPro packages and menus, booking, payment, cancellation, or reviews — or get general catering guidance. I compare only verified published package data and never create bookings or payments.",
 };
 
 const suggestedPrompts = [
   "A birthday party for 80 guests with a 40,000 BDT budget",
-  "A wedding reception for 150 guests with vegetarian menu preferences",
-  "A corporate lunch for 60 guests and a 1,500 BDT per-person budget",
-  "Compare wedding packages for 40 guests under 30,000 BDT",
+  "What packages do you have for a wedding?",
+  "How do I book a package?",
+  "When can I pay for a completed booking?",
+  "Do you have vegetarian options?",
+  "How many appetizers should I plan per guest?",
 ];
+
+function toActionLinks(value: unknown): AiActionLink[] {
+  if (!Array.isArray(value)) return [];
+  const actions: AiActionLink[] = [];
+  for (const entry of value.slice(0, 4)) {
+    if (!entry || typeof entry !== "object") continue;
+    const { label, href } = entry as { label?: unknown; href?: unknown };
+    if (
+      typeof label !== "string" ||
+      !label.trim() ||
+      label.length > 80 ||
+      typeof href !== "string" ||
+      !href.startsWith("/") ||
+      href.startsWith("//") ||
+      href.length > 200
+    ) {
+      continue;
+    }
+    if (actions.some((action) => action.href === href)) continue;
+    actions.push({ label: label.trim(), href });
+  }
+  return actions;
+}
+
+function toSuggestedPrompts(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const prompts: string[] = [];
+  for (const entry of value.slice(0, 4)) {
+    if (typeof entry !== "string") continue;
+    const trimmed = entry.trim();
+    if (!trimmed || trimmed.length > 300 || prompts.includes(trimmed)) continue;
+    prompts.push(trimmed);
+  }
+  return prompts;
+}
 
 const requirementLabels: Record<string, string> = {
   eventType: "Event type",
@@ -81,14 +121,32 @@ function toRememberedRequirements(
   return Object.keys(remembered).length > 0 ? remembered : null;
 }
 
-function isStoredMessage(value: unknown): value is ChatMessage {
-  if (!value || typeof value !== "object") return false;
-  const candidate = value as { role?: unknown; content?: unknown };
-  return (
-    (candidate.role === "user" || candidate.role === "assistant") &&
-    typeof candidate.content === "string" &&
-    candidate.content.trim().length > 0
-  );
+function normalizeStoredMessage(value: unknown): ChatMessage | null {
+  if (!value || typeof value !== "object") return null;
+  const candidate = value as {
+    role?: unknown;
+    content?: unknown;
+    actions?: unknown;
+    suggestedPrompts?: unknown;
+  };
+  if (
+    (candidate.role !== "user" && candidate.role !== "assistant") ||
+    typeof candidate.content !== "string" ||
+    !candidate.content.trim()
+  ) {
+    return null;
+  }
+  if (candidate.role === "user") {
+    return { role: "user", content: candidate.content };
+  }
+  const actions = toActionLinks(candidate.actions);
+  const suggested = toSuggestedPrompts(candidate.suggestedPrompts);
+  return {
+    role: "assistant",
+    content: candidate.content,
+    ...(actions.length > 0 ? { actions } : {}),
+    ...(suggested.length > 0 ? { suggestedPrompts: suggested } : {}),
+  };
 }
 
 function readSavedSession(): {
@@ -106,7 +164,10 @@ function readSavedSession(): {
       requirements?: unknown;
     };
     const restoredMessages = Array.isArray(messages)
-      ? messages.filter(isStoredMessage).slice(-MAX_STORED_MESSAGES)
+      ? messages
+          .map(normalizeStoredMessage)
+          .filter((item): item is ChatMessage => Boolean(item))
+          .slice(-MAX_STORED_MESSAGES)
       : [];
     const restoredRequirements =
       requirements &&
@@ -176,6 +237,8 @@ export function CaterProAssistant() {
   const mutation = useMutation({
     mutationFn: askCaterProAssistant,
     onSuccess: (result: AiRecommendationResponse) => {
+      const actions = toActionLinks(result.actions);
+      const suggestedPrompts = toSuggestedPrompts(result.suggestedPrompts);
       setMessages((current) => [
         ...current,
         {
@@ -184,6 +247,8 @@ export function CaterProAssistant() {
           recommendations: result.recommendations,
           excludedPackages: result.excludedPackages ?? [],
           missingRequirements: result.missingRequirements,
+          ...(actions.length > 0 ? { actions } : {}),
+          ...(suggestedPrompts.length > 0 ? { suggestedPrompts } : {}),
         },
       ]);
       setRemembered(toRememberedRequirements(result.requirements));
@@ -219,7 +284,7 @@ export function CaterProAssistant() {
     setLastPayload(payload);
     setMessages((current) => [...current, { role: "user", content: trimmed }]);
     setMessage("");
-    setAnnouncement("CaterPro Assistant is preparing recommendations.");
+    setAnnouncement("CaterPro Assistant is preparing a response.");
     mutation.mutate(payload);
     scrollToEnd();
   }
@@ -254,7 +319,7 @@ export function CaterProAssistant() {
       <SectionHeader
         eyebrow="CaterPro intelligence"
         title="Catering Assistant"
-        description="Get grounded package recommendations from published menus and verified package prices."
+        description="Get grounded answers about published packages, CaterPro rules, and general catering questions."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary">
@@ -348,6 +413,44 @@ export function CaterProAssistant() {
                             </ul>
                           </div>
                         )}
+                      {chatMessage.actions && chatMessage.actions.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {chatMessage.actions.map((action) => (
+                            <Link
+                              key={`${action.href}|${action.label}`}
+                              href={action.href}
+                              className={cn(
+                                buttonVariants({ variant: "outline", size: "sm" }),
+                                "min-h-9",
+                              )}
+                            >
+                              {action.label}
+                              <ArrowUpRight aria-hidden="true" />
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                      {chatMessage.suggestedPrompts &&
+                        chatMessage.suggestedPrompts.length > 0 && (
+                          <div className="mt-3">
+                            <p className="text-muted-foreground text-xs">
+                              You can ask:
+                            </p>
+                            <div className="mt-1.5 flex flex-wrap gap-1.5">
+                              {chatMessage.suggestedPrompts.map((prompt) => (
+                                <button
+                                  key={prompt}
+                                  type="button"
+                                  onClick={() => sendMessage(prompt)}
+                                  disabled={mutation.isPending}
+                                  className="border-border hover:bg-muted min-h-8 rounded-full border px-3 py-1 text-left text-xs leading-5 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  {prompt}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                     </div>
                   ) : (
                     <div className="bg-brand-forest text-primary-foreground max-w-[32rem] rounded-2xl rounded-tr-md px-4 py-3 text-sm leading-6 sm:px-5">
@@ -370,7 +473,7 @@ export function CaterProAssistant() {
                       <span className="bg-brand-forest size-1.5 animate-pulse rounded-full [animation-delay:120ms]" />
                       <span className="bg-brand-forest size-1.5 animate-pulse rounded-full [animation-delay:240ms]" />
                     </span>
-                    Comparing verified packages…
+                    Checking CaterPro details…
                   </div>
                 </motion.div>
               )}
@@ -407,7 +510,7 @@ export function CaterProAssistant() {
                 id="assistant-message"
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
-                placeholder="Describe your event, guests, budget and preferences…"
+                placeholder="Ask about packages, menus, booking, payment, or catering…"
                 className="max-h-36 min-h-14 resize-none"
                 maxLength={2000}
                 disabled={mutation.isPending}
@@ -502,11 +605,13 @@ export function CaterProAssistant() {
           </section>
 
           <section className="border-brand-gold/30 bg-brand-gold/10 rounded-2xl border p-5">
-            <h2 className="font-medium">How recommendations work</h2>
+            <h2 className="font-medium">How answers work</h2>
             <p className="text-muted-foreground mt-2 text-xs leading-5">
-              Recommendations compare published packages retrieved from
-              CaterPro. Exact date availability is not checked unless an
-              availability system exists. No booking or payment is created.
+              Package answers use only published CaterPro records retrieved from
+              the server. Booking, payment, cancellation, and review answers
+              follow CaterPro&apos;s implemented rules. General catering tips are
+              clearly guidance, not CaterPro offers. Exact date availability is
+              not checked, and no booking or payment is created here.
             </p>
           </section>
         </aside>

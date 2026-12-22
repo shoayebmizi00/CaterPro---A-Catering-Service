@@ -26,6 +26,26 @@ export async function fetchPublicFeaturedPackages(
   });
 }
 
+export async function fetchHomePackageHighlights(
+  signal?: AbortSignal,
+): Promise<PublicPackage[]> {
+  try {
+    const featured = await fetchPublicFeaturedPackages(
+      "page=1&limit=12",
+      signal,
+    );
+    if (featured.data.length > 0) return featured.data;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+  }
+
+  const published = await fetchPublicPackages(
+    "page=1&limit=12&sort=featured",
+    signal,
+  );
+  return published.data;
+}
+
 export async function fetchPublicPackage(
   packageId: string,
   signal?: AbortSignal,

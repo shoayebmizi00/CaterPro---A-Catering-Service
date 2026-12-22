@@ -50,12 +50,31 @@ export interface AiRequirements {
   menuPreferences: string[];
 }
 
+export interface AiActionLink {
+  label: string;
+  href: string;
+}
+
+export type AiIntent =
+  | "recommendation"
+  | "package_browse"
+  | "policy"
+  | "general_catering"
+  | "greeting"
+  | "thanks"
+  | "capabilities"
+  | "action_request"
+  | "out_of_scope";
+
 export interface AiRecommendationResponse {
+  intent?: AiIntent;
   answer: string;
   recommendations: AiRecommendation[];
   excludedPackages?: AiExcludedPackage[];
   requirements: AiRequirements;
   missingRequirements: string[];
+  actions?: AiActionLink[];
+  suggestedPrompts?: string[];
 }
 
 export interface AiAssistantContext {
