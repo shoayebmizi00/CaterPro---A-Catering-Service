@@ -74,21 +74,25 @@ export function SectionHeader({
   return (
     <div
       className={cn(
-        "mb-8 flex flex-col gap-5 sm:mb-10 sm:flex-row sm:items-end sm:justify-between",
+        "mb-9 flex flex-col gap-5 sm:mb-12 sm:flex-row sm:items-end sm:justify-between",
         className,
       )}
     >
       <div className="max-w-2xl">
         {eyebrow && (
-          <p className="text-brand-forest text-xs font-semibold tracking-[0.18em] uppercase">
+          <p className="text-brand-forest inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.2em] uppercase">
+            <span
+              aria-hidden="true"
+              className="bg-brand-terracotta size-1.5 rounded-full"
+            />
             {eyebrow}
           </p>
         )}
-        <Title className="font-display mt-3 text-3xl leading-tight tracking-tight sm:text-4xl">
+        <Title className="font-display mt-4 text-[2.05rem] leading-[1.08] tracking-[-0.01em] sm:text-[2.65rem]">
           {title}
         </Title>
         {description && (
-          <p className="text-muted-foreground mt-3 max-w-xl text-sm leading-6 sm:text-base">
+          <p className="text-muted-foreground mt-4 max-w-xl text-sm leading-7 sm:text-base">
             {description}
           </p>
         )}

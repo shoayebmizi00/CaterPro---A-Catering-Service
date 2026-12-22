@@ -16,19 +16,17 @@ export function ErrorState({
   return (
     <section
       className={cn(
-        "border-brand-burgundy/25 bg-brand-burgundy/5 rounded-card border p-5 sm:p-6",
+        "border-brand-burgundy/25 bg-brand-burgundy/[0.045] rounded-card border border-l-4 p-5 sm:p-6",
         className,
       )}
       role="alert"
     >
-      <div className="flex gap-3">
-        <CircleAlert
-          aria-hidden="true"
-          className="text-brand-burgundy mt-0.5 shrink-0"
-          size={19}
-        />
+      <div className="flex gap-3.5">
+        <span className="bg-brand-burgundy/10 text-brand-burgundy flex size-9 shrink-0 items-center justify-center rounded-full">
+          <CircleAlert aria-hidden="true" size={18} />
+        </span>
         <div>
-          <h3 className="font-medium">{title}</h3>
+          <h3 className="leading-6 font-semibold">{title}</h3>
           <p className="text-muted-foreground mt-1 text-sm leading-6">
             {description}
           </p>

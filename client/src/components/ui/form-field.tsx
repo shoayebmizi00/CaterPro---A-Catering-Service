@@ -45,8 +45,11 @@ export function FormField({
   });
 
   return (
-    <div className={cn("space-y-2", className)}>
-      <label className="text-sm font-medium" htmlFor={id}>
+    <div className={cn("space-y-2.5", className)}>
+      <label
+        className="text-foreground text-[13px] leading-5 font-medium"
+        htmlFor={id}
+      >
         {label}
       </label>
       {controls}
@@ -61,7 +64,7 @@ export function FormField({
       {error && (
         <p
           id={errorId}
-          className="text-destructive text-xs leading-5"
+          className="bg-destructive/8 text-destructive rounded-lg px-2.5 py-1.5 text-xs leading-5"
           role="alert"
         >
           {error}

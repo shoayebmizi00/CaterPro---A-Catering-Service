@@ -89,16 +89,28 @@ const colorTokens = [
     detail: "Primary",
   },
   {
-    name: "Soft leaf",
-    token: "--brand-forest-soft",
-    className: "bg-brand-forest-soft",
-    detail: "Surface",
+    name: "Soft sage",
+    token: "--brand-sage-soft",
+    className: "bg-brand-sage-soft",
+    detail: "Quiet surface",
   },
   {
-    name: "Muted gold",
+    name: "Muted sage",
+    token: "--brand-sage",
+    className: "bg-brand-sage",
+    detail: "Secondary accent",
+  },
+  {
+    name: "Warm gold",
     token: "--brand-gold",
     className: "bg-brand-gold",
-    detail: "Accent",
+    detail: "Restrained highlight",
+  },
+  {
+    name: "Terracotta",
+    token: "--brand-terracotta",
+    className: "bg-brand-terracotta",
+    detail: "Sparing accent",
   },
   {
     name: "Burgundy",
@@ -167,9 +179,9 @@ export function DesignSystemPreview() {
             <SectionHeader
               eyebrow="01 · Color"
               title="A palette with a sense of place."
-              description="Ivory keeps the canvas open, forest green grounds the experience, and gold and burgundy bring just enough character."
+              description="Warm ivory keeps the canvas open, deep forest grounds the experience, and sage, restrained gold, and terracotta bring just enough character."
             />
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {colorTokens.map((token) => (
                 <article
                   className="border-border bg-card rounded-card overflow-hidden border"
@@ -255,6 +267,12 @@ export function DesignSystemPreview() {
                     Secondary
                   </Button>
                   <Button
+                    variant="terracotta"
+                    onClick={() => toast("Terracotta button selected.")}
+                  >
+                    Accent action
+                  </Button>
+                  <Button
                     variant="ghost"
                     onClick={() => toast("Quiet button selected.")}
                   >
@@ -279,6 +297,11 @@ export function DesignSystemPreview() {
                   <Badge>Confirmed</Badge>
                   <Badge variant="secondary">In preparation</Badge>
                   <Badge variant="outline">Draft</Badge>
+                  <Badge variant="success">Paid</Badge>
+                  <Badge variant="warning">Pending</Badge>
+                  <Badge variant="info">Completed</Badge>
+                  <Badge variant="terracotta">Featured</Badge>
+                  <Badge variant="neutral">Archived</Badge>
                   <Badge variant="destructive">Needs attention</Badge>
                 </div>
               </section>

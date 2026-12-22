@@ -47,12 +47,12 @@ export function Reveal({
       ref={elementRef}
       className={className}
       data-motion-reveal=""
-      initial={{ opacity: 0, y: 18 }}
-      animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }}
+      initial={{ opacity: 0, y: 14 }}
+      animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
       transition={{
-        duration: shouldReduceMotion ? 0 : 0.55,
-        delay,
-        ease: [0.2, 0.75, 0.25, 1],
+        duration: shouldReduceMotion ? 0 : 0.5,
+        delay: shouldReduceMotion ? 0 : delay,
+        ease: [0.22, 1, 0.36, 1],
       }}
     >
       {children}
