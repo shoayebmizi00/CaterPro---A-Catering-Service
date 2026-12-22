@@ -137,7 +137,7 @@ export function RegisterForm({ callbackURL }: { callbackURL: string | null }) {
   }
 
   return (
-    <section className="signup-luxe border-border bg-card rounded-card shadow-soft w-full max-w-xl border p-6 sm:p-9">
+    <section className="border-border bg-card rounded-card shadow-soft w-full max-w-xl border p-6 sm:p-9">
       <p className="text-brand-gold text-xs font-semibold tracking-[0.18em] uppercase">
         CATERPRO · GATHER BEAUTIFULLY
       </p>

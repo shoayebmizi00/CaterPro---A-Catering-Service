@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *, .signup-luxe *));
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
@@ -135,8 +135,7 @@
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.dark,
-.signup-luxe {
+.dark {
   color-scheme: dark;
   --background: oklch(0.13 0.008 86);
   --foreground: oklch(0.95 0.012 86);
