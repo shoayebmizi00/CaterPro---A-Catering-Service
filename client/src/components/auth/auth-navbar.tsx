@@ -20,6 +20,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -130,7 +131,7 @@ export function AuthNavbar() {
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`Open account menu for ${session.user.name}`}
-          className="focus-visible:ring-ring hover:bg-muted/70 flex min-h-11 items-center gap-2 rounded-full px-1.5 py-1 transition-colors outline-none focus-visible:ring-3 sm:pl-3"
+          className="focus-visible:ring-ring hover:border-brand-gold/50 hover:bg-card data-popup-open:border-brand-gold/50 data-popup-open:bg-card flex min-h-11 items-center gap-2 rounded-full border border-transparent px-1.5 py-1 transition-colors outline-none focus-visible:ring-3 sm:pl-3.5"
         >
           <span className="hidden max-w-36 text-right sm:block">
             <span className="block truncate text-sm leading-4 font-medium">
@@ -148,7 +149,9 @@ export function AuthNavbar() {
                 referrerPolicy="no-referrer"
               />
             )}
-            <AvatarFallback>{initials(session.user.name)}</AvatarFallback>
+            <AvatarFallback className="bg-brand-forest-soft text-brand-forest text-xs font-semibold">
+              {initials(session.user.name)}
+            </AvatarFallback>
           </Avatar>
           <ChevronDown
             aria-hidden="true"
@@ -156,26 +159,58 @@ export function AuthNavbar() {
             size={15}
           />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-60">
+        <DropdownMenuContent align="end" className="w-72 min-w-72 p-2.5">
           <DropdownMenuGroup>
-            <DropdownMenuLabel>
-              <span className="block truncate">{session.user.name}</span>
-              <span className="text-muted-foreground block truncate text-xs font-normal">
-                {session.user.email}
+            <DropdownMenuLabel className="p-1">
+              <span className="bg-muted/60 border-border/70 flex items-center gap-3 rounded-xl border p-3">
+                <Avatar size="lg">
+                  {session.user.image && (
+                    <AvatarImage
+                      src={session.user.image}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                    />
+                  )}
+                  <AvatarFallback className="bg-brand-forest text-primary-foreground font-display text-base">
+                    {initials(session.user.name)}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="min-w-0">
+                  <span className="font-display text-foreground block truncate text-lg leading-tight">
+                    {session.user.name}
+                  </span>
+                  <span className="text-muted-foreground mt-0.5 block truncate text-xs font-normal">
+                    {session.user.email}
+                  </span>
+                </span>
               </span>
-              <span className="text-brand-gold mt-1 block text-xs font-medium">
+              <span className="bg-brand-forest-soft text-brand-forest mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-[0.04em]">
+                <span
+                  aria-hidden="true"
+                  className="bg-brand-terracotta size-1.5 rounded-full"
+                />
                 {roleLabel(session.user.role)}
               </span>
             </DropdownMenuLabel>
-            <DropdownMenuItem render={<Link href={dashboardHref ?? "/"} />}>
-              <LayoutDashboard aria-hidden="true" />
-              Dashboard
-            </DropdownMenuItem>
           </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            render={<Link href={dashboardHref ?? "/"} />}
+            className="py-2.5"
+          >
+            <LayoutDashboard aria-hidden="true" className="text-brand-forest" />
+            <span className="flex-1">Dashboard</span>
+            <ArrowUpRight
+              aria-hidden="true"
+              className="text-muted-foreground size-3.5!"
+            />
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem
             disabled={isSigningOut}
             onClick={() => void signOut()}
             variant="destructive"
+            className="py-2.5"
           >
             <LogOut aria-hidden="true" />
             {isSigningOut ? "Signing out…" : "Sign out"}
