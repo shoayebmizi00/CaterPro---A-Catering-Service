@@ -287,17 +287,41 @@ export function PackageDetail({ packageId }: { packageId: string }) {
               {packageItem.menuItems.map((menuItem, index) => (
                 <li
                   key={`${menuItem.name}-${index}`}
-                  className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div>
-                    <h2 className="font-medium">{menuItem.name}</h2>
-                    {menuItem.description && (
-                      <p className="text-muted-foreground mt-1 text-sm leading-6">
-                        {menuItem.description}
-                      </p>
+                  <div className="flex min-w-0 items-start gap-4">
+                    {menuItem.image && (
+                      <div className="bg-brand-forest-soft relative size-20 shrink-0 overflow-hidden rounded-xl sm:size-24">
+                        {isSupportedImageUrl(menuItem.image.url) ? (
+                          <Image
+                            src={menuItem.image.url}
+                            alt={`${menuItem.name} dish`}
+                            fill
+                            sizes="96px"
+                            className="object-cover"
+                            unoptimized={isLocalUploadUrl(menuItem.image.url)}
+                          />
+                        ) : (
+                          <div
+                            role="img"
+                            aria-label={`${menuItem.name} dish image unavailable`}
+                            className="text-brand-forest flex size-full items-center justify-center"
+                          >
+                            <Utensils aria-hidden="true" size={22} />
+                          </div>
+                        )}
+                      </div>
                     )}
+                    <div className="min-w-0">
+                      <h2 className="font-medium">{menuItem.name}</h2>
+                      {menuItem.description && (
+                        <p className="text-muted-foreground mt-1 text-sm leading-6">
+                          {menuItem.description}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-muted-foreground flex items-center gap-3 text-xs">
+                  <div className="text-muted-foreground flex shrink-0 items-center gap-3 text-xs">
                     {menuItem.category && <span>{menuItem.category}</span>}
                     {menuItem.isVegetarian && (
                       <span className="text-primary inline-flex items-center gap-1">

@@ -41,6 +41,11 @@ export interface PublicPackageDetail extends PublicPackage {
     category: string;
     isVegetarian: boolean;
     isIncluded: boolean;
+    image: {
+      url: string;
+      width?: number;
+      height?: number;
+    } | null;
   }>;
   manager: {
     name: string;
