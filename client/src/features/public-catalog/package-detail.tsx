@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CustomerBookingCta } from "@/features/bookings/customer-booking-cta";
 import { ApiRequestError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-import { isLocalUploadUrl } from "@/lib/image-url";
+import { getNextImageSrc } from "@/lib/image-url";
 import { fetchPublicPackage, formatPrice, isSupportedImageUrl } from "./api";
 
 function PackageDetailSkeleton() {
@@ -128,13 +128,12 @@ export function PackageDetail({ packageId }: { packageId: string }) {
               <div className="bg-brand-forest-soft relative aspect-[4/3] overflow-hidden rounded-[1.5rem]">
                 {isSupportedImageUrl(selectedImage?.url) ? (
                   <Image
-                    src={selectedImage.url}
+                    src={getNextImageSrc(selectedImage.url)}
                     alt={`${packageItem.name} catering`}
                     fill
                     priority
                     sizes="(max-width: 1024px) 100vw, 60vw"
                     className="object-cover"
-                    unoptimized={isLocalUploadUrl(selectedImage.url)}
                   />
                 ) : (
                   <div
@@ -167,12 +166,11 @@ export function PackageDetail({ packageId }: { packageId: string }) {
                     >
                       {isSupportedImageUrl(image.url) ? (
                         <Image
-                          src={image.url}
+                          src={getNextImageSrc(image.url)}
                           alt=""
                           fill
                           sizes="96px"
                           className="object-cover"
-                          unoptimized={isLocalUploadUrl(image.url)}
                         />
                       ) : (
                         <span className="bg-brand-forest-soft text-brand-forest flex size-full items-center justify-center">
@@ -294,12 +292,11 @@ export function PackageDetail({ packageId }: { packageId: string }) {
                       <div className="bg-brand-forest-soft relative size-20 shrink-0 overflow-hidden rounded-xl sm:size-24">
                         {isSupportedImageUrl(menuItem.image.url) ? (
                           <Image
-                            src={menuItem.image.url}
+                            src={getNextImageSrc(menuItem.image.url)}
                             alt={`${menuItem.name} dish`}
                             fill
                             sizes="96px"
                             className="object-cover"
-                            unoptimized={isLocalUploadUrl(menuItem.image.url)}
                           />
                         ) : (
                           <div

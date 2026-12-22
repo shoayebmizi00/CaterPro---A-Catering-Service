@@ -23,6 +23,11 @@ export function isLocalUploadUrl(url: unknown): url is string {
   }
 }
 
+export function getNextImageSrc(url: string): string {
+  if (!isLocalUploadUrl(url)) return url;
+  return new URL(url).pathname;
+}
+
 export function isSupportedImageUrl(url: unknown): url is string {
   if (typeof url !== "string") return false;
   try {

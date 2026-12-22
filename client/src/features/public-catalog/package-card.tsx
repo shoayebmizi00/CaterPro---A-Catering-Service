@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowUpRight, Utensils } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { isLocalUploadUrl } from "@/lib/image-url";
+import { getNextImageSrc } from "@/lib/image-url";
 import { formatPrice, isSupportedImageUrl } from "./api";
 import type { PublicPackage } from "./types";
 
@@ -23,12 +23,11 @@ export function PackageCard({
         <div className="bg-brand-forest-soft relative aspect-[4/3] overflow-hidden rounded-[1.4rem]">
           {isSupportedImageUrl(image) ? (
             <Image
-              src={image}
+              src={getNextImageSrc(image)}
               alt={`${packageItem.name} catering`}
               fill
               sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 30vw"
               className="object-cover transition-transform duration-500 group-hover:scale-[1.035]"
-              unoptimized={isLocalUploadUrl(image)}
             />
           ) : (
             <div

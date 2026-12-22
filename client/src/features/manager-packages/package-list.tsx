@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SectionHeader } from "@/components/layout/containers";
 import { toast } from "sonner";
-import { isLocalUploadUrl } from "@/lib/image-url";
+import { getNextImageSrc } from "@/lib/image-url";
 import { cn } from "@/lib/utils";
 import {
   archiveManagerPackage,
@@ -170,12 +170,11 @@ export function PackageList() {
               <div className="bg-muted relative aspect-[4/3] overflow-hidden rounded-xl sm:aspect-square">
                 {packageItem.images[0]?.url && (
                   <Image
-                    src={packageItem.images[0].url}
+                    src={getNextImageSrc(packageItem.images[0].url)}
                     alt={`${packageItem.name} package`}
                     fill
                     sizes="(max-width: 640px) 90vw, 144px"
                     className="object-cover"
-                    unoptimized={isLocalUploadUrl(packageItem.images[0].url)}
                   />
                 )}
               </div>

@@ -111,13 +111,10 @@ describe("manager package form", () => {
       expect(mocks.uploadManagerPackageImage).toHaveBeenCalledWith(file);
       expect(
         screen.getByRole("img", { name: "Package image 1" }),
-      ).toHaveAttribute(
-        "data-src",
-        "http://localhost:5000/uploads/packages/test.png",
-      );
+      ).toHaveAttribute("data-src", "/uploads/packages/test.png");
       expect(
         screen.getByRole("img", { name: "Package image 1" }),
-      ).toHaveAttribute("data-unoptimized", "true");
+      ).toHaveAttribute("data-unoptimized", "false");
     });
   });
 

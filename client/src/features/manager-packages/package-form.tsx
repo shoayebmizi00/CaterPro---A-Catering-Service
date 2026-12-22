@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchPublicCategories } from "@/features/public-catalog/api";
-import { isLocalUploadUrl } from "@/lib/image-url";
+import { getNextImageSrc } from "@/lib/image-url";
 import {
   createManagerPackage,
   cleanupManagerPackageImages,
@@ -498,12 +498,11 @@ export function PackageForm({
                 >
                   {imageUrls[image.publicId] && (
                     <Image
-                      src={imageUrls[image.publicId]}
+                      src={getNextImageSrc(imageUrls[image.publicId])}
                       alt={`Package image ${index + 1}`}
                       fill
                       sizes="(max-width: 640px) 45vw, 240px"
                       className="object-cover"
-                      unoptimized={isLocalUploadUrl(imageUrls[image.publicId])}
                     />
                   )}
                   <button
@@ -629,14 +628,11 @@ export function PackageForm({
                       </label>
                       {imagePublicId && imageUrls[imagePublicId] && (
                         <Image
-                          src={imageUrls[imagePublicId]}
+                          src={getNextImageSrc(imageUrls[imagePublicId])}
                           alt={`Menu item ${index + 1}`}
                           width={48}
                           height={48}
                           className="size-12 rounded-lg object-cover"
-                          unoptimized={isLocalUploadUrl(
-                            imageUrls[imagePublicId],
-                          )}
                         />
                       )}
                       {imagePublicId && (

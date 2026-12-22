@@ -12,7 +12,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { isLocalUploadUrl } from "@/lib/image-url";
+import { getNextImageSrc } from "@/lib/image-url";
 import { cn } from "@/lib/utils";
 import {
   fetchHomePackageHighlights,
@@ -125,12 +125,11 @@ function CategoryTiles() {
                   {hasImage ? (
                     <>
                       <Image
-                        src={imageUrl}
+                        src={getNextImageSrc(imageUrl)}
                         alt=""
                         fill
                         sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 50vw"
                         className="-z-20 object-cover transition-transform duration-700 group-hover:scale-[1.04]"
-                        unoptimized={isLocalUploadUrl(imageUrl)}
                       />
                       <div
                         aria-hidden="true"

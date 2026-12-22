@@ -111,8 +111,11 @@ describe("public package detail menu", () => {
 
     expect(await screen.findByText("Phyllo Bites")).toBeInTheDocument();
     const dishImage = screen.getByRole("img", { name: "Phyllo Bites dish" });
-    expect(dishImage).toHaveAttribute("data-src", MENU_IMAGE);
-    expect(dishImage).toHaveAttribute("data-unoptimized", "true");
+    expect(dishImage).toHaveAttribute(
+      "data-src",
+      "/uploads/packages/65f000000000000000000001/dish.jpg",
+    );
+    expect(dishImage).toHaveAttribute("data-unoptimized", "false");
   });
 
   it("keeps menu items without images readable", async () => {
