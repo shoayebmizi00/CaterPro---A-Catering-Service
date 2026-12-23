@@ -3,6 +3,7 @@ import { v2 as cloudinary } from "cloudinary";
 import { env } from "../config/env.js";
 import { logger } from "../config/logger.js";
 import { AppError } from "../utils/app-error.js";
+import { parseCloudinaryUrl } from "../utils/cloudinary-url.js";
 import {
   deleteLocalImage,
   isLocalImagePublicId,
@@ -14,18 +15,34 @@ const IMGBB_IMAGE_HOSTS = new Set(["i.ibb.co", "i.ibb.co.com"]);
 const CLOUDINARY_IMAGE_HOST = "res.cloudinary.com";
 const DEFAULT_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
 
-const isCloudinaryConfigured = Boolean(
+const explicitCloudinaryConfig =
   env.CLOUDINARY_CLOUD_NAME &&
-    env.CLOUDINARY_API_KEY &&
-    env.CLOUDINARY_API_SECRET,
-);
+  env.CLOUDINARY_API_KEY &&
+  env.CLOUDINARY_API_SECRET
+    ? {
+        cloud_name: env.CLOUDINARY_CLOUD_NAME,
+        api_key: env.CLOUDINARY_API_KEY,
+        api_secret: env.CLOUDINARY_API_SECRET,
+      }
+    : null;
+const cloudinaryUrlConfig = explicitCloudinaryConfig
+  ? null
+  : parseCloudinaryUrl(env.CLOUDINARY_URL);
+const cloudinaryConfig =
+  explicitCloudinaryConfig ??
+  (cloudinaryUrlConfig
+    ? {
+        cloud_name: cloudinaryUrlConfig.cloudName,
+        api_key: cloudinaryUrlConfig.apiKey,
+        api_secret: cloudinaryUrlConfig.apiSecret,
+      }
+    : null);
+const isCloudinaryConfigured = Boolean(cloudinaryConfig);
 const isImgBbConfigured = Boolean(env.IMGBB_API_KEY);
 
-if (isCloudinaryConfigured) {
+if (cloudinaryConfig) {
   cloudinary.config({
-    cloud_name: env.CLOUDINARY_CLOUD_NAME,
-    api_key: env.CLOUDINARY_API_KEY,
-    api_secret: env.CLOUDINARY_API_SECRET,
+    ...cloudinaryConfig,
     secure: true,
   });
 }

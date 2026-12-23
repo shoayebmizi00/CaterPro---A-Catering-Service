@@ -138,13 +138,13 @@ Root `.env` (server-only):
   never commit it), `BETTER_AUTH_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`,
   `JWT_JWKS_URL`, `CLIENT_ORIGINS`.
 - Optional integrations: `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`,
-  `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`, `CLOUDINARY_CLOUD_NAME` /
-  `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET`,
-  `CLOUDINARY_UPLOAD_MAX_BYTES`, `IMGBB_API_KEY`, `IMGBB_TIMEOUT_MS`,
-  `IMGBB_UPLOAD_MAX_BYTES`, `GEMINI_API_KEY`, `GEMINI_MODEL`,
-  `GEMINI_TIMEOUT_MS`, `GEMINI_MAX_REQUESTS_PER_WINDOW`,
+  `CLOUDINARY_URL` (or `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` /
+  `CLOUDINARY_API_SECRET`), `CLOUDINARY_UPLOAD_MAX_BYTES`, `IMGBB_API_KEY`,
+  `IMGBB_TIMEOUT_MS`, `IMGBB_UPLOAD_MAX_BYTES`, `GEMINI_API_KEY`,
+  `GEMINI_MODEL`, `GEMINI_TIMEOUT_MS`, `GEMINI_MAX_REQUESTS_PER_WINDOW`,
   `GEMINI_MAX_REQUESTS_PER_DAY`.
-- Uploads use **Cloudinary** whenever all three Cloudinary credentials are set.
+- Uploads use **Cloudinary** whenever `CLOUDINARY_URL` is set or all three
+  explicit Cloudinary credentials are set (explicit values take precedence).
   If Cloudinary is not configured, `IMGBB_API_KEY` from
   <https://api.imgbb.com/> can be used as a fallback. In development, uploads
   use local disk storage when neither provider is configured; production

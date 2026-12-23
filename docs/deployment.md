@@ -38,15 +38,18 @@ build locally before pushing.
    The frontend proxies `/api/auth/*` to the Express API, so the callback origin
    is the frontend origin, not the Render hostname.
 3. **Image storage:** In Cloudinary's console, create or select the project and
-   copy the cloud name, API key, and API secret. Add all three to Render as
-   `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`.
-   Store them as server-only secrets. Cloudinary is selected automatically
-   whenever all three are present. An ImgBB key is optional and used only if
-   Cloudinary is not fully configured.
+   copy its environment variable / API credentials. Add **either** the standard
+   single `CLOUDINARY_URL` (`cloudinary://<api_key>:<api_secret>@<cloud_name>`)
+   **or** all three explicit values `CLOUDINARY_CLOUD_NAME`,
+   `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` to Render as server-only
+   secrets. When both forms are present, the explicit triple takes precedence.
+   Cloudinary is selected automatically whenever either form is valid.
    - The Cloudinary cloud must allow uploads from the API (unsigned uploads are
      not used; the server signs/uploads with the API secret).
    - `res.cloudinary.com` is already allowed in the frontend's
      `next.config.ts` image remote patterns.
+   - Never add Cloudinary credentials to Vercel's frontend environment; only
+     the Render backend needs them.
 4. **Payments/SSLCommerz:** Configure `SSLCOMMERZ_STORE_ID`,
    `SSLCOMMERZ_STORE_PASSWORD`, `SSLCOMMERZ_IS_LIVE=false`, and the public HTTPS
    `API_PUBLIC_URL` as required by the production environment validator. Verify
@@ -72,7 +75,8 @@ build locally before pushing.
    - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
    - `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`
    - `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`
-   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+   - `CLOUDINARY_URL` or the explicit triple `CLOUDINARY_CLOUD_NAME`,
+     `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
    - Optional: `GEMINI_API_KEY`, provider timeout/limit overrides.
 4. Use Render's provided `PORT`; do not hard-code a conflicting value.
 5. Deploy `main` and wait for the health check to pass.
@@ -148,11 +152,15 @@ This message maps to `503 IMAGE_STORAGE_UNAVAILABLE` and occurs when the server
 running in production has no active image storage provider.
 
 1. Open Render's environment settings for the backend service.
-2. Add all three Cloudinary values:
-   `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
-   They must all be present; partial configuration stops the server at startup.
+2. Add either:
+   - `CLOUDINARY_URL` with value
+     `cloudinary://<api_key>:<api_secret>@<cloud_name>`, **or**
+   - all three values: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
+     `CLOUDINARY_API_SECRET`.
+   The explicit triple must be complete to be valid; partial values stop the
+   server at startup. Do not add these to the Vercel frontend project.
 3. Ensure the deployed code includes Cloudinary support (the code in `main`
-   selects Cloudinary when those three keys are present).
+   selects Cloudinary when either credential form is present).
 4. Save and redeploy the Render service so the new environment variables are
    loaded. Render environment changes do not affect an already-running instance
    until it restarts.
@@ -165,8 +173,9 @@ If the provider still reports `not_configured` after redeploy, check for
 whitespace/blank values, confirm the variables are on the correct Render
 service, and confirm the deployment commit contains
 `server/src/services/image-storage.js` with Cloudinary support. If it reports
-`imgbb`, remove the leftover ImgBB-only configuration or confirm all three
-Cloudinary keys are actually present—Cloudinary takes precedence over ImgBB.
+`imgbb`, remove the leftover ImgBB-only configuration or confirm the
+Cloudinary credential is actually present—Cloudinary takes precedence over
+ImgBB.
 
 For ImgBB fallback, set `IMGBB_API_KEY` from <https://api.imgbb.com/> on Render
 and redeploy; the provider then reports `imgbb`. ImgBB is not required when

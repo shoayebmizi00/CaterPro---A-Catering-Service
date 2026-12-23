@@ -100,10 +100,46 @@ describe("image storage provider selection", () => {
     delete mocks.env.CLOUDINARY_CLOUD_NAME;
     delete mocks.env.CLOUDINARY_API_KEY;
     delete mocks.env.CLOUDINARY_API_SECRET;
+    delete mocks.env.CLOUDINARY_URL;
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("uses CLOUDINARY_URL when explicit credentials are not set", async () => {
+    mocks.env.CLOUDINARY_URL =
+      "cloudinary://url-key:url-secret@url-cloud-name";
+    mockCloudinaryUploadSuccess();
+    const storage = await loadStorage();
+
+    expect(storage.getConfiguredImageStorageProvider()).toBe("cloudinary");
+    expect(mocks.cloudinaryConfig).toHaveBeenCalledWith({
+      cloud_name: "url-cloud-name",
+      api_key: "url-key",
+      api_secret: "url-secret",
+      secure: true,
+    });
+    expect(storage.getImageStorageHealth()).toEqual({
+      status: "configured",
+      provider: "cloudinary",
+    });
+  });
+
+  it("prefers explicit credentials over CLOUDINARY_URL", async () => {
+    setCloudinaryCredentials();
+    mocks.env.CLOUDINARY_URL =
+      "cloudinary://url-key:url-secret@url-cloud-name";
+    mockCloudinaryUploadSuccess();
+    const storage = await loadStorage();
+
+    expect(storage.getConfiguredImageStorageProvider()).toBe("cloudinary");
+    expect(mocks.cloudinaryConfig).toHaveBeenCalledWith({
+      cloud_name: "caterpro-cloud",
+      api_key: "test-cloudinary-key",
+      api_secret: "test-cloudinary-secret",
+      secure: true,
+    });
   });
 
   it("prefers Cloudinary when its credentials are configured", async () => {
@@ -309,6 +345,7 @@ describe("ImgBB image storage fallback", () => {
     delete mocks.env.CLOUDINARY_CLOUD_NAME;
     delete mocks.env.CLOUDINARY_API_KEY;
     delete mocks.env.CLOUDINARY_API_SECRET;
+    delete mocks.env.CLOUDINARY_URL;
   });
 
   afterEach(() => {

@@ -175,13 +175,16 @@ Both providers are required in production. For local development, set each
 provider's ID and secret together; an unconfigured provider returns an
 authentication error instead of being silently enabled.
 
-Cloudinary is preferred for image storage. When
-`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` are
-all configured, production uploads use Cloudinary and deleting an unused asset
-removes it through the Cloudinary API. Setting a partial Cloudinary set stops
-the server at startup:
+Cloudinary is preferred for image storage. Configure either the standard
+`CLOUDINARY_URL` (`cloudinary://<api_key>:<api_secret>@<cloud_name>`) or all
+three explicit values (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
+`CLOUDINARY_API_SECRET`); when both are present, the explicit triple takes
+precedence. Production uploads then use Cloudinary and deleting an unused asset
+removes it through the Cloudinary API. Setting a partial explicit set stops the
+server at startup:
 
-- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+- `CLOUDINARY_URL`, or `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and
+  `CLOUDINARY_API_SECRET`
 - `CLOUDINARY_UPLOAD_MAX_BYTES` (optional; default 5 MiB, maximum 10 MiB)
 
 If Cloudinary is not configured, ImgBB can be used as a fallback with

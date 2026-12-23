@@ -250,8 +250,9 @@ are immutable and untouched.
 
 Image uploads use route-local Multer memory storage with a configured byte
 limit, JPEG/PNG/WebP MIME and file-signature checks, then a server-side upload
-to the configured provider. Cloudinary is used whenever its three credentials
-are configured; otherwise ImgBB is used when `IMGBB_API_KEY` is present.
+to the configured provider. Cloudinary is used whenever `CLOUDINARY_URL` or
+all three explicit credentials are configured (the explicit triple takes
+precedence); otherwise ImgBB is used when `IMGBB_API_KEY` is present.
 Successful assets are registered in `packageAssets` with their owner, public
 ID, URL, and dimensions. Package bodies reference those registered IDs rather
 than submitting arbitrary URLs. Image cleanup checks that no package, menu, or
@@ -344,9 +345,11 @@ may return an archived package to Draft or Published after validation.
 
 - Server-proxied buffered upload only after authentication and validation.
 - image type and size validation.
-- Server-only Cloudinary credentials (`CLOUDINARY_CLOUD_NAME`,
-  `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`) are selected automatically
-  when all three are present.
+- Server-only Cloudinary configuration via standard `CLOUDINARY_URL`
+  (`cloudinary://<key>:<secret>@<cloud>`) or explicit
+  `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and
+  `CLOUDINARY_API_SECRET` values is selected automatically when valid; explicit
+  values take precedence over the URL when both are present.
 - ImgBB `IMGBB_API_KEY` is used only when Cloudinary is not configured.
 - Public IDs are namespaced by provider (`caterpro/...` for Cloudinary,
   `imgbb/...` for ImgBB) and ownership handling; Cloudinary supports
@@ -365,7 +368,8 @@ Central environment configuration validates:
 - frontend URL.
 - SSLCommerz credentials and callback URLs.
 - Gemini key and model.
-- Cloudinary credentials and upload limit, or ImgBB fallback key and limits.
+- Cloudinary URL or explicit credential triple and upload limit, or ImgBB
+  fallback key and limits.
 - rate limits.
 - log level.
 - environment name.

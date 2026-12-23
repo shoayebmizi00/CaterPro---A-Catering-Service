@@ -57,7 +57,8 @@ to the Next.js origin and Next.js rewrites `/api/auth/*` to Express.
 ### Image storage
 
 The server supports two server-side upload providers. **Cloudinary is selected
-whenever all three Cloudinary credentials are configured.** ImgBB is used only
+whenever `CLOUDINARY_URL` or all three explicit Cloudinary credentials are
+configured.** ImgBB is used only
 when Cloudinary is not configured and `IMGBB_API_KEY` is present. In
 development, local disk storage under `server/uploads/` is used when neither
 provider is configured. Production has no local-disk fallback: upload endpoints
@@ -66,9 +67,10 @@ until a provider is configured.
 
 | Variable | Required | Default | Notes |
 | --- | --- | --- | --- |
-| `CLOUDINARY_CLOUD_NAME` | For Cloudinary | — | Cloud name from the Cloudinary console. |
-| `CLOUDINARY_API_KEY` | For Cloudinary | — | Cloudinary API key. Server-only. |
-| `CLOUDINARY_API_SECRET` | For Cloudinary | — | Cloudinary API secret. Server-only. |
+| `CLOUDINARY_URL` | For Cloudinary | — | Single-variable Cloudinary format: `cloudinary://<api_key>:<api_secret>@<cloud_name>`. Server-only. |
+| `CLOUDINARY_CLOUD_NAME` | For explicit Cloudinary config | — | Cloud name from the Cloudinary console. |
+| `CLOUDINARY_API_KEY` | For explicit Cloudinary config | — | Cloudinary API key. Server-only. |
+| `CLOUDINARY_API_SECRET` | For explicit Cloudinary config | — | Cloudinary API secret. Server-only. |
 | `CLOUDINARY_UPLOAD_MAX_BYTES` | No | `5242880` | Cloudinary upload limit, 1024 bytes–10 MiB. |
 | `IMGBB_API_KEY` | For ImgBB fallback | — | Free key from <https://api.imgbb.com/>. Used only when Cloudinary is unconfigured. Server-only. |
 | `IMGBB_TIMEOUT_MS` | No | `15000` | ImgBB request timeout, 1000–60000 ms. |
@@ -76,9 +78,16 @@ until a provider is configured.
 
 Validation and behavior:
 
-- Setting one or two Cloudinary values without the other required Cloudinary
-  values stops startup with an error. Configure all three together, or remove
-  all three.
+- Configure Cloudinary with either the single `CLOUDINARY_URL`
+  (`cloudinary://<api_key>:<api_secret>@<cloud_name>`) or all three explicit
+  variables. When both forms are supplied, the explicit triple takes
+  precedence.
+- Setting one or two explicit Cloudinary values without the other required
+  values stops startup with an error, even if `CLOUDINARY_URL` is present.
+  Configure all three explicit values together, use `CLOUDINARY_URL` alone, or
+  remove the partial values.
+- A malformed `CLOUDINARY_URL` stops startup with a configuration error that
+  does not print the credential value.
 - Blank provider variables are treated as unset.
 - Cloudinary assets use public IDs under `caterpro/`; ImgBB assets use `imgbb/`.
   Deleting an unused Cloudinary asset calls the Cloudinary destroy API. ImgBB
@@ -165,9 +174,11 @@ GITHUB_CLIENT_SECRET=<github client secret>
 SSLCOMMERZ_STORE_ID=<sandbox or live store id>
 SSLCOMMERZ_STORE_PASSWORD=<store password>
 SSLCOMMERZ_IS_LIVE=false
-CLOUDINARY_CLOUD_NAME=<cloud name>
-CLOUDINARY_API_KEY=<api key>
-CLOUDINARY_API_SECRET=<api secret>
+CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name>
+# Or, instead of CLOUDINARY_URL:
+# CLOUDINARY_CLOUD_NAME=<cloud name>
+# CLOUDINARY_API_KEY=<api key>
+# CLOUDINARY_API_SECRET=<api secret>
 # Optional fallback only when Cloudinary is removed:
 # IMGBB_API_KEY=<imgbb key>
 ```

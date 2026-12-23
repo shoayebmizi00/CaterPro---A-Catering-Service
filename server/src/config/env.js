@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { z } from "zod";
+import { parseCloudinaryUrl } from "../utils/cloudinary-url.js";
 
 const rootEnvPath = fileURLToPath(new URL("../../../.env", import.meta.url));
 dotenv.config({ path: rootEnvPath });
@@ -23,6 +24,18 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   GITHUB_CLIENT_ID: z.string().min(1).optional(),
   GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+  CLOUDINARY_URL: z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim() === "" ? undefined : value,
+    z
+      .string()
+      .trim()
+      .refine(
+        (value) => Boolean(parseCloudinaryUrl(value)),
+        "CLOUDINARY_URL must use cloudinary://<api-key>:<api-secret>@<cloud-name>.",
+      )
+      .optional(),
+  ),
   CLOUDINARY_CLOUD_NAME: z.preprocess(
     (value) =>
       typeof value === "string" && value.trim() === "" ? undefined : value,

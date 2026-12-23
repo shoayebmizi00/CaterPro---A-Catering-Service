@@ -191,7 +191,7 @@ Run this only in an isolated staging service or when ImgBB is deliberately the
 production provider. Do not remove Cloudinary settings from production merely
 to exercise the fallback.
 
-1. Temporarily unset all three Cloudinary values on the staging service.
+1. Temporarily remove `CLOUDINARY_URL` and all three explicit Cloudinary values on the staging service.
 2. Set `IMGBB_API_KEY`.
 3. Redeploy and confirm health reports
    `imageStorage.provider = "imgbb"`.
