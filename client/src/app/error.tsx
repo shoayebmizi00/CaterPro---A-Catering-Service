@@ -1,8 +1,10 @@
 "use client";
 
 import { AlertTriangle } from "lucide-react";
+import Link from "next/link";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { Button } from "@/components/ui/button";
 import { PageContainer } from "@/components/layout/containers";
 
@@ -22,6 +24,10 @@ export default function AppError({
   return (
     <main id="main-content" className="flex flex-1 items-center py-20">
       <PageContainer className="max-w-reading">
+        <Link href="/" className="mb-7 inline-flex items-center gap-2.5">
+          <BrandLogo alt="" sizes="40px" className="size-10" />
+          <span className="font-display text-2xl tracking-tight">CaterPro</span>
+        </Link>
         <div className="bg-brand-burgundy/8 text-brand-burgundy flex size-12 items-center justify-center rounded-full">
           <AlertTriangle aria-hidden="true" size={20} />
         </div>

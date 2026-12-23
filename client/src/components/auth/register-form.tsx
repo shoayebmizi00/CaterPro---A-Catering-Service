@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { authClient } from "@/lib/auth-client";
 import { getAuthErrorMessage } from "@/lib/auth-error";
 import { getSafeCallbackPath, resolvePostAuthPath } from "@/lib/auth-redirect";
@@ -138,9 +139,12 @@ export function RegisterForm({ callbackURL }: { callbackURL: string | null }) {
 
   return (
     <section className="border-border bg-card rounded-card shadow-soft w-full max-w-xl border p-6 sm:p-9">
-      <p className="text-brand-gold text-xs font-semibold tracking-[0.18em] uppercase">
-        CATERPRO · GATHER BEAUTIFULLY
-      </p>
+      <div className="flex items-center gap-3">
+        <BrandLogo priority alt="" sizes="44px" className="size-11" />
+        <p className="text-brand-gold text-xs font-semibold tracking-[0.18em] uppercase">
+          CATERPRO · GATHER BEAUTIFULLY
+        </p>
+      </div>
       <h1 className="font-display mt-3 text-4xl tracking-tight">
         Create your account
       </h1>

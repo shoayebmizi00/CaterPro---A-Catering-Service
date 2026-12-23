@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ApiRequestError, apiRequest } from "@/lib/api-client";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { DashboardContainer } from "@/components/layout/containers";
 import { AccessDenied } from "@/components/auth/access-denied";
 import { authClient } from "@/lib/auth-client";
@@ -89,7 +90,8 @@ export function DashboardLayoutClient({ children }: { children: ReactNode }) {
 
   if (isPending || !sessionUserId || !currentResult) {
     return (
-      <DashboardContainer className="text-muted-foreground flex flex-1 items-center justify-center">
+      <DashboardContainer className="text-muted-foreground flex flex-1 flex-col items-center justify-center gap-3">
+        <BrandLogo alt="" sizes="44px" className="size-11" />
         <p role="status">Verifying your session…</p>
       </DashboardContainer>
     );
@@ -99,7 +101,8 @@ export function DashboardLayoutClient({ children }: { children: ReactNode }) {
     return (
       <DashboardContainer className="flex flex-1 items-center justify-center">
         <section className="border-border w-full max-w-lg rounded-xl border p-6">
-          <h1 className="text-xl font-semibold">Dashboard unavailable</h1>
+          <BrandLogo alt="" sizes="40px" className="size-10" />
+          <h1 className="mt-4 text-xl font-semibold">Dashboard unavailable</h1>
           <p className="text-muted-foreground mt-2 text-sm" role="alert">
             {currentResult.errorMessage}
           </p>

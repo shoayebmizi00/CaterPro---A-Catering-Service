@@ -15,6 +15,7 @@ import {
   Store,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import {
   Sheet,
   SheetContent,
@@ -147,6 +148,12 @@ export function ManagerDashboardShell({
     <div className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-5 sm:px-7 lg:px-8 lg:py-8">
       <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-9">
         <aside className="border-border bg-card hidden min-h-[calc(100vh-8rem)] flex-col rounded-2xl border p-4 lg:flex">
+          <Link href="/" className="mb-3 flex items-center gap-2.5 px-2 py-1.5">
+            <BrandLogo alt="" sizes="40px" className="size-10" />
+            <span className="font-display text-2xl tracking-tight">
+              CaterPro
+            </span>
+          </Link>
           <DashboardSidebarAccount user={user} roleLabel="Catering Manager" />
           <div className="px-3 py-3">
             <p className="font-display text-xl">Business workspace</p>
@@ -188,7 +195,10 @@ export function ManagerDashboardShell({
                 </SheetTrigger>
                 <SheetContent side="left" className="gap-5">
                   <SheetHeader>
-                    <SheetTitle>CaterPro business</SheetTitle>
+                    <SheetTitle className="flex items-center gap-3">
+                      <BrandLogo alt="" sizes="36px" className="size-9" />
+                      CaterPro business
+                    </SheetTitle>
                     <SheetDescription>Your manager dashboard</SheetDescription>
                   </SheetHeader>
                   <DashboardSidebarAccount
@@ -204,6 +214,7 @@ export function ManagerDashboardShell({
                   <DashboardSidebarSignOut />
                 </SheetContent>
               </Sheet>
+              <BrandLogo alt="" sizes="36px" className="size-9 lg:hidden" />
               <div className="min-w-0">
                 <p className="text-muted-foreground hidden text-xs sm:block">
                   Catering manager

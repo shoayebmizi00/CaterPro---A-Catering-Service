@@ -9,7 +9,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Sprout,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -31,6 +30,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { cn } from "@/lib/utils";
 import { authClient } from "@/lib/auth-client";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
@@ -227,9 +227,12 @@ export function AuthNavbar() {
         className="max-w-content mx-auto flex min-h-18 w-full items-center justify-between gap-5 px-5 sm:px-8"
       >
         <Link href="/" className="group flex items-center gap-3">
-          <span className="bg-brand-forest text-primary-foreground ring-brand-gold/40 ring-offset-background flex size-10 items-center justify-center rounded-full ring-1 ring-offset-2 transition-transform duration-300 group-hover:rotate-[-7deg]">
-            <Sprout aria-hidden="true" size={20} />
-          </span>
+          <BrandLogo
+            priority
+            alt=""
+            sizes="44px"
+            className="ring-brand-gold/50 ring-offset-background size-11 ring-1 ring-offset-2 transition-transform duration-300 group-hover:-rotate-6"
+          />
           <span>
             <span className="font-display block text-xl leading-none tracking-tight">
               CaterPro
@@ -292,9 +295,7 @@ export function AuthNavbar() {
             <SheetContent side="right">
               <SheetHeader>
                 <div className="flex items-center gap-3">
-                  <span className="bg-brand-forest text-primary-foreground flex size-10 items-center justify-center rounded-full">
-                    <Sprout aria-hidden="true" size={19} />
-                  </span>
+                  <BrandLogo alt="" sizes="40px" className="size-10" />
                   <SheetTitle className="font-display text-2xl">
                     Explore CaterPro
                   </SheetTitle>

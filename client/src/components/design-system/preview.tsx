@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { SectionHeader } from "@/components/layout/containers";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { Reveal } from "@/components/motion/reveal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -161,13 +162,11 @@ export function DesignSystemPreview() {
               {isDark ? "Light preview" : "Dark preview"}
             </Button>
             <div className="border-primary-foreground/20 hidden size-36 items-center justify-center rounded-full border lg:flex">
-              <div className="border-brand-gold/70 flex size-24 items-center justify-center rounded-full border">
-                <Leaf
-                  aria-hidden="true"
-                  className="text-brand-gold"
-                  size={35}
-                />
-              </div>
+              <BrandLogo
+                alt=""
+                sizes="96px"
+                className="ring-brand-gold/70 ring-offset-brand-forest size-24 ring-2 ring-offset-4"
+              />
             </div>
           </Reveal>
         </div>

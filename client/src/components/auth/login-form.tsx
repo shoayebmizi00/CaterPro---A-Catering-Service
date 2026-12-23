@@ -10,6 +10,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { authClient } from "@/lib/auth-client";
 import { getAuthErrorMessage } from "@/lib/auth-error";
 import { getSafeCallbackPath, resolvePostAuthPath } from "@/lib/auth-redirect";
@@ -84,9 +85,12 @@ export function LoginForm() {
 
   return (
     <section className="border-border bg-card rounded-card shadow-soft w-full max-w-md border p-6 sm:p-9">
-      <p className="text-brand-forest text-xs font-semibold tracking-[0.18em] uppercase">
-        Welcome back
-      </p>
+      <div className="flex items-center gap-3">
+        <BrandLogo priority alt="" sizes="44px" className="size-11" />
+        <p className="text-brand-forest text-xs font-semibold tracking-[0.18em] uppercase">
+          Welcome back
+        </p>
+      </div>
       <h1 className="font-display mt-3 text-4xl tracking-tight">Sign in</h1>
       <p className="text-muted-foreground mt-2 text-sm">
         Access your CaterPro account to manage your events.

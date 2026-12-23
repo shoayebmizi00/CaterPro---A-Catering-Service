@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 
 const colors = {
@@ -36,17 +37,38 @@ export default function GlobalError() {
             padding: "5rem 1.5rem",
           }}
         >
-          <p
+          <div
             style={{
-              margin: 0,
-              fontSize: "0.875rem",
-              fontWeight: 600,
-              letterSpacing: "0.16em",
-              textTransform: "uppercase",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.75rem",
             }}
           >
-            CaterPro
-          </p>
+            <Image
+              src="/caterpro-logo.jpg"
+              alt=""
+              width={731}
+              height={419}
+              priority
+              style={{
+                width: "2.75rem",
+                height: "2.75rem",
+                objectFit: "cover",
+                borderRadius: "9999px",
+              }}
+            />
+            <p
+              style={{
+                margin: 0,
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                letterSpacing: "0.16em",
+                textTransform: "uppercase",
+              }}
+            >
+              CaterPro
+            </p>
+          </div>
           <h1
             style={{
               margin: "1rem 0 0",

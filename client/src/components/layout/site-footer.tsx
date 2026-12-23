@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowUpRight, Mail, MapPin, Phone, Sprout } from "lucide-react";
+import { ArrowUpRight, Mail, MapPin, Phone } from "lucide-react";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { PageContainer } from "./containers";
 import { NewsletterSignup } from "@/features/contact/newsletter-signup";
 import { publicContact, publicSocialLinks } from "@/lib/site-config";
@@ -79,9 +80,11 @@ export function SiteFooter() {
       <PageContainer className="grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-[1.2fr_0.65fr_0.95fr_1.05fr] lg:items-start lg:gap-12">
         <div className="max-w-sm">
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <span className="bg-brand-forest text-primary-foreground ring-brand-gold/40 ring-offset-background flex size-10 items-center justify-center rounded-full ring-1 ring-offset-2">
-              <Sprout aria-hidden="true" size={18} />
-            </span>
+            <BrandLogo
+              alt=""
+              sizes="44px"
+              className="ring-brand-gold/40 ring-offset-background size-11 ring-1 ring-offset-2"
+            />
             <span className="font-display text-2xl tracking-tight">
               CaterPro
             </span>

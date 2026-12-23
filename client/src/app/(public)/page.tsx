@@ -10,9 +10,9 @@ import {
   CreditCard,
   Leaf,
   ShieldCheck,
-  Sprout,
   UsersRound,
 } from "lucide-react";
+import { BrandLogo } from "@/components/layout/brand-logo";
 import { PageContainer, SectionHeader } from "@/components/layout/containers";
 import { Reveal } from "@/components/motion/reveal";
 import { CatalogSections } from "@/features/public-catalog/catalog-sections";
@@ -349,9 +349,10 @@ export default function Home() {
               aria-hidden="true"
               className="border-primary-foreground/10 absolute -top-10 right-2 size-48 rounded-full border"
             />
-            <Sprout
-              aria-hidden="true"
-              className="text-primary-foreground/10 pointer-events-none absolute -right-6 -bottom-10 size-64 sm:size-80"
+            <BrandLogo
+              alt=""
+              sizes="320px"
+              className="pointer-events-none absolute -right-10 -bottom-12 size-64 opacity-15 grayscale sm:size-80"
             />
             <div className="relative max-w-3xl">
               <p className="text-primary-foreground/75 flex items-center gap-3 text-[11px] font-semibold tracking-[0.22em] uppercase">
