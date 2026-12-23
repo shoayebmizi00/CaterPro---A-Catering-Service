@@ -1,7 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ChevronDown, UserRound } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronDown, LogOut, UserRound } from "lucide-react";
+import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -9,8 +12,10 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { authClient } from "@/lib/auth-client";
 
 function initials(name: string) {
   return (
@@ -32,6 +37,26 @@ export function DashboardProfileMenu({
   profileHref: string;
   profileLabel: string;
 }) {
+  const router = useRouter();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  async function signOut() {
+    setIsSigningOut(true);
+    try {
+      const { error } = await authClient.signOut();
+      if (error) {
+        toast.error("Unable to sign out. Please try again.");
+        return;
+      }
+      router.replace("/");
+      router.refresh();
+    } catch {
+      toast.error("Unable to sign out. Please try again.");
+    } finally {
+      setIsSigningOut(false);
+    }
+  }
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -67,6 +92,15 @@ export function DashboardProfileMenu({
             {profileLabel}
           </DropdownMenuItem>
         </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          disabled={isSigningOut}
+          onClick={() => void signOut()}
+          variant="destructive"
+        >
+          <LogOut aria-hidden="true" />
+          {isSigningOut ? "Signing out…" : "Sign out"}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
