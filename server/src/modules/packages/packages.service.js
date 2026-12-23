@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { fileTypeFromBuffer } from "file-type";
 import { Decimal128 } from "mongodb";
-import { env } from "../../config/env.js";
 import { logger } from "../../config/logger.js";
 import { AppError } from "../../utils/app-error.js";
 import { createNotificationEvent } from "../../services/notifications.js";
@@ -10,6 +9,7 @@ import { toObjectId } from "../../utils/object-id.js";
 import { getSafeImageDimensions } from "../../services/image-metadata.js";
 import {
   deletePackageImage,
+  getImageUploadMaxBytes,
   isPackageImageStorageAvailable,
   uploadPackageImage,
 } from "../../services/image-storage.js";
@@ -151,7 +151,7 @@ export async function uploadManagerPackageImage(managerId, file) {
       "Image storage is not configured.",
     );
   }
-  if (!file?.buffer || file.size > env.IMGBB_UPLOAD_MAX_BYTES) {
+  if (!file?.buffer || file.size > getImageUploadMaxBytes()) {
     throw new AppError(
       413,
       "IMAGE_TOO_LARGE",

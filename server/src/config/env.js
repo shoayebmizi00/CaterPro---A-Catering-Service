@@ -23,6 +23,27 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   GITHUB_CLIENT_ID: z.string().min(1).optional(),
   GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+  CLOUDINARY_CLOUD_NAME: z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim() === "" ? undefined : value,
+    z.string().trim().min(1).optional(),
+  ),
+  CLOUDINARY_API_KEY: z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim() === "" ? undefined : value,
+    z.string().trim().min(1).optional(),
+  ),
+  CLOUDINARY_API_SECRET: z.preprocess(
+    (value) =>
+      typeof value === "string" && value.trim() === "" ? undefined : value,
+    z.string().trim().min(1).optional(),
+  ),
+  CLOUDINARY_UPLOAD_MAX_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1024)
+    .max(10 * 1024 * 1024)
+    .default(5 * 1024 * 1024),
   IMGBB_API_KEY: z.preprocess(
     (value) =>
       typeof value === "string" && value.trim() === "" ? undefined : value,
@@ -176,6 +197,18 @@ if (
 ) {
   throw new Error(
     "SSLCOMMERZ_STORE_ID and SSLCOMMERZ_STORE_PASSWORD must be configured together.",
+  );
+}
+
+const configuredCloudinaryValues = [
+  parsedEnv.data.CLOUDINARY_CLOUD_NAME,
+  parsedEnv.data.CLOUDINARY_API_KEY,
+  parsedEnv.data.CLOUDINARY_API_SECRET,
+].filter(Boolean).length;
+
+if (configuredCloudinaryValues > 0 && configuredCloudinaryValues < 3) {
+  throw new Error(
+    "CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET must be configured together.",
   );
 }
 

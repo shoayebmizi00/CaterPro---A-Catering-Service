@@ -40,7 +40,7 @@ This document defines the implementable production architecture for the Next.js 
 - Server-side price calculation.
 - SSLCommerz session and callback handling.
 - Gemini request coordination.
-- ImgBB image upload coordination.
+- Cloudinary/ImgBB image upload coordination.
 - Analytics, notifications, audit records, logging, and validation.
 
 ### MongoDB
@@ -59,7 +59,7 @@ This document defines the implementable production architecture for the Next.js 
 - **BetterAuth:** sessions, identity, JWT issuance, JWKS.
 - **SSLCommerz Sandbox:** initiation and verified callback confirmation.
 - **Gemini:** server-side AI recommendations.
-- **ImgBB:** image upload and delivery.
+- **Cloudinary (preferred) / ImgBB (fallback):** image upload and delivery.
 - **MongoDB Atlas:** production database.
 
 ## 4. Communication boundaries
@@ -74,7 +74,7 @@ Express
   -> MongoDB Native Driver
   -> SSLCommerz HTTPS API
   -> Gemini HTTPS API
-  -> ImgBB HTTPS API
+  -> Cloudinary HTTPS API (preferred) / ImgBB HTTPS API (fallback)
 
 SSLCommerz
   -> Express verified callback endpoint
@@ -103,7 +103,7 @@ Supporting modules:
 - `ai`: Gemini orchestration.
 - `analytics`: role-scoped aggregation.
 - `notifications`: in-app notification creation and delivery abstraction.
-- `uploads`: ImgBB validation and server-proxied upload.
+- `uploads`: Cloudinary/ImgBB validation and server-proxied upload.
 - `audit`: immutable operational records.
 
 ## 6. Frontend module boundaries

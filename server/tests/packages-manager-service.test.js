@@ -52,6 +52,7 @@ vi.mock("../src/services/notifications.js", () => ({
 
 vi.mock("../src/services/image-storage.js", () => ({
   deletePackageImage: mocks.deletePackageImage,
+  getImageUploadMaxBytes: () => 5 * 1024 * 1024,
   isPackageImageStorageAvailable: mocks.isPackageImageStorageAvailable,
   uploadPackageImage: mocks.uploadPackageImage,
 }));

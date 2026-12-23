@@ -20,7 +20,7 @@ with authorization details in
 | Backend API | Supertest + Vitest | HTTP envelopes, validation, role checks, ownership, route behavior | API harnesses use signed test JWTs and mocked repositories; they do not prove MongoDB transaction behavior |
 | Frontend component | Vitest, jsdom, React Testing Library | Forms, catalog filters, booking inputs, payment/history and notification states | API/auth clients are mocked |
 | Browser | Playwright | Desktop/mobile page navigation, role-specific read views, login redirect, API error UI, overflow | Browser calls are intercepted and answered with fixtures; these are UI smoke tests, not live service integration |
-| Provider/database integration | Dedicated isolated services | BetterAuth + MongoDB, real repository transactions, payment callback verification, Gemini/ImgBB boundaries | Run only against explicit test services; not part of the verified default run unless noted in the report |
+| Provider/database integration | Dedicated isolated services | BetterAuth + MongoDB, real repository transactions, payment callback verification, Gemini/Cloudinary/ImgBB boundaries | Run only against explicit test services; not part of the verified default run unless noted in the report |
 
 ## Required invariants
 

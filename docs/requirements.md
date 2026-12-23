@@ -221,7 +221,7 @@ the deferred email-delivery decision.
 | NFR-SEC-01 | All external input must be validated on the backend. |
 | NFR-SEC-02 | Prevent NoSQL injection. |
 | NFR-SEC-03 | Validate image upload types and sizes. |
-| NFR-SEC-04 | Use ImgBB for image storage. |
+| NFR-SEC-04 | Use Cloudinary as the preferred image storage provider, with ImgBB only as a server-side fallback when Cloudinary is unconfigured. |
 | NFR-SEC-05 | Apply least-privilege authorization. |
 | NFR-PERF-01 | Public catalog and dashboard data requests should return usable results promptly under normal load. Concrete targets require assignment confirmation. |
 | NFR-SCAL-01 | Modules and services must be stateless where practical so instances can scale horizontally. |

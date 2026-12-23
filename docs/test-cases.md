@@ -72,7 +72,7 @@ to exercise the case is not implemented.
 | PAY-004 | Manager cannot manually mark a booking Paid; completed unpaid amount is not revenue | Verified for analytics/service invariants; no live gateway flow |
 | AI-001 | Matching/no-match/insufficient-budget recommendations use actual public package records; fabricated package IDs/menu entries are rejected | Verified at service/provider boundary with controlled fixtures; no live Gemini request is part of the suite |
 | AI-002 | Gemini timeout, invalid response, rate/length limit, and prompt-injection rejection are safe | Verified in focused unit/provider tests, not against external Gemini |
-| IMG-001 | Upload MIME/size validation, ImgBB failure, and ownership cleanup are tested without production credentials | Partial: test current API/service boundaries; no live ImgBB upload is run |
+| IMG-001 | Upload MIME/size validation, provider failure, and ownership cleanup are tested without production credentials | Partial: unit tests cover Cloudinary and ImgBB providers with mocks; live provider upload must be verified separately in staging/production |
 | E2E-001 | Customer catalog, booking detail/progress, payment-disabled notice, payment-history screen navigation, and return to the public home page from the dashboard | Partial: mocked route/UI smoke only; it does not create a booking or payment |
 | E2E-002 | Manager package/booking/payment read screens | Partial: mocked route/UI smoke only |
 | E2E-003 | Admin category/manager/transaction read screens | Partial: mocked route/UI smoke only |

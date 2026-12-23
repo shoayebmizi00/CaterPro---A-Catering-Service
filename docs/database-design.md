@@ -17,7 +17,7 @@ BetterAuth collection names and fields must remain compatible with the installed
 | `jwks`                     | BetterAuth JWT plugin               | JWT signing public/private key records                       |
 | `categories`               | CaterPro                            | Public catering categories                                   |
 | `packages`                 | CaterPro                            | Manager-owned fixed-price packages                           |
-| `packageAssets`            | CaterPro                            | Manager-owned ImgBB uploads pending or used by packages     |
+| `packageAssets`            | CaterPro                            | Manager-owned Cloudinary/ImgBB uploads pending or used by packages |
 | `bookings`                 | CaterPro                            | Customer bookings and immutable snapshots                    |
 | `payments`                 | CaterPro                            | Gateway payment attempts and verified outcomes               |
 | `notifications`            | CaterPro                            | In-app notification records                                  |
@@ -229,8 +229,8 @@ Fields and key storage details are BetterAuth/JWT-plugin-owned and may vary by i
 | `slug`           | string         | Lowercase unique URL key       |
 | `description`    | string         | Required or validated optional |
 | `image`          | object or null | Public image metadata          |
-| `image.url`      | string         | ImgBB/CDN URL                  |
-| `image.publicId` | string         | ImgBB asset public ID          |
+| `image.url`      | string         | Cloudinary/ImgBB/CDN URL       |
+| `image.publicId` | string         | Provider-scoped asset public ID |
 | `icon`           | string or null | Optional icon identifier       |
 | `isActive`       | bool           | Controls category use          |
 | `createdAt`      | Date           | Set once                       |
@@ -267,7 +267,7 @@ Validation prohibits unknown enum or unsafe fields at write boundaries and is de
 | `name`                  | string                    | 2–100 characters                       |
 | `slug`                  | string                    | Unique public package slug             |
 | `description`           | string                    | Required                               |
-| `images`                | array of objects          | ImgBB image metadata                   |
+| `images`                | array of objects          | Cloudinary/ImgBB image metadata        |
 | `pricePerPerson`        | Decimal128                | Greater than zero                      |
 | `currency`              | string                    | e.g. `BDT`                             |
 | `minGuestCount`         | Int32                     | Greater than zero                      |

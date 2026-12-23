@@ -39,7 +39,9 @@ function isSupportedCategoryImageUrl(value: string) {
   const url = new URL(value);
   return (
     url.protocol === "https:" &&
-    ["i.ibb.co", "i.ibb.co.com"].includes(url.hostname.toLowerCase())
+    ["res.cloudinary.com", "i.ibb.co", "i.ibb.co.com"].includes(
+      url.hostname.toLowerCase(),
+    )
   );
 }
 
@@ -65,7 +67,7 @@ const categorySchema = z.object({
     .trim()
     .refine(
       isSupportedCategoryImageUrl,
-      "Enter an HTTPS ImgBB image URL, or leave it empty.",
+      "Enter an HTTPS Cloudinary or ImgBB image URL, or leave it empty.",
     ),
 });
 
@@ -361,13 +363,13 @@ export function AdminCategories() {
               <FormField
                 id="category-image"
                 label="Image URL"
-                description="Optional HTTPS ImgBB URL."
+                description="Optional HTTPS Cloudinary or ImgBB URL."
                 error={form.formState.errors.image?.message}
               >
                 <Input
                   id="category-image"
                   type="url"
-                  placeholder="https://i.ibb.co/…"
+                  placeholder="https://res.cloudinary.com/… or https://i.ibb.co/…"
                   aria-invalid={Boolean(form.formState.errors.image)}
                   {...form.register("image")}
                 />

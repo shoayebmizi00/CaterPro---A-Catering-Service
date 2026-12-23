@@ -86,13 +86,13 @@ All `/api/v1` errors use:
 | `PACKAGE_ARCHIVED`                   |  409 | Archived manager package is immutable                 |
 | `INVALID_IMAGE`                      |  400 | Image ID does not belong to the authenticated manager |
 | `IMAGE_NOT_FOUND`                    |  400 | Image ID is not a recorded manager-owned upload       |
-| `IMAGE_STORAGE_UNAVAILABLE`          |  503 | ImgBB image storage is not configured                 |
+| `IMAGE_STORAGE_UNAVAILABLE`          |  503 | Cloudinary/ImgBB image storage is not configured       |
 | `IMAGE_REQUIRED`                     |  400 | Upload request omitted its `file` field               |
 | `IMAGE_TOO_LARGE`                    |  413 | Image exceeds configured upload size                  |
 | `UNSUPPORTED_IMAGE_TYPE`             |  415 | Only JPEG, PNG, and WebP image signatures are allowed |
 | `IMAGE_TYPE_MISMATCH`                |  415 | File signature and declared MIME type differ          |
 | `INVALID_IMAGE_UPLOAD`               |  400 | Multipart request does not contain one `file`         |
-| `IMAGE_UPLOAD_FAILED`                |  502 | ImgBB rejected or failed to upload the image          |
+| `IMAGE_UPLOAD_FAILED`                |  502 | Configured image provider rejected or failed the upload |
 | `IMAGE_UPLOAD_ROLLBACK_FAILED`       |  502 | Upload record failed and image rollback failed        |
 | `IMAGE_DELETE_FAILED`                |  502 | Image cleanup failed                                  |
 | `PACKAGE_SAVED_IMAGE_CLEANUP_FAILED` |  502 | Package saved but stale image cleanup failed          |

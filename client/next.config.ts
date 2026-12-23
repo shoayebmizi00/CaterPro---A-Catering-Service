@@ -36,8 +36,7 @@ function getVercelProductionOrigin() {
 }
 
 const apiBaseUrl =
-  getTrimmedEnv("NEXT_PUBLIC_API_BASE_URL") ??
-  "http://localhost:5000/api/v1";
+  getTrimmedEnv("NEXT_PUBLIC_API_BASE_URL") ?? "http://localhost:5000/api/v1";
 const apiOrigin = parseUrl(apiBaseUrl, "NEXT_PUBLIC_API_BASE_URL");
 
 if (
@@ -73,6 +72,10 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   images: {
     remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "res.cloudinary.com",
+      },
       {
         protocol: "https",
         hostname: "i.ibb.co",

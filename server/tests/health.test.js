@@ -16,11 +16,17 @@ describe("GET /api/v1/health", () => {
         database: {
           status: expect.stringMatching(/^(connected|disconnected)$/),
         },
+        imageStorage: {
+          status: expect.stringMatching(/^(configured|not_configured)$/),
+          provider: expect.stringMatching(/^(cloudinary|imgbb|local)$|^$/),
+        },
       },
       meta: {},
     });
     expect(JSON.stringify(response.body)).not.toContain("MONGODB_URI");
     expect(JSON.stringify(response.body)).not.toContain("mongodb://");
+    expect(JSON.stringify(response.body)).not.toContain("CLOUDINARY_API_SECRET");
+    expect(JSON.stringify(response.body)).not.toContain("IMGBB_API_KEY");
   });
 
   it("returns the standard error envelope for unknown routes", async () => {

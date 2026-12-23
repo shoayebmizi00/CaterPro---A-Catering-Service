@@ -1,11 +1,11 @@
 import multer from "multer";
-import { env } from "../../config/env.js";
+import { getImageUploadMaxBytes } from "../../services/image-storage.js";
 import { AppError } from "../../utils/app-error.js";
 
 const imageUpload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: env.IMGBB_UPLOAD_MAX_BYTES,
+    fileSize: getImageUploadMaxBytes(),
     files: 1,
   },
 });

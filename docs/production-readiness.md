@@ -16,8 +16,8 @@ running; deployment configuration and real credentials were not tested.
 | Area                          | Status                  | Evidence / remaining work                                                                                                                                                                                                  |
 | ----------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Frontend build                | Verified locally        | Next.js production build succeeded; generated 48 static/partially prerendered routes plus a dynamic sitemap. Build environment used reserved `.example` API hosts, not deployment URLs.                                    |
-| Frontend tests                | Verified locally        | 40 tests passed after the reviews, customer catalog, accessibility, customer navigation, and authentication landing additions.                                                                                              |
-| Backend tests                 | Verified locally        | Latest full suite: 285 passed, 7 skipped.                                                                                                                                                                                  |
+| Frontend tests                | Verified locally        | Latest full client suite: 50 passed after the favicon-brand and image-URL allowlist updates.                                                                                                                                  |
+| Backend tests                 | Verified locally        | Latest full suite: 409 passed, 7 skipped, including Cloudinary/ImgBB provider selection, health-provider diagnostics, and upload tests.                                                                                      |
 | API liveness                  | Implemented             | `GET /api/v1/health/live` returns process liveness without a database dependency.                                                                                                                                          |
 | API readiness                 | Implemented             | `GET /api/v1/health/ready` returns 503 when MongoDB is disconnected and 200 after a successful database ping.                                                                                                              |
 | Graceful shutdown             | Present in source       | SIGINT/SIGTERM stop the HTTP server and close the MongoDB client. Verify termination behavior in the selected hosting platform.                                                                                            |
@@ -30,7 +30,7 @@ running; deployment configuration and real credentials were not tested.
 | Backups and recovery          | **Unverified**          | Atlas backup/PITR configuration and a restore drill cannot be verified from this repository or local environment. Configure backups and test recovery against a separate environment.                                      |
 | Error monitoring and alerting | **Missing**             | Structured logs exist, but no deployed log sink, exception monitor, uptime alert, or service-level alert was verified.                                                                                                     |
 | Multi-instance rate limits    | **Conditional blocker** | Rate limiting is process-local. Configure a shared store before horizontally scaling API instances so limits are consistent.                                                                                               |
-| Production image storage      | Conditional             | Production upload code requires an `IMGBB_API_KEY`; local disk storage is development-only. Validate upload limits, ImgBB delivery/host allowlisting, and the fact that ImgBB has no programmatic delete API in deployment.                                   |
+| Production image storage      | Conditional             | Cloudinary is selected when all three `CLOUDINARY_*` credentials are configured; ImgBB is the fallback when only `IMGBB_API_KEY` is set. Local disk storage is development-only. Validate a real authenticated live upload, Cloudinary/ImgBB delivery and CDN allowlisting, and deletion behavior (Cloudinary deletes programmatically; ImgBB has no delete API) in the deployed environment. |
 | SEO sitemap coverage          | Implemented             | Robots and metadata exist. The sitemap now includes static public routes plus published package URLs when the public catalog API is reachable, with a static-only fallback if it is not.                                    |
 | Production workload testing   | **Unverified**          | No representative production dataset, load test, real API latency, or MongoDB query-plan measurement was available.                                                                                                        |
 
@@ -57,8 +57,9 @@ running; deployment configuration and real credentials were not tested.
    instance.
 4. Run production-like load tests and capture database `explain()` plans for
    public catalog, owner-scoped lists, and analytics with representative data.
-5. Test the deployment's health-probe paths, HTTPS origins, ImgBB upload
-   delivery, OAuth callbacks, and graceful shutdown.
+5. Test the deployment's health-probe paths, HTTPS origins, Cloudinary image
+   upload and delivery (or the intentionally configured ImgBB fallback), OAuth
+   callbacks, and graceful shutdown.
 
 ### P2 — operational quality
 
@@ -70,9 +71,13 @@ running; deployment configuration and real credentials were not tested.
 
 ## Local verification performed
 
-- Frontend tests: 40 passed.
-- Backend full suite: 285 passed, 7 skipped.
+- Frontend tests: 50 passed.
+- Backend full suite: 409 passed, 7 skipped.
 - Frontend production build: succeeded (48 routes).
+- Live API health observed: application live, database connected. Live image
+  provider configuration and an authenticated production upload must be
+  verified against the deployed commit; local tests cannot prove the provider
+  account works.
 - Frontend lint/typecheck and backend lint: passed.
 - Lighthouse local homepage: Performance 99/100, SEO 100/100. See
   [performance-report.md](./performance-report.md) for the actual metrics and

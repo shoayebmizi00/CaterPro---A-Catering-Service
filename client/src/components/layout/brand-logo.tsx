@@ -23,7 +23,7 @@ export function BrandLogo({
       priority={priority}
       sizes={sizes}
       className={cn(
-        "size-10 shrink-0 rounded-full bg-brand-gold object-cover",
+        "bg-brand-gold size-10 shrink-0 rounded-full object-cover",
         className,
       )}
     />

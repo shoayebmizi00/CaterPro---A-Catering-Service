@@ -413,23 +413,27 @@ export function CaterProAssistant() {
                             </ul>
                           </div>
                         )}
-                      {chatMessage.actions && chatMessage.actions.length > 0 && (
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          {chatMessage.actions.map((action) => (
-                            <Link
-                              key={`${action.href}|${action.label}`}
-                              href={action.href}
-                              className={cn(
-                                buttonVariants({ variant: "outline", size: "sm" }),
-                                "min-h-9",
-                              )}
-                            >
-                              {action.label}
-                              <ArrowUpRight aria-hidden="true" />
-                            </Link>
-                          ))}
-                        </div>
-                      )}
+                      {chatMessage.actions &&
+                        chatMessage.actions.length > 0 && (
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {chatMessage.actions.map((action) => (
+                              <Link
+                                key={`${action.href}|${action.label}`}
+                                href={action.href}
+                                className={cn(
+                                  buttonVariants({
+                                    variant: "outline",
+                                    size: "sm",
+                                  }),
+                                  "min-h-9",
+                                )}
+                              >
+                                {action.label}
+                                <ArrowUpRight aria-hidden="true" />
+                              </Link>
+                            ))}
+                          </div>
+                        )}
                       {chatMessage.suggestedPrompts &&
                         chatMessage.suggestedPrompts.length > 0 && (
                           <div className="mt-3">
@@ -609,9 +613,9 @@ export function CaterProAssistant() {
             <p className="text-muted-foreground mt-2 text-xs leading-5">
               Package answers use only published CaterPro records retrieved from
               the server. Booking, payment, cancellation, and review answers
-              follow CaterPro&apos;s implemented rules. General catering tips are
-              clearly guidance, not CaterPro offers. Exact date availability is
-              not checked, and no booking or payment is created here.
+              follow CaterPro&apos;s implemented rules. General catering tips
+              are clearly guidance, not CaterPro offers. Exact date availability
+              is not checked, and no booking or payment is created here.
             </p>
           </section>
         </aside>

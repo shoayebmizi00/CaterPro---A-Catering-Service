@@ -28,7 +28,11 @@ export function getNextImageSrc(url: string): string {
   return new URL(url).pathname;
 }
 
-const supportedImageHosts = new Set(["i.ibb.co", "i.ibb.co.com"]);
+const supportedImageHosts = new Set([
+  "res.cloudinary.com",
+  "i.ibb.co",
+  "i.ibb.co.com",
+]);
 
 export function isSupportedImageUrl(url: unknown): url is string {
   if (typeof url !== "string") return false;

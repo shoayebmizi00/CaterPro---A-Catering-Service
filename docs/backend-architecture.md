@@ -88,7 +88,8 @@ server/
 ```
 
 Authentication, Admin role management, public catalog discovery, manager
-package/menu management, ImgBB image storage, and Admin package moderation
+package/menu management, Cloudinary-preferred image storage (with an optional
+ImgBB fallback), and Admin package moderation
 are implemented, as are Customer booking requests, Customer-owned booking reads,
 Pending-only cancellation, Manager booking decisions, event progression, and
 transactional in-app notification events, and persistent user-scoped notification
@@ -248,14 +249,17 @@ MongoDB filter. Editing a package writes only to `packages`; booking snapshots
 are immutable and untouched.
 
 Image uploads use route-local Multer memory storage with a configured byte
-limit, JPEG/PNG/WebP MIME and file-signature checks, then a server-side
-ImgBB upload. Successful assets are registered in `packageAssets` with
-their owner, public ID, URL, and dimensions. Package bodies reference those
-registered IDs rather than submitting arbitrary URLs. Image cleanup checks
-that no package, menu, or historical booking snapshot references the asset
-before removing its database reference. ImgBB has no programmatic delete API,
-so remote files remain until removed manually via `delete_url`. ImgBB
-credentials are server-only; without them the API returns
+limit, JPEG/PNG/WebP MIME and file-signature checks, then a server-side upload
+to the configured provider. Cloudinary is used whenever its three credentials
+are configured; otherwise ImgBB is used when `IMGBB_API_KEY` is present.
+Successful assets are registered in `packageAssets` with their owner, public
+ID, URL, and dimensions. Package bodies reference those registered IDs rather
+than submitting arbitrary URLs. Image cleanup checks that no package, menu, or
+historical booking snapshot references the asset before removing its database
+reference. Cloudinary assets are deleted through the Cloudinary destroy API.
+ImgBB has no programmatic delete API, so remote ImgBB files remain until
+removed manually via `delete_url`. Provider credentials are server-only;
+without any provider in production the API returns
 `IMAGE_STORAGE_UNAVAILABLE`.
 
 ## 8. Implemented API and authentication conventions
@@ -336,12 +340,19 @@ may return an archived package to Draft or Published after validation.
 - no tool execution or booking mutation.
 - safe fallback on provider failure.
 
-### ImgBB
+### Image storage (Cloudinary preferred, ImgBB fallback)
 
-- Server-proxied buffered upload from the authenticated Manager.
+- Server-proxied buffered upload only after authentication and validation.
 - image type and size validation.
-- server-only `IMGBB_API_KEY`.
-- public ID ownership handling; ImgBB provides no programmatic image deletion.
+- Server-only Cloudinary credentials (`CLOUDINARY_CLOUD_NAME`,
+  `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`) are selected automatically
+  when all three are present.
+- ImgBB `IMGBB_API_KEY` is used only when Cloudinary is not configured.
+- Public IDs are namespaced by provider (`caterpro/...` for Cloudinary,
+  `imgbb/...` for ImgBB) and ownership handling; Cloudinary supports
+  programmatic deletion while ImgBB provides no delete API.
+- Existing assets from either provider remain valid in API validation and the
+  frontend image-host allowlist.
 
 ## 11. Configuration
 
@@ -354,12 +365,14 @@ Central environment configuration validates:
 - frontend URL.
 - SSLCommerz credentials and callback URLs.
 - Gemini key and model.
-- ImgBB API key.
+- Cloudinary credentials and upload limit, or ImgBB fallback key and limits.
 - rate limits.
 - log level.
 - environment name.
 
-Unknown or missing required variables fail startup rather than silently fall back.
+Partial Cloudinary credentials, partial OAuth credentials, and partial
+SSLCommerz credentials fail environment validation or startup explicitly
+rather than silently falling back.
 
 ## 12. Observability
 

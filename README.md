@@ -13,15 +13,16 @@ Express/MongoDB API and project documentation.
 
 ## Live URL
 
-No public deployment is configured in this repository. The application runs
-locally at:
+The deployment uses:
 
-- Frontend: `http://localhost:3000`
-- API: `http://localhost:5000`
-- API health check: `http://localhost:5000/api/v1/health`
+- Frontend: `https://cater-pro-a-catering-service-webser-teal.vercel.app`
+- API: `https://caterpro-a-catering-service.onrender.com`
+- API health check: `https://caterpro-a-catering-service.onrender.com/api/v1/health/ready`
 
-To deploy, set `NEXT_PUBLIC_SITE_URL` to the HTTPS frontend origin so metadata,
-robots and sitemap generation use the production URL.
+Local development runs at `http://localhost:3000` (frontend) and
+`http://localhost:5000` (API). See [Deployment](./docs/deployment.md) for the
+hosting configuration and [Production smoke tests](./docs/production-smoke-tests.md)
+for the live verification procedure.
 
 ## Key features
 
@@ -64,13 +65,13 @@ robots and sitemap generation use the production URL.
 
 ### Payment scope
 
-Online payment collection is intentionally **not connected**. The payment
-placeholder screens and stored payment history exist, but the SSLCommerz
-gateway initiation/callback/IPN workflow is not implemented. Pay Now controls
-remain disabled, managers cannot mark a booking as Paid, and payment eligibility
-only applies after a booking is marked Completed. See
-[Production readiness](./docs/production-readiness.md) before enabling real
-payments.
+SSLCommerz Sandbox hosted checkout is connected for Completed, Unpaid
+bookings. Pay Now starts a server-priced session, and the booking is marked
+Paid only after SSLCommerz server-side validation/callback or IPN verification.
+Managers cannot mark bookings as Paid, and refunds are not implemented. Live
+payment collection requires verified merchant credentials, a public HTTPS
+callback URL, reconciliation procedures and the production release gates in
+[Production readiness](./docs/production-readiness.md).
 
 ## Repository structure
 
@@ -106,8 +107,8 @@ docs/     Requirements, architecture, API, database, security and test docs
 - **Auth and security:** `better-auth` 1.7.30, `@better-auth/mongo-adapter`,
   `jose`
 - **Database and validation:** `mongodb` native driver, `zod`
-- **Uploads:** `multer`, ImgBB HTTP API (via built-in `fetch`), `file-type`,
-  `image-size`
+- **Uploads:** `multer`, `cloudinary` (preferred), ImgBB HTTP API fallback
+  (via built-in `fetch`), `file-type`, `image-size`
 - **Testing:** `vitest`, `supertest`, `mongodb-memory-server`
 - **Linting:** `eslint`, `@eslint/js`, `globals`
 
@@ -137,17 +138,27 @@ Root `.env` (server-only):
   never commit it), `BETTER_AUTH_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`,
   `JWT_JWKS_URL`, `CLIENT_ORIGINS`.
 - Optional integrations: `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`,
-  `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`, `IMGBB_API_KEY`,
-  `IMGBB_TIMEOUT_MS`, `IMGBB_UPLOAD_MAX_BYTES`, `GEMINI_API_KEY`,
-  `GEMINI_MODEL`, `GEMINI_TIMEOUT_MS`, `GEMINI_MAX_REQUESTS_PER_WINDOW`,
+  `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`, `CLOUDINARY_CLOUD_NAME` /
+  `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET`,
+  `CLOUDINARY_UPLOAD_MAX_BYTES`, `IMGBB_API_KEY`, `IMGBB_TIMEOUT_MS`,
+  `IMGBB_UPLOAD_MAX_BYTES`, `GEMINI_API_KEY`, `GEMINI_MODEL`,
+  `GEMINI_TIMEOUT_MS`, `GEMINI_MAX_REQUESTS_PER_WINDOW`,
   `GEMINI_MAX_REQUESTS_PER_DAY`.
-- Uploads use local storage in development when ImgBB is not configured;
-  production upload code requires `IMGBB_API_KEY` from
-  <https://api.imgbb.com/>. ImgBB has no programmatic deletion API, so unused
-  remote images remain available by URL unless removed through the upload's
-  manual delete link.
-- Payment gateway variables (`SSLCOMMERZ_*`) are reserved and commented out
-  because payment initiation is not implemented.
+- Uploads use **Cloudinary** whenever all three Cloudinary credentials are set.
+  If Cloudinary is not configured, `IMGBB_API_KEY` from
+  <https://api.imgbb.com/> can be used as a fallback. In development, uploads
+  use local disk storage when neither provider is configured; production
+  requires at least one provider or upload endpoints return
+  `IMAGE_STORAGE_UNAVAILABLE`. Cloudinary removal is permanent; ImgBB has no
+  programmatic deletion API, so unused ImgBB files remain available by URL
+  unless removed through the upload's manual delete link. See
+  [Environment variables](./docs/environment-variables.md) for the complete
+  list and validation rules.
+- Payment integration: `SSLCOMMERZ_STORE_ID` / `SSLCOMMERZ_STORE_PASSWORD`
+  (required together and by production startup), `SSLCOMMERZ_IS_LIVE`,
+  `SSLCOMMERZ_TIMEOUT_MS`, and the public HTTPS `API_PUBLIC_URL`. Use the
+  official sandbox store only for sandbox testing; see
+  [Environment variables](./docs/environment-variables.md#payments).
 
 `client/.env.local` (public browser configuration):
 
@@ -199,9 +210,11 @@ Invoke-RestMethod http://localhost:5000/api/v1/health/live
 Invoke-RestMethod http://localhost:5000/api/v1/health/ready
 ```
 
-`/health` reports process and database status, `/health/live` reports process
-liveness and `/health/ready` returns `503` when MongoDB is unavailable. Responses
-do not include connection strings or credentials.
+`/health` reports process, database, and image-storage provider status,
+`/health/live` reports process liveness and `/health/ready` returns `503` when
+MongoDB is unavailable. Responses include the active storage provider name
+(`cloudinary`, `imgbb`, or `local` in development) but never credentials,
+connection strings, or token values.
 
 ## Tests and verification
 
@@ -241,4 +254,7 @@ npm test
 - [Notifications](./docs/notifications.md)
 - [UI audit](./docs/ui-audit.md)
 - [Production readiness](./docs/production-readiness.md)
+- [Deployment](./docs/deployment.md)
+- [Environment variables](./docs/environment-variables.md)
+- [Production smoke tests](./docs/production-smoke-tests.md)
 - [Test report](./docs/test-report.md)

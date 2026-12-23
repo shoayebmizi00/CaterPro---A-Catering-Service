@@ -14,7 +14,8 @@ Express
   -> BetterAuth auth handlers
   -> SSLCommerz sandbox
   -> Gemini development API
-  -> ImgBB development API key (optional)
+  -> Cloudinary upload API (preferred)
+  -> ImgBB development API key (optional fallback)
 ```
 
 Alternative: Next.js rewrites/proxy to Express for same-origin routing during development, while preserving explicit CORS configuration. Production remains separate origins.
@@ -25,7 +26,7 @@ Alternative: Next.js rewrites/proxy to Express for same-origin routing during de
 
 - local MongoDB or dedicated Atlas development cluster;
 - sandbox SSLCommerz;
-- ImgBB API key or local development upload storage;
+- Cloudinary credentials, or ImgBB API key fallback, or local development upload storage;
 - Gemini development key;
 - HTTP allowed only on loopback;
 - verbose server logs;
@@ -46,7 +47,7 @@ Alternative: Next.js rewrites/proxy to Express for same-origin routing during de
 - SSLCommerz sandbox initially, then production credentials only after verification;
 - Vercel frontend;
 - Render or Railway backend;
-- production ImgBB API key;
+- production Cloudinary credentials (ImgBB fallback only when intentionally configured);
 - production Gemini key;
 - centralized structured logging;
 - HTTPS only.
@@ -61,7 +62,7 @@ Internet
 
 Render/Railway -> SSLCommerz
 Render/Railway -> Gemini
-Render/Railway -> ImgBB
+Render/Railway -> Cloudinary (preferred) or ImgBB fallback
 SSLCommerz -> Render/Railway callback endpoint
 ```
 
@@ -111,13 +112,15 @@ The Express API exposes:
 - `GET /api/v1/health/live`: process liveness; does not depend on MongoDB.
 - `GET /api/v1/health/ready`: readiness; pings MongoDB and returns HTTP 503
   when it is unavailable.
-- `GET /api/v1/health`: legacy diagnostic response containing application and
-  database status. Use `/live` and `/ready` for orchestrator probes.
+- `GET /api/v1/health`: legacy diagnostic response containing application,
+  database, and image-storage provider status. Use `/live` and `/ready` for
+  orchestrator probes.
 
-The readiness probe currently verifies MongoDB only. Add other dependencies
-only when they become required for serving normal API traffic; payment
-callbacks must remain independently available when payment integration is
-implemented. Provider credentials are never reported by health responses.
+The readiness probe's HTTP status currently depends on MongoDB only. Health
+responses also include `imageStorage.status` and `imageStorage.provider` so a
+deployment can be checked for missing provider credentials without
+authenticating or revealing secret values. Provider credentials are never
+reported by health responses.
 
 ## 7. Environment variables
 
@@ -172,20 +175,28 @@ Both providers are required in production. For local development, set each
 provider's ID and secret together; an unconfigured provider returns an
 authentication error instead of being silently enabled.
 
-ImgBB is optional for API startup and local development. Without ImgBB,
-development stores uploaded package and profile images under
+Cloudinary is preferred for image storage. When
+`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` are
+all configured, production uploads use Cloudinary and deleting an unused asset
+removes it through the Cloudinary API. Setting a partial Cloudinary set stops
+the server at startup:
+
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+- `CLOUDINARY_UPLOAD_MAX_BYTES` (optional; default 5 MiB, maximum 10 MiB)
+
+If Cloudinary is not configured, ImgBB can be used as a fallback with
+`IMGBB_API_KEY` (from <https://api.imgbb.com/>), `IMGBB_TIMEOUT_MS` (optional;
+default 15 seconds), and `IMGBB_UPLOAD_MAX_BYTES` (optional; default 5 MiB,
+maximum 32 MiB). ImgBB has no programmatic deletion endpoint, so removing an
+image from a package or replacing a profile image updates MongoDB immediately
+while the old ImgBB file remains publicly reachable unless it is removed
+manually through the upload response's `delete_url`.
+
+In development, if neither provider is configured, uploads are stored under
 `server/uploads/`, served by the API; this directory is ignored by Git and
-should be backed up only if the local environment needs persistence. Production
-uploads require an ImgBB API key:
-
-- `IMGBB_API_KEY` (from <https://api.imgbb.com/>)
-- `IMGBB_TIMEOUT_MS` (optional; default 15 seconds)
-- `IMGBB_UPLOAD_MAX_BYTES` (optional; default 5 MiB, maximum 32 MiB)
-
-ImgBB has no programmatic deletion endpoint. Removing an image from a package
-or replacing a profile image updates MongoDB immediately, while the old ImgBB
-file remains publicly reachable unless it is removed manually through the upload
-response's `delete_url`.
+should be backed up only if local persistence is needed. Production has no
+local-disk fallback: without a configured provider, upload endpoints return
+`503 IMAGE_STORAGE_UNAVAILABLE` ("Image storage is not configured.").
 
 Public Next.js variables must contain only safe values. Secrets must never use a `NEXT_PUBLIC_` prefix.
 

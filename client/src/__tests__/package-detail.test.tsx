@@ -7,8 +7,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api-client", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/lib/api-client")>();
+  const actual = await importOriginal<typeof import("@/lib/api-client")>();
   return { ...actual, publicApiRequest: mocks.publicApiRequest };
 });
 

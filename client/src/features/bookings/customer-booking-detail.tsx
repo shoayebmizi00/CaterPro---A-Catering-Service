@@ -150,8 +150,7 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
                 !transactionId
               ? {
                   kind: "error",
-                  message:
-                    "SSLCommerz did not return a transaction reference.",
+                  message: "SSLCommerz did not return a transaction reference.",
                   referenceId: undefined,
                 }
               : null;
@@ -404,22 +403,21 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
               role="status"
             >
               <p>{paymentNotice.message}</p>
-              {paymentNotice.kind === "error" &&
-                paymentNotice.referenceId && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="mt-3"
-                    disabled={verifyPaymentMutation.isPending}
-                    onClick={() =>
-                      verifyPaymentMutation.mutate(paymentNotice.referenceId)
-                    }
-                  >
-                    {verifyPaymentMutation.isPending
-                      ? "Verifying…"
-                      : "Retry verification"}
-                  </Button>
-                )}
+              {paymentNotice.kind === "error" && paymentNotice.referenceId && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="mt-3"
+                  disabled={verifyPaymentMutation.isPending}
+                  onClick={() =>
+                    verifyPaymentMutation.mutate(paymentNotice.referenceId)
+                  }
+                >
+                  {verifyPaymentMutation.isPending
+                    ? "Verifying…"
+                    : "Retry verification"}
+                </Button>
+              )}
             </div>
           )}
           {booking.bookingStatus === "Pending" && (
@@ -448,8 +446,7 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
                 </Button>
                 <p className="text-muted-foreground mt-2 text-xs leading-5">
                   Pay the full booking amount securely through SSLCommerz. Your
-                  booking is marked Paid only after SSLCommerz confirms
-                  payment.
+                  booking is marked Paid only after SSLCommerz confirms payment.
                 </p>
               </div>
             )}
