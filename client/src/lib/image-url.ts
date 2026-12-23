@@ -28,13 +28,15 @@ export function getNextImageSrc(url: string): string {
   return new URL(url).pathname;
 }
 
+const supportedImageHosts = new Set(["i.ibb.co", "i.ibb.co.com"]);
+
 export function isSupportedImageUrl(url: unknown): url is string {
   if (typeof url !== "string") return false;
   try {
     const parsedUrl = new URL(url);
     if (
       parsedUrl.protocol === "https:" &&
-      parsedUrl.hostname === "res.cloudinary.com"
+      supportedImageHosts.has(parsedUrl.hostname.toLowerCase())
     ) {
       return true;
     }

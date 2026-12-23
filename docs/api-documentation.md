@@ -4,7 +4,7 @@
 
 This is the approved API contract for the currently approved requirements.
 Authentication, public category/package discovery, manager package/menu
-management, Cloudinary package image uploads, Admin package moderation, and
+management, ImgBB package image uploads, Admin package moderation, and
 contact/newsletter intake, Customer booking workflows, profiles, reviews and
 featured testimonials, notifications, payment-history reads, role-scoped
 dashboard analytics, and the AI catering assistant are implemented. Provider
@@ -153,7 +153,7 @@ All unknown query keys are rejected or ignored according to the final validator 
   "slug": "wedding",
   "description": "Catering for weddings and receptions.",
   "image": {
-    "url": "https://res.cloudinary.com/demo/image/upload/caterpro/categories/wedding.jpg",
+    "url": "https://i.ibb.co/demo/wedding.jpg",
     "publicId": "caterpro/categories/wedding"
   },
   "icon": "heart"
@@ -306,9 +306,10 @@ never update booking snapshots.
   must be an asset uploaded by this manager. Lifecycle changes use the separate
   status endpoint; the saved package retains its existing status.
 - **Success:** Updated package. If an image is no longer referenced by any
-  package or historical booking snapshot, the server attempts to remove it
-  from Cloudinary after the package update; a cleanup failure is returned
-  explicitly.
+  package or historical booking snapshot, the server attempts to clean up its
+  asset record after the package update; a cleanup failure is returned
+  explicitly. ImgBB has no programmatic delete API, so the remote file may
+  remain reachable until removed manually via `delete_url`.
 - **Possible errors:** `VALIDATION_ERROR`, `PACKAGE_NOT_FOUND`,
   `PACKAGE_ARCHIVED`, `INVALID_CATEGORY`, `INVALID_IMAGE`, `IMAGE_NOT_FOUND`,
   `PACKAGE_SAVED_IMAGE_CLEANUP_FAILED`.
@@ -336,16 +337,16 @@ never update booking snapshots.
 
 - **Content type:** `multipart/form-data`, one `file` field.
 - **Validation:** JPEG, PNG, or WebP content verified using the file signature;
-  maximum size is `CLOUDINARY_UPLOAD_MAX_BYTES` (5 MiB default, configurable
-  up to 10 MiB). Files are held in memory only for the request.
-- **Ownership:** Manager-scoped Cloudinary folder; uploaded IDs are registered
+  maximum size is `IMGBB_UPLOAD_MAX_BYTES` (5 MiB default, configurable
+  up to 32 MiB). Files are held in memory only for the request.
+- **Ownership:** Manager-scoped ImgBB ownership record; uploaded IDs are registered
   to the manager before they can be attached to packages.
 - **Success:** `201`; the standard response envelope with this `data`:
 
 ```json
 {
-  "publicId": "caterpro/packages/66f000000000000000000010/<uuid>",
-  "url": "https://res.cloudinary.com/example/image/upload/…",
+  "publicId": "imgbb/packages/66f000000000000000000010/<uuid>",
+  "url": "https://i.ibb.co/example/…",
   "width": 1600,
   "height": 1000,
   "format": "webp"
@@ -482,8 +483,8 @@ an active Admin identity.
 - **Roles/auth:** Any authenticated active user.
 - **Ownership:** Updates only the authenticated user's profile image.
 - **Body:** Multipart form with a single `file` field.
-- **Validation:** JPEG, PNG, or WebP content signature; configured upload size limit; uploaded through server-side Cloudinary credentials.
-- **Success data:** updated safe profile; Cloudinary credentials and asset identifiers are not returned.
+- **Validation:** JPEG, PNG, or WebP content signature; configured upload size limit; uploaded through server-side ImgBB credentials.
+- **Success data:** updated safe profile; ImgBB credentials and asset identifiers are not returned.
 - **Possible errors:** `IMAGE_REQUIRED`, `INVALID_IMAGE`, `IMAGE_TOO_LARGE`, `IMAGE_STORAGE_UNAVAILABLE`, `IMAGE_UPLOAD_FAILED`.
 
 ## 8. Admin user management and Manager approval
@@ -580,7 +581,7 @@ an active Admin identity.
 ## 9. Manager package implementation note
 
 The manager APIs are implemented with owner-filtered MongoDB reads and writes,
-Cloudinary uploads tied to the authenticated manager, draft/published/archived
+ImgBB uploads tied to the authenticated manager, draft/published/archived
 lifecycle enforcement, and soft archival. The full request/response contract
 and Admin moderation endpoints are documented in sections 6.1 and 6.2 above.
 
@@ -868,7 +869,7 @@ All analytics endpoints enforce server-side role scoping and aggregate persisted
 - **Roles/auth:** Active Manager.
 - `GET /api/v1/manager/business-profile` returns only the authenticated Manager's profile (or `null` before setup).
 - `PATCH /api/v1/manager/business-profile` accepts an allowlisted business name, description, contact number, and address. Role, status, image URL, and other fields are rejected.
-- `POST /api/v1/manager/business-profile/image` accepts a server-validated JPEG, PNG, or WebP image up to the configured upload limit and stores it in the current Manager's Cloudinary profile.
+- `POST /api/v1/manager/business-profile/image` accepts a server-validated JPEG, PNG, or WebP image up to the configured upload limit and stores it through ImgBB for the current Manager.
 - Personal name, phone, and profile image use the authenticated user's `/api/v1/profiles/me` endpoints.
 - **Errors:** `VALIDATION_ERROR`, `INVALID_IMAGE`, `FORBIDDEN`, `ACCOUNT_INACTIVE`.
 
@@ -964,7 +965,7 @@ Package/category image workflows require an upload mechanism. If direct browser 
 - **Ownership:** upload folder/prefix derived from authenticated user; cannot select another owner.
 - **Body:** `{ "resourceType": "package" }` or `{ "resourceType": "category" }`.
 - **Validation:** allowlisted resource type, rate limited. Server applies size/type rules.
-- **Success data:** short-lived Cloudinary upload signature and required parameters.
+- **Success data:** short-lived provider upload signature and required parameters. Not implemented for ImgBB, which uses server-proxied uploads.
 - **Possible errors:** `VALIDATION_ERROR`, `FORBIDDEN`, `ACCOUNT_INACTIVE`, `RATE_LIMITED`.
 
 This endpoint is optional; server-proxied uploads are an alternative. The assignment has not specified upload transport.
@@ -1059,7 +1060,7 @@ HTTP/1.1 400 Bad Request
 | Categories                                  | `GET/POST /api/v1/categories`, `GET/PATCH/DELETE /api/v1/categories/:categoryId`                                                                                                                 |
 | Package CRUD                                | Public `GET /api/v1/packages`, `/api/v1/packages/featured`, `/api/v1/packages/:packageId`; Manager `POST/GET/PATCH/DELETE /api/v1/manager/packages`, owner-only item `GET/PATCH`, status `PATCH` |
 | Package search/filter                       | `GET /api/v1/packages`, `GET /api/v1/packages/featured`                                                                                                                                          |
-| Package images                              | Manager `POST/DELETE /api/v1/manager/packages/uploads`; server-validated Cloudinary assets                                                                                                       |
+| Package images                              | Manager `POST/DELETE /api/v1/manager/packages/uploads`; server-validated ImgBB assets                                                                                                       |
 | Admin package moderation                    | `GET /api/v1/admin/packages`, `PATCH /api/v1/admin/packages/:packageId/status`                                                                                                                   |
 | Customer bookings                           | `POST /api/v1/bookings`, `GET /api/v1/bookings/my`, `GET /api/v1/bookings/:id`, `PATCH /api/v1/bookings/:id/cancel`                                                                              |
 | Manager booking decisions                   | `GET /api/v1/manager/bookings`, `GET /api/v1/manager/bookings/:id`, `PATCH /api/v1/manager/bookings/:id/decision`                                                                                |

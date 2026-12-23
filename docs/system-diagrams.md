@@ -11,7 +11,7 @@ flowchart LR
     DB[(MongoDB / MongoDB Atlas)]
     SC[SSLCommerz]
     GM[Gemini API]
-    CL[Cloudinary]
+    CL[ImgBB]
 
     U --> NX
     NX -->|Auth cookies and public requests| BA
@@ -76,7 +76,7 @@ sequenceDiagram
     participant Next
     participant Express
     participant PackageService
-    participant Cloudinary
+    participant ImgBB
     participant MongoDB
 
     Manager->>Next: Submit package draft
@@ -85,8 +85,8 @@ sequenceDiagram
     Express->>Express: Validate Zod payload
     alt Image upload
         Express->>Express: Validate image type and size
-        Express->>Cloudinary: Signed/server upload
-        Cloudinary-->>Express: Secure image result
+        Express->>ImgBB: Server-proxied upload
+        ImgBB-->>Express: Secure image result
     end
     Express->>PackageService: Create or update package
     PackageService->>MongoDB: Resolve category and manager ownership

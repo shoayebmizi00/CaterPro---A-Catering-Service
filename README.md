@@ -106,7 +106,8 @@ docs/     Requirements, architecture, API, database, security and test docs
 - **Auth and security:** `better-auth` 1.7.30, `@better-auth/mongo-adapter`,
   `jose`
 - **Database and validation:** `mongodb` native driver, `zod`
-- **Uploads:** `multer`, `cloudinary`, `file-type`, `image-size`
+- **Uploads:** `multer`, ImgBB HTTP API (via built-in `fetch`), `file-type`,
+  `image-size`
 - **Testing:** `vitest`, `supertest`, `mongodb-memory-server`
 - **Linting:** `eslint`, `@eslint/js`, `globals`
 
@@ -136,12 +137,15 @@ Root `.env` (server-only):
   never commit it), `BETTER_AUTH_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`,
   `JWT_JWKS_URL`, `CLIENT_ORIGINS`.
 - Optional integrations: `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`,
-  `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`, `CLOUDINARY_CLOUD_NAME` /
-  `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET`, `GEMINI_API_KEY`,
+  `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`, `IMGBB_API_KEY`,
+  `IMGBB_TIMEOUT_MS`, `IMGBB_UPLOAD_MAX_BYTES`, `GEMINI_API_KEY`,
   `GEMINI_MODEL`, `GEMINI_TIMEOUT_MS`, `GEMINI_MAX_REQUESTS_PER_WINDOW`,
   `GEMINI_MAX_REQUESTS_PER_DAY`.
-- Uploads use local storage in development when Cloudinary is not configured;
-  production upload code requires Cloudinary credentials.
+- Uploads use local storage in development when ImgBB is not configured;
+  production upload code requires `IMGBB_API_KEY` from
+  <https://api.imgbb.com/>. ImgBB has no programmatic deletion API, so unused
+  remote images remain available by URL unless removed through the upload's
+  manual delete link.
 - Payment gateway variables (`SSLCOMMERZ_*`) are reserved and commented out
   because payment initiation is not implemented.
 

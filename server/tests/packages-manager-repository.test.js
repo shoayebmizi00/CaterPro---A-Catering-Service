@@ -79,9 +79,9 @@ describe("manager package repository ownership", () => {
     expect(getCollection).not.toHaveBeenCalledWith("bookings");
   });
 
-  it("keeps Cloudinary assets referenced by immutable booking snapshots", async () => {
+  it("keeps ImgBB assets referenced by immutable booking snapshots", async () => {
     const publicId =
-      "caterpro/packages/manager-one/8d4edb36-5d6e-4e16-a3df-2ca68f193856";
+      "imgbb/packages/manager-one/8d4edb36-5d6e-4e16-a3df-2ca68f193856";
     const asset = {
       managerId: "manager-one",
       publicId,

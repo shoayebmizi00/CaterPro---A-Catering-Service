@@ -61,7 +61,7 @@ and backup status cannot be verified from this checkout.
 - Uploads have a configured size limit and validate both declared and
   signature-detected image types in
   [server/src/modules/packages/package-upload.middleware.js](../server/src/modules/packages/package-upload.middleware.js) and
-  [server/src/modules/packages/packages.service.js](../server/src/modules/packages/packages.service.js); Cloudinary uploads use
+  [server/src/modules/packages/packages.service.js](../server/src/modules/packages/packages.service.js); ImgBB uploads use
   secure URLs.
 - Gemini access stays server-side; the AI flow applies request limits,
   timeouts, response validation, and matches recommendations to retrieved

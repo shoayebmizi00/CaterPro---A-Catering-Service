@@ -12,6 +12,8 @@ const slugSchema = z
   .max(120)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
+const categoryImageHosts = new Set(["i.ibb.co", "i.ibb.co.com"]);
+
 const imageSchema = z
   .object({
     url: z
@@ -21,9 +23,9 @@ const imageSchema = z
         const url = new URL(value);
         return (
           url.protocol === "https:" &&
-          url.hostname === "res.cloudinary.com"
+          categoryImageHosts.has(url.hostname.toLowerCase())
         );
-      }, "Category images must use HTTPS Cloudinary URLs."),
+      }, "Category images must use HTTPS ImgBB URLs."),
     publicId: z.string().trim().min(1).max(255),
   })
   .strict();

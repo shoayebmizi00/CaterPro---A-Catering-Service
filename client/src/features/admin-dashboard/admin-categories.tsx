@@ -33,6 +33,16 @@ import {
   type AdminCategory,
 } from "./api";
 
+function isSupportedCategoryImageUrl(value: string) {
+  if (value === "") return true;
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return (
+    url.protocol === "https:" &&
+    ["i.ibb.co", "i.ibb.co.com"].includes(url.hostname.toLowerCase())
+  );
+}
+
 const categorySchema = z.object({
   name: z.string().trim().min(2, "Enter at least 2 characters.").max(100),
   slug: z
@@ -54,11 +64,8 @@ const categorySchema = z.object({
     .string()
     .trim()
     .refine(
-      (value) =>
-        value === "" ||
-        (value.startsWith("https://res.cloudinary.com/") &&
-          URL.canParse(value)),
-      "Enter an HTTPS Cloudinary image URL, or leave it empty.",
+      isSupportedCategoryImageUrl,
+      "Enter an HTTPS ImgBB image URL, or leave it empty.",
     ),
 });
 
@@ -354,13 +361,13 @@ export function AdminCategories() {
               <FormField
                 id="category-image"
                 label="Image URL"
-                description="Optional HTTPS Cloudinary URL."
+                description="Optional HTTPS ImgBB URL."
                 error={form.formState.errors.image?.message}
               >
                 <Input
                   id="category-image"
                   type="url"
-                  placeholder="https://res.cloudinary.com/…"
+                  placeholder="https://i.ibb.co/…"
                   aria-invalid={Boolean(form.formState.errors.image)}
                   {...form.register("image")}
                 />

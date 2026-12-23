@@ -5,7 +5,7 @@ import { AppError } from "../../utils/app-error.js";
 const imageUpload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: env.CLOUDINARY_UPLOAD_MAX_BYTES,
+    fileSize: env.IMGBB_UPLOAD_MAX_BYTES,
     files: 1,
   },
 });

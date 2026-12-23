@@ -193,8 +193,8 @@ Limit behavior must use a safe user-facing response and centralized logging.
 
 ## 12. Image security
 
-- Cloudinary credentials remain server-only.
-- use server-side signed upload or unsigned Cloudinary preset only if no unsafe action is exposed.
+- ImgBB API key remains server-only.
+- upload images only through the server; do not expose ImgBB credentials to the browser.
 - validate image file type and size before upload.
 - store public IDs and URLs with ownership.
 - reject scripts, executable, and mismatched MIME content.
@@ -237,7 +237,7 @@ Limit behavior must use a safe user-facing response and centralized logging.
 
 ## 16. Data and logging security
 
-- never log passwords, JWTs, session tokens, Cloudinary secrets, Gemini keys, or full payment secrets.
+- never log passwords, JWTs, session tokens, ImgBB API keys, Gemini keys, or full payment secrets.
 - redact emails and addresses where event logs do not require them.
 - audit privileged and financial actions.
 - restrict MongoDB credentials by least privilege.

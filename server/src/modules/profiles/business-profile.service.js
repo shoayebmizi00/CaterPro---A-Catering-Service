@@ -4,7 +4,7 @@ import { AppError } from "../../utils/app-error.js";
 import {
   deleteBusinessProfileImage,
   uploadBusinessProfileImage,
-} from "../../services/cloudinary.js";
+} from "../../services/image-storage.js";
 import {
   findManagerBusinessProfile,
   saveManagerBusinessProfile,

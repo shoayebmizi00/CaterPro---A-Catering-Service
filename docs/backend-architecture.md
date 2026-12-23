@@ -67,7 +67,7 @@ server/
         <business-module>.repository.js
         <business-module>.validation.js
     services/
-      cloudinary.js
+      image-storage.js
       health.service.js
     routes/
       health.routes.js
@@ -88,7 +88,7 @@ server/
 ```
 
 Authentication, Admin role management, public catalog discovery, manager
-package/menu management, Cloudinary image storage, and Admin package moderation
+package/menu management, ImgBB image storage, and Admin package moderation
 are implemented, as are Customer booking requests, Customer-owned booking reads,
 Pending-only cancellation, Manager booking decisions, event progression, and
 transactional in-app notification events, and persistent user-scoped notification
@@ -249,12 +249,14 @@ are immutable and untouched.
 
 Image uploads use route-local Multer memory storage with a configured byte
 limit, JPEG/PNG/WebP MIME and file-signature checks, then a server-side
-Cloudinary upload. Successful assets are registered in `packageAssets` with
+ImgBB upload. Successful assets are registered in `packageAssets` with
 their owner, public ID, URL, and dimensions. Package bodies reference those
 registered IDs rather than submitting arbitrary URLs. Image cleanup checks
 that no package, menu, or historical booking snapshot references the asset
-before deleting it from Cloudinary. Cloudinary credentials are server-only;
-without them the API returns `IMAGE_STORAGE_UNAVAILABLE`.
+before removing its database reference. ImgBB has no programmatic delete API,
+so remote files remain until removed manually via `delete_url`. ImgBB
+credentials are server-only; without them the API returns
+`IMAGE_STORAGE_UNAVAILABLE`.
 
 ## 8. Implemented API and authentication conventions
 
@@ -334,12 +336,12 @@ may return an archived package to Draft or Published after validation.
 - no tool execution or booking mutation.
 - safe fallback on provider failure.
 
-### Cloudinary
+### ImgBB
 
 - Server-proxied buffered upload from the authenticated Manager.
 - image type and size validation.
-- server-only API credentials.
-- deletion and public ID ownership handling.
+- server-only `IMGBB_API_KEY`.
+- public ID ownership handling; ImgBB provides no programmatic image deletion.
 
 ## 11. Configuration
 
@@ -352,7 +354,7 @@ Central environment configuration validates:
 - frontend URL.
 - SSLCommerz credentials and callback URLs.
 - Gemini key and model.
-- Cloudinary credentials.
+- ImgBB API key.
 - rate limits.
 - log level.
 - environment name.

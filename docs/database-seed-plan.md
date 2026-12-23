@@ -74,7 +74,7 @@ Package seed documents must include:
 - fixed positive `Decimal128` price;
 - minimum guest count;
 - embedded menu;
-- Cloudinary placeholder or explicitly test asset URL;
+- ImgBB placeholder or explicitly test asset URL;
 - availability object.
 
 Test assets must be development/test assets or curated valid assets. Placeholder production content is prohibited.
@@ -146,7 +146,7 @@ Development/test cleanup must:
 
 - delete only records carrying a test seed identifier or test database prefix;
 - revoke test BetterAuth sessions;
-- remove test Cloudinary assets if assignment-approved;
+- remove test ImgBB assets if assignment-approved;
 - leave production databases untouched.
 
 The cleanup command must refuse to run unless the environment is `development` or `test`.

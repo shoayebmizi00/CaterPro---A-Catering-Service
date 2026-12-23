@@ -12,7 +12,7 @@ import {
   deletePackageImage,
   isPackageImageStorageAvailable,
   uploadPackageImage,
-} from "../../services/cloudinary.js";
+} from "../../services/image-storage.js";
 import {
   archiveManagerPackage,
   findActivePackageCategory,
@@ -34,7 +34,7 @@ import {
 
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MANAGER_ASSET_ID =
-  /^(?:caterpro|local)\/packages\/([a-f\d]{24})\/[a-f\d-]{36}(?:\.(?:jpg|png|webp))?$/i;
+  /^(?:imgbb|caterpro|local)\/packages\/([a-f\d]{24})\/[a-f\d-]{36}(?:\.(?:jpg|png|webp))?$/i;
 
 function assertOwnedAssetId(managerId, publicId) {
   const match = MANAGER_ASSET_ID.exec(publicId);
@@ -151,7 +151,7 @@ export async function uploadManagerPackageImage(managerId, file) {
       "Image storage is not configured.",
     );
   }
-  if (!file?.buffer || file.size > env.CLOUDINARY_UPLOAD_MAX_BYTES) {
+  if (!file?.buffer || file.size > env.IMGBB_UPLOAD_MAX_BYTES) {
     throw new AppError(
       413,
       "IMAGE_TOO_LARGE",

@@ -55,7 +55,7 @@ const groundedPackage = {
       isIncluded: true,
     },
   ],
-  images: ["https://res.cloudinary.com/demo/image/upload/example.jpg"],
+  images: ["https://i.ibb.co/demo/example.jpg"],
 };
 
 const secondGroundedPackage = {

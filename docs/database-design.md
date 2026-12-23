@@ -17,7 +17,7 @@ BetterAuth collection names and fields must remain compatible with the installed
 | `jwks`                     | BetterAuth JWT plugin               | JWT signing public/private key records                       |
 | `categories`               | CaterPro                            | Public catering categories                                   |
 | `packages`                 | CaterPro                            | Manager-owned fixed-price packages                           |
-| `packageAssets`            | CaterPro                            | Manager-owned Cloudinary uploads pending or used by packages |
+| `packageAssets`            | CaterPro                            | Manager-owned ImgBB uploads pending or used by packages     |
 | `bookings`                 | CaterPro                            | Customer bookings and immutable snapshots                    |
 | `payments`                 | CaterPro                            | Gateway payment attempts and verified outcomes               |
 | `notifications`            | CaterPro                            | In-app notification records                                  |
@@ -90,7 +90,7 @@ BetterAuth custom fields must configure `input: false` for `role`, `status`, and
   role: "customer",
   status: "active",
   phone: "+8801700000000",
-  profileImageUrl: "https://res.cloudinary.com/demo/image/upload/customer-avatar.jpg",
+  profileImageUrl: "https://i.ibb.co/demo/customer-avatar.jpg",
   businessProfile: null,
   createdAt: ISODate("2026-01-10T09:00:00Z"),
   updatedAt: ISODate("2026-01-10T09:00:00Z")
@@ -229,8 +229,8 @@ Fields and key storage details are BetterAuth/JWT-plugin-owned and may vary by i
 | `slug`           | string         | Lowercase unique URL key       |
 | `description`    | string         | Required or validated optional |
 | `image`          | object or null | Public image metadata          |
-| `image.url`      | string         | Cloudinary/CDN URL             |
-| `image.publicId` | string         | Cloudinary public ID           |
+| `image.url`      | string         | ImgBB/CDN URL                  |
+| `image.publicId` | string         | ImgBB asset public ID          |
 | `icon`           | string or null | Optional icon identifier       |
 | `isActive`       | bool           | Controls category use          |
 | `createdAt`      | Date           | Set once                       |
@@ -245,7 +245,7 @@ Example:
   slug: "wedding",
   description: "Complete catering packages for weddings and receptions.",
   image: {
-    url: "https://res.cloudinary.com/demo/image/upload/caterpro/categories/wedding.jpg",
+    url: "https://i.ibb.co/demo/wedding.jpg",
     publicId: "caterpro/categories/wedding"
   },
   icon: "heart",
@@ -267,7 +267,7 @@ Validation prohibits unknown enum or unsafe fields at write boundaries and is de
 | `name`                  | string                    | 2–100 characters                       |
 | `slug`                  | string                    | Unique public package slug             |
 | `description`           | string                    | Required                               |
-| `images`                | array of objects          | Cloudinary image metadata              |
+| `images`                | array of objects          | ImgBB image metadata                   |
 | `pricePerPerson`        | Decimal128                | Greater than zero                      |
 | `currency`              | string                    | e.g. `BDT`                             |
 | `minGuestCount`         | Int32                     | Greater than zero                      |
@@ -311,7 +311,7 @@ Example:
   description: "A complete wedding menu for formal receptions.",
   images: [
     {
-      url: "https://res.cloudinary.com/demo/image/upload/caterpro/packages/66f000000000000000000010/8d4edb36-5d6e-4e16-a3df-2ca68f193856.png",
+      url: "https://i.ibb.co/demo/8d4edb36-5d6e-4e16-a3df-2ca68f193856.png",
       publicId: "caterpro/packages/66f000000000000000000010/8d4edb36-5d6e-4e16-a3df-2ca68f193856",
       width: 1600,
       height: 1000,
@@ -407,7 +407,7 @@ Example:
     categoryName: "Wedding",
     images: [
       {
-        url: "https://res.cloudinary.com/demo/image/upload/caterpro/packages/royal-feast.jpg",
+        url: "https://i.ibb.co/demo/royal-feast.jpg",
         publicId: "caterpro/packages/royal-feast",
         sortOrder: 1
       }

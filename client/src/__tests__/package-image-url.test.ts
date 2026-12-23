@@ -7,12 +7,18 @@ import {
 } from "@/lib/image-url";
 
 describe("supported package image URLs", () => {
-  it("accepts Cloudinary and trusted local uploads only", () => {
+  it("accepts ImgBB and trusted local uploads only", () => {
+    expect(
+      isSupportedImageUrl("https://i.ibb.co/example/example.png"),
+    ).toBe(true);
+    expect(
+      isSupportedImageUrl("https://i.ibb.co.com/example/example.png"),
+    ).toBe(true);
     expect(
       isSupportedImageUrl(
         "https://res.cloudinary.com/caterpro/image/upload/example.png",
       ),
-    ).toBe(true);
+    ).toBe(false);
 
     const apiOrigin = new URL(apiBaseUrl).origin;
     const authOrigin = new URL(authBaseUrl).origin;
@@ -28,9 +34,7 @@ describe("supported package image URLs", () => {
       isSupportedImageUrl(`${apiOrigin}/uploads/private/example.png`),
     ).toBe(false);
     expect(
-      isLocalUploadUrl(
-        "https://res.cloudinary.com/caterpro/image/upload/example.png",
-      ),
+      isLocalUploadUrl("https://i.ibb.co/example/example.png"),
     ).toBe(false);
   });
 
@@ -39,8 +43,7 @@ describe("supported package image URLs", () => {
     const localUpload = `${apiOrigin}/uploads/packages/example.png`;
     expect(getNextImageSrc(localUpload)).toBe("/uploads/packages/example.png");
 
-    const cloudinary =
-      "https://res.cloudinary.com/caterpro/image/upload/example.png";
-    expect(getNextImageSrc(cloudinary)).toBe(cloudinary);
+    const imgbb = "https://i.ibb.co/example/example.png";
+    expect(getNextImageSrc(imgbb)).toBe(imgbb);
   });
 });

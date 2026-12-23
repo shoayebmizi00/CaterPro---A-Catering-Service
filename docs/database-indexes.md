@@ -66,7 +66,7 @@ Manager is acting.
 
 | Index                  | Keys                              | Options        | Query support                              |
 | ---------------------- | --------------------------------- | -------------- | ------------------------------------------ |
-| unique asset public ID | `{ publicId: 1 }`                 | `unique: true` | Prevent duplicate Cloudinary asset records |
+| unique asset public ID | `{ publicId: 1 }`                 | `unique: true` | Prevent duplicate ImgBB asset records      |
 | Manager asset history  | `{ managerId: 1, createdAt: -1 }` | non-unique     | Owner checks and image cleanup             |
 
 The text index is optional if search requirements require Atlas Search or language-token support. It should not be assumed to replace advanced search requirements.

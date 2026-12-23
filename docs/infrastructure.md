@@ -14,7 +14,7 @@ Express
   -> BetterAuth auth handlers
   -> SSLCommerz sandbox
   -> Gemini development API
-  -> Cloudinary development credentials
+  -> ImgBB development API key (optional)
 ```
 
 Alternative: Next.js rewrites/proxy to Express for same-origin routing during development, while preserving explicit CORS configuration. Production remains separate origins.
@@ -25,7 +25,7 @@ Alternative: Next.js rewrites/proxy to Express for same-origin routing during de
 
 - local MongoDB or dedicated Atlas development cluster;
 - sandbox SSLCommerz;
-- separate Cloudinary folder/preset;
+- ImgBB API key or local development upload storage;
 - Gemini development key;
 - HTTP allowed only on loopback;
 - verbose server logs;
@@ -46,7 +46,7 @@ Alternative: Next.js rewrites/proxy to Express for same-origin routing during de
 - SSLCommerz sandbox initially, then production credentials only after verification;
 - Vercel frontend;
 - Render or Railway backend;
-- production Cloudinary account/resources;
+- production ImgBB API key;
 - production Gemini key;
 - centralized structured logging;
 - HTTPS only.
@@ -61,7 +61,7 @@ Internet
 
 Render/Railway -> SSLCommerz
 Render/Railway -> Gemini
-Render/Railway -> Cloudinary
+Render/Railway -> ImgBB
 SSLCommerz -> Render/Railway callback endpoint
 ```
 
@@ -172,16 +172,20 @@ Both providers are required in production. For local development, set each
 provider's ID and secret together; an unconfigured provider returns an
 authentication error instead of being silently enabled.
 
-Cloudinary is optional for API startup and local development. Without
-Cloudinary, development stores uploaded package and profile images under
+ImgBB is optional for API startup and local development. Without ImgBB,
+development stores uploaded package and profile images under
 `server/uploads/`, served by the API; this directory is ignored by Git and
 should be backed up only if the local environment needs persistence. Production
-uploads require Cloudinary credentials:
+uploads require an ImgBB API key:
 
-- `CLOUDINARY_CLOUD_NAME`
-- `CLOUDINARY_API_KEY`
-- `CLOUDINARY_API_SECRET`
-- `CLOUDINARY_UPLOAD_MAX_BYTES` (optional; default 5 MiB, maximum 10 MiB)
+- `IMGBB_API_KEY` (from <https://api.imgbb.com/>)
+- `IMGBB_TIMEOUT_MS` (optional; default 15 seconds)
+- `IMGBB_UPLOAD_MAX_BYTES` (optional; default 5 MiB, maximum 32 MiB)
+
+ImgBB has no programmatic deletion endpoint. Removing an image from a package
+or replacing a profile image updates MongoDB immediately, while the old ImgBB
+file remains publicly reachable unless it is removed manually through the upload
+response's `delete_url`.
 
 Public Next.js variables must contain only safe values. Secrets must never use a `NEXT_PUBLIC_` prefix.
 

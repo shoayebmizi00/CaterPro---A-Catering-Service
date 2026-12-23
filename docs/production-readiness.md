@@ -30,7 +30,7 @@ running; deployment configuration and real credentials were not tested.
 | Backups and recovery          | **Unverified**          | Atlas backup/PITR configuration and a restore drill cannot be verified from this repository or local environment. Configure backups and test recovery against a separate environment.                                      |
 | Error monitoring and alerting | **Missing**             | Structured logs exist, but no deployed log sink, exception monitor, uptime alert, or service-level alert was verified.                                                                                                     |
 | Multi-instance rate limits    | **Conditional blocker** | Rate limiting is process-local. Configure a shared store before horizontally scaling API instances so limits are consistent.                                                                                               |
-| Production image storage      | Conditional             | Production upload code requires Cloudinary configuration; local disk storage is development-only. Validate upload limits, CDN delivery, and account separation in deployment.                                              |
+| Production image storage      | Conditional             | Production upload code requires an `IMGBB_API_KEY`; local disk storage is development-only. Validate upload limits, ImgBB delivery/host allowlisting, and the fact that ImgBB has no programmatic delete API in deployment.                                   |
 | SEO sitemap coverage          | Implemented             | Robots and metadata exist. The sitemap now includes static public routes plus published package URLs when the public catalog API is reachable, with a static-only fallback if it is not.                                    |
 | Production workload testing   | **Unverified**          | No representative production dataset, load test, real API latency, or MongoDB query-plan measurement was available.                                                                                                        |
 
@@ -57,7 +57,7 @@ running; deployment configuration and real credentials were not tested.
    instance.
 4. Run production-like load tests and capture database `explain()` plans for
    public catalog, owner-scoped lists, and analytics with representative data.
-5. Test the deployment's health-probe paths, HTTPS origins, Cloudinary upload
+5. Test the deployment's health-probe paths, HTTPS origins, ImgBB upload
    delivery, OAuth callbacks, and graceful shutdown.
 
 ### P2 — operational quality

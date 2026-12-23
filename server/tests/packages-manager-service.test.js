@@ -50,7 +50,7 @@ vi.mock("../src/services/notifications.js", () => ({
   createNotificationEvent: mocks.createNotificationEvent,
 }));
 
-vi.mock("../src/services/cloudinary.js", () => ({
+vi.mock("../src/services/image-storage.js", () => ({
   deletePackageImage: mocks.deletePackageImage,
   isPackageImageStorageAvailable: mocks.isPackageImageStorageAvailable,
   uploadPackageImage: mocks.uploadPackageImage,
@@ -151,7 +151,7 @@ describe("manager package service", () => {
     expect(mocks.insertPackageAsset).not.toHaveBeenCalled();
   });
 
-  it("does not record an asset when Cloudinary upload fails", async () => {
+  it("does not record an asset when ImgBB upload fails", async () => {
     mocks.isPackageImageStorageAvailable.mockReturnValue(true);
     mocks.uploadPackageImage.mockRejectedValue(
       new AppError(502, "IMAGE_UPLOAD_FAILED", "Upload failed."),
@@ -237,12 +237,12 @@ describe("manager package service", () => {
     expect(mocks.createNotificationEvent).toHaveBeenCalledOnce();
   });
 
-  it("records the authenticated owner and Cloudinary metadata after upload", async () => {
+  it("records the authenticated owner and ImgBB metadata after upload", async () => {
     mocks.isPackageImageStorageAvailable.mockReturnValue(true);
     mocks.uploadPackageImage.mockResolvedValue({
       publicId:
-        "caterpro/packages/66f000000000000000000002/8d4edb36-5d6e-4e16-a3df-2ca68f193856",
-      url: "https://res.cloudinary.com/caterpro/image/upload/example.png",
+        "imgbb/packages/66f000000000000000000002/8d4edb36-5d6e-4e16-a3df-2ca68f193856",
+      url: "https://i.ibb.co/example/example.png",
       width: 1,
       height: 1,
       format: "png",
@@ -260,7 +260,7 @@ describe("manager package service", () => {
       }),
     ).resolves.toMatchObject({
       publicId:
-        "caterpro/packages/66f000000000000000000002/8d4edb36-5d6e-4e16-a3df-2ca68f193856",
+        "imgbb/packages/66f000000000000000000002/8d4edb36-5d6e-4e16-a3df-2ca68f193856",
       width: 1,
       format: "png",
     });

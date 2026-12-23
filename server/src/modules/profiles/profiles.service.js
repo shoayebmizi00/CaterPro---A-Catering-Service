@@ -4,7 +4,7 @@ import { AppError } from "../../utils/app-error.js";
 import {
   deleteProfileImage,
   uploadProfileImage,
-} from "../../services/cloudinary.js";
+} from "../../services/image-storage.js";
 import { findProfile, updateProfile } from "./profiles.repository.js";
 
 const supportedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);

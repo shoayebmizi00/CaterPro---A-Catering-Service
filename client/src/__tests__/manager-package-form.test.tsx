@@ -118,11 +118,11 @@ describe("manager package form", () => {
     });
   });
 
-  it("keeps Cloudinary package image previews optimized", async () => {
+  it("keeps ImgBB package image previews optimized", async () => {
     const user = userEvent.setup();
     mocks.uploadManagerPackageImage.mockResolvedValue({
-      publicId: "caterpro/packages/test.png",
-      url: "https://res.cloudinary.com/caterpro/image/upload/test.png",
+      publicId: "imgbb/packages/test.png",
+      url: "https://i.ibb.co/example/test.png",
       width: 1,
       height: 1,
       format: "png",
