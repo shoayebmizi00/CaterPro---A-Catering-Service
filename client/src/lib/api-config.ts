@@ -1,4 +1,7 @@
-const configuredApiUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+// Read NEXT_PUBLIC_* variables literally so Next.js can inline them into the
+// browser bundle; dynamic process.env[name] lookups are not replaced.
+const configuredApiUrl =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || undefined;
 
 if (!configuredApiUrl) {
   throw new Error(
@@ -22,8 +25,8 @@ if (
 
 export const apiBaseUrl = `${parsedApiUrl.origin}${apiPath}`;
 const configuredAuthUrl =
-  process.env.NEXT_PUBLIC_AUTH_BASE_URL ??
-  process.env.NEXT_PUBLIC_SITE_URL ??
+  process.env.NEXT_PUBLIC_AUTH_BASE_URL?.trim() ||
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
   "http://localhost:3000";
 const parsedAuthUrl = new URL(configuredAuthUrl);
 
