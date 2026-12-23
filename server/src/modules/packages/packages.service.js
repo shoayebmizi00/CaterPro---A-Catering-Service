@@ -16,6 +16,7 @@ import {
 import {
   archiveManagerPackage,
   findActivePackageCategory,
+  findAdminPackageRecord,
   findPackageForAdmin,
   findManagerPackage,
   findOwnedPackageAssets,
@@ -26,6 +27,7 @@ import {
   listAdminPackages,
   listManagerPackages,
   removePackageAsset,
+  updateAdminPackage,
   updateManagerPackage,
   updateManagerPackageStatus,
   updateAdminPackageStatus,
@@ -315,6 +317,93 @@ export async function moderatePackageStatus(packageId, status, actorId) {
     }
   }
   return updated;
+}
+
+async function requireAdminPackageRecord(packageId) {
+  const packageDocument = await findAdminPackageRecord(packageId);
+  if (!packageDocument) {
+    throw new AppError(404, "PACKAGE_NOT_FOUND", "The package was not found.");
+  }
+  return packageDocument;
+}
+
+export async function editAdminPackage(packageId, input, actorId) {
+  const current = await requireAdminPackageRecord(packageId);
+  const category = await findActivePackageCategory(input.categoryId);
+  if (!category) {
+    throw new AppError(
+      400,
+      "INVALID_CATEGORY",
+      "Select an active package category.",
+    );
+  }
+  const packageData = await resolvePackageInput(current.managerId, input);
+  packageData.publicationStatus = current.publicationStatus;
+  if (packageData.publicationStatus === "published") {
+    assertPublishable(packageData, category);
+  }
+  const updated = await updateAdminPackage(packageId, packageData);
+  if (!updated) {
+    throw new AppError(404, "PACKAGE_NOT_FOUND", "The package was not found.");
+  }
+
+  try {
+    await cleanupUnusedAssets(
+      current.managerId,
+      packageAssetReferences(current).filter(
+        (publicId) => !packageAssetReferences(input).includes(publicId),
+      ),
+    );
+  } catch {
+    throw new AppError(
+      502,
+      "PACKAGE_SAVED_IMAGE_CLEANUP_FAILED",
+      "The package was updated, but removed images could not be cleaned up.",
+    );
+  }
+
+  await recordAdminAudit({
+    actorId,
+    action: "PACKAGE_UPDATED",
+    resourceType: "package",
+    resourceId: packageId,
+    details: {
+      name: updated.name,
+      pricePerPerson: String(updated.pricePerPerson),
+      categoryId: input.categoryId,
+      publicationStatus: updated.publicationStatus,
+    },
+  });
+
+  const managerId = current.managerId ? String(current.managerId) : null;
+  if (managerId) {
+    try {
+      await createNotificationEvent({
+        userId: managerId,
+        type: "PACKAGE_UPDATED",
+        title: "Package details updated",
+        message: `An administrator updated the details for your ${updated.name} package.`,
+        relatedResource: { type: "package", id: String(updated.id ?? packageId) },
+        dedupeKey: `PACKAGE_UPDATED:${packageId}:${updated.updatedAt ?? Date.now()}`,
+      });
+    } catch (error) {
+      logger.warn(
+        { error, packageId },
+        "Package update notification could not be persisted",
+      );
+    }
+  }
+  return updated;
+}
+
+export async function uploadAdminPackageImage(packageId, file) {
+  const current = await requireAdminPackageRecord(packageId);
+  return uploadManagerPackageImage(current.managerId, file);
+}
+
+export async function removeUnusedAdminPackageImages(packageId, publicIds) {
+  const current = await requireAdminPackageRecord(packageId);
+  return removeUnusedManagerPackageImages(current.managerId, publicIds);
 }
 
 export async function getManagerPackage(managerId, packageId) {

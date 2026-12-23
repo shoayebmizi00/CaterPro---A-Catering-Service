@@ -6,6 +6,7 @@ import {
   archiveManagerPackageController,
   changeManagerPackageStatusController,
   createManagerPackageController,
+  editAdminPackageController,
   editManagerPackageController,
   getManagerPackageController,
   getPackage,
@@ -15,7 +16,9 @@ import {
   listManagerPackagesController,
   moderatePackageStatusController,
   listPackages,
+  removeUnusedAdminPackageImagesController,
   removeUnusedManagerPackageImagesController,
+  uploadAdminPackageImageController,
   uploadManagerPackageImageController,
 } from "./packages.controller.js";
 import {
@@ -117,4 +120,26 @@ adminPackagesRouter.patch(
     body: packageStatusBodySchema,
   }),
   moderatePackageStatusController,
+);
+adminPackagesRouter.patch(
+  "/:packageId",
+  validateRequest({
+    params: packageIdParamsSchema,
+    body: packageUpdateSchema,
+  }),
+  editAdminPackageController,
+);
+adminPackagesRouter.post(
+  "/:packageId/uploads",
+  validateRequest({ params: packageIdParamsSchema }),
+  receivePackageImage,
+  uploadAdminPackageImageController,
+);
+adminPackagesRouter.delete(
+  "/:packageId/uploads",
+  validateRequest({
+    params: packageIdParamsSchema,
+    body: packageAssetCleanupBodySchema,
+  }),
+  removeUnusedAdminPackageImagesController,
 );

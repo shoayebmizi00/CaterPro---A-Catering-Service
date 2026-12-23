@@ -378,14 +378,32 @@ and `url` uses an approved ImgBB host.
 
 ## 6.2 Admin package moderation
 
-Admin moderation is separate from the manager-owned package APIs and requires
-an active Admin identity.
+Admin moderation and package-content editing are separate from the manager-owned
+package APIs and require an active Admin identity. Admin content edits preserve
+the current publication status; visibility changes must use the dedicated
+moderation endpoint. Existing bookings retain their stored package/menu
+snapshots.
 
 ### GET `/api/v1/admin/packages`
 
 - **Query:** `q`, `status`, `page`, and `limit` use the manager list conventions.
 - **Success:** Paginated package list across managers for moderation.
 - **Possible errors:** `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`.
+
+### PATCH `/api/v1/admin/packages/:packageId`
+
+- **Body:** Same package-content fields as manager package updates: `name`,
+  `description`, `categoryId`, `pricePerPerson`, `minGuestCount`, `images`,
+  `menuItems`, and `additionalInformation`. Manager ownership, publication
+  status, and payment/booking fields are not accepted.
+- **Behavior:** Updates package content across manager accounts. The category
+  must be active; published packages must remain complete. Removed images are
+  cleaned up only when no package or booking snapshot references them.
+- **Audit/notification:** Records `PACKAGE_UPDATED` with the Admin actor and
+  notifies the owning manager.
+- **Success:** Updated package.
+- **Possible errors:** `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`,
+  `PACKAGE_NOT_FOUND`, `INVALID_CATEGORY`, `PACKAGE_INCOMPLETE`.
 
 ### PATCH `/api/v1/admin/packages/:packageId/status`
 
@@ -396,6 +414,22 @@ an active Admin identity.
 - **Success:** Moderated package.
 - **Possible errors:** `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`,
   `PACKAGE_NOT_FOUND`, `PACKAGE_INCOMPLETE`, `INVALID_CATEGORY`.
+
+### POST `/api/v1/admin/packages/:packageId/uploads`
+
+- **Body:** Multipart form with a `file` field (JPEG, PNG, or WebP within the
+  configured image size limit).
+- **Behavior:** Uploads an image under the package owner's asset scope.
+- **Possible errors:** `UNAUTHENTICATED`, `FORBIDDEN`, `PACKAGE_NOT_FOUND`,
+  `IMAGE_REQUIRED`, `UNSUPPORTED_IMAGE_TYPE`, `IMAGE_TOO_LARGE`.
+
+### DELETE `/api/v1/admin/packages/:packageId/uploads`
+
+- **Body:** `{ "publicIds": ["caterpro/packages/<manager-id>/<uuid>"] }`.
+- **Behavior:** Removes only unreferenced assets under the owning manager's
+  scope; package and booking snapshots remain intact.
+- **Possible errors:** `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`,
+  `PACKAGE_NOT_FOUND`, `INVALID_IMAGE`.
 
 ## 6.3 Public contact and newsletter
 
@@ -1058,27 +1092,27 @@ HTTP/1.1 400 Bad Request
 
 ## 21. Endpoint coverage matrix
 
-| Required capability                         | Endpoint(s)                                                                                                                                                                                      |
+| Required capability                         | Endpoint(s)                                                                                                                                                                                                       |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Authentication integration and current user | BetterAuth `/api/auth/*`; `GET /api/v1/auth/me`                                                                                                                                                  |
-| User profiles                               | `GET/PATCH /api/v1/profiles/me`, `POST /api/v1/profiles/me/image`                                                                                                                                |
-| Admin user management                       | `GET /api/v1/admin/users`, `GET /api/v1/admin/users/:userId`, `PATCH /api/v1/admin/users/:userId/role`, `PATCH /api/v1/admin/users/:userId/status`                                               |
-| Manager approval and activation             | `POST /api/v1/admin/users/:userId/manager-approval`; `PATCH /api/v1/admin/users/:userId/status`                                                                                                  |
-| Categories                                  | `GET/POST /api/v1/categories`, `GET/PATCH/DELETE /api/v1/categories/:categoryId`                                                                                                                 |
-| Package CRUD                                | Public `GET /api/v1/packages`, `/api/v1/packages/featured`, `/api/v1/packages/:packageId`; Manager `POST/GET/PATCH/DELETE /api/v1/manager/packages`, owner-only item `GET/PATCH`, status `PATCH` |
-| Package search/filter                       | `GET /api/v1/packages`, `GET /api/v1/packages/featured`                                                                                                                                          |
-| Package images                              | Manager `POST/DELETE /api/v1/manager/packages/uploads`; server-validated Cloudinary (preferred) or ImgBB assets                                                                            |
-| Admin package moderation                    | `GET /api/v1/admin/packages`, `PATCH /api/v1/admin/packages/:packageId/status`                                                                                                                   |
-| Customer bookings                           | `POST /api/v1/bookings`, `GET /api/v1/bookings/my`, `GET /api/v1/bookings/:id`, `PATCH /api/v1/bookings/:id/cancel`                                                                              |
-| Manager booking decisions                   | `GET /api/v1/manager/bookings`, `GET /api/v1/manager/bookings/:id`, `PATCH /api/v1/manager/bookings/:id/decision`                                                                                |
-| Event progress                              | `GET /api/v1/manager/events`, `PATCH /api/v1/bookings/:id/status`                                                                                                                                |
-| Payment initiation                          | `POST /api/v1/bookings/:bookingId/payment-session` implemented with SSLCommerz Sandbox hosted checkout                                                                                           |
-| Payment verification                        | `POST /api/v1/payments/sslcommerz/callback` plus `/ipn` and browser return endpoints implemented; read-only `GET /api/v1/payments/:paymentId/verification` remains contract only                 |
-| Payment history                             | Customer-owned `GET /api/v1/payments` and read-only Manager-owned `GET /api/v1/manager/payments` implemented; payment detail reads remain contract only                                          |
+| Authentication integration and current user | BetterAuth `/api/auth/*`; `GET /api/v1/auth/me`                                                                                                                                                                   |
+| User profiles                               | `GET/PATCH /api/v1/profiles/me`, `POST /api/v1/profiles/me/image`                                                                                                                                                 |
+| Admin user management                       | `GET /api/v1/admin/users`, `GET /api/v1/admin/users/:userId`, `PATCH /api/v1/admin/users/:userId/role`, `PATCH /api/v1/admin/users/:userId/status`                                                                |
+| Manager approval and activation             | `POST /api/v1/admin/users/:userId/manager-approval`; `PATCH /api/v1/admin/users/:userId/status`                                                                                                                   |
+| Categories                                  | `GET/POST /api/v1/categories`, `GET/PATCH/DELETE /api/v1/categories/:categoryId`                                                                                                                                  |
+| Package CRUD                                | Public `GET /api/v1/packages`, `/api/v1/packages/featured`, `/api/v1/packages/:packageId`; Manager `POST/GET/PATCH/DELETE /api/v1/manager/packages`, owner-only item `GET/PATCH`, status `PATCH`                  |
+| Package search/filter                       | `GET /api/v1/packages`, `GET /api/v1/packages/featured`                                                                                                                                                           |
+| Package images                              | Manager `POST/DELETE /api/v1/manager/packages/uploads`; server-validated Cloudinary (preferred) or ImgBB assets                                                                                                   |
+| Admin package moderation                    | `GET /api/v1/admin/packages`, `PATCH /api/v1/admin/packages/:packageId/status`                                                                                                                                    |
+| Customer bookings                           | `POST /api/v1/bookings`, `GET /api/v1/bookings/my`, `GET /api/v1/bookings/:id`, `PATCH /api/v1/bookings/:id/cancel`                                                                                               |
+| Manager booking decisions                   | `GET /api/v1/manager/bookings`, `GET /api/v1/manager/bookings/:id`, `PATCH /api/v1/manager/bookings/:id/decision`                                                                                                 |
+| Event progress                              | `GET /api/v1/manager/events`, `PATCH /api/v1/bookings/:id/status`                                                                                                                                                 |
+| Payment initiation                          | `POST /api/v1/bookings/:bookingId/payment-session` implemented with SSLCommerz Sandbox hosted checkout                                                                                                            |
+| Payment verification                        | `POST /api/v1/payments/sslcommerz/callback` plus `/ipn` and browser return endpoints implemented; read-only `GET /api/v1/payments/:paymentId/verification` remains contract only                                  |
+| Payment history                             | Customer-owned `GET /api/v1/payments` and read-only Manager-owned `GET /api/v1/manager/payments` implemented; payment detail reads remain contract only                                                           |
 | Notifications                               | `GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, `PATCH /api/v1/notifications/:notificationId/read`, `PATCH /api/v1/notifications/read-all`, `DELETE /api/v1/notifications/:notificationId` |
-| Customer analytics                          | Customer-scoped MongoDB aggregation at `GET /api/v1/analytics/customer`                                                                                                                          |
-| Manager dashboard                           | MongoDB analytics at `GET /api/v1/analytics/manager`; business profile at `GET/PATCH /api/v1/manager/business-profile` and `POST /api/v1/manager/business-profile/image`                         |
-| Manager analytics                           | `GET /api/v1/analytics/manager`                                                                                                                                                                  |
-| Admin analytics                             | `GET /api/v1/analytics/admin`                                                                                                                                                                   |
-| AI assistant                                | `POST /api/v1/ai/recommendations`                                                                                                                                                                |
-| Reviews and testimonials                    | `GET /api/v1/reviews/featured` (public), `GET /api/v1/reviews/booking/:bookingId` (Customer), `POST /api/v1/reviews` (Customer, Completed booking only)                                        |
+| Customer analytics                          | Customer-scoped MongoDB aggregation at `GET /api/v1/analytics/customer`                                                                                                                                           |
+| Manager dashboard                           | MongoDB analytics at `GET /api/v1/analytics/manager`; business profile at `GET/PATCH /api/v1/manager/business-profile` and `POST /api/v1/manager/business-profile/image`                                          |
+| Manager analytics                           | `GET /api/v1/analytics/manager`                                                                                                                                                                                   |
+| Admin analytics                             | `GET /api/v1/analytics/admin`                                                                                                                                                                                     |
+| AI assistant                                | `POST /api/v1/ai/recommendations`                                                                                                                                                                                 |
+| Reviews and testimonials                    | `GET /api/v1/reviews/featured` (public), `GET /api/v1/reviews/booking/:bookingId` (Customer), `POST /api/v1/reviews` (Customer, Completed booking only)                                                           |

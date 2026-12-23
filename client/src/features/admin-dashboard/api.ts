@@ -4,7 +4,12 @@ import {
   type ApiSuccessEnvelope,
 } from "@/lib/api-client";
 import type { CustomerProfile } from "@/features/customer-dashboard/api";
-import type { ManagerMenuItem } from "@/features/manager-packages/api";
+import type {
+  ManagerMenuItem,
+  ManagerPackage,
+  ManagerPackageInput,
+  UploadedPackageImage,
+} from "@/features/manager-packages/api";
 
 export interface AdminActivity {
   id: string;
@@ -95,29 +100,8 @@ export interface AdminUser {
   associatedBookingCount?: number;
 }
 
-export interface AdminPackage {
-  id: string;
-  name: string;
-  slug: string;
-  description: string;
-  category: { id: string; name: string; slug: string } | null;
-  pricePerPerson: string;
-  currency: string;
-  minGuestCount: number;
-  images: Array<{
-    publicId?: string;
-    url: string;
-    width: number;
-    height: number;
-    sortOrder: number;
-  }>;
-  menuItems: ManagerMenuItem[];
-  additionalInformation: string;
-  publicationStatus: "draft" | "published" | "archived";
-  isActive: boolean;
+export interface AdminPackage extends ManagerPackage {
   isFeatured?: boolean;
-  createdAt: string;
-  updatedAt: string;
   manager: {
     id: string;
     name: string;
@@ -339,6 +323,45 @@ export function moderateAdminPackage(
   return apiRequest<AdminPackage>(
     `/admin/packages/${encodeURIComponent(packageId)}/status`,
     { method: "PATCH", body: JSON.stringify({ status }) },
+  );
+}
+
+export function updateAdminPackage(
+  packageId: string,
+  input: ManagerPackageInput,
+) {
+  const changes = {
+    name: input.name,
+    description: input.description,
+    categoryId: input.categoryId,
+    pricePerPerson: input.pricePerPerson,
+    minGuestCount: input.minGuestCount,
+    images: input.images,
+    menuItems: input.menuItems,
+    additionalInformation: input.additionalInformation,
+  };
+  return apiRequest<AdminPackage>(
+    `/admin/packages/${encodeURIComponent(packageId)}`,
+    { method: "PATCH", body: JSON.stringify(changes) },
+  );
+}
+
+export function uploadAdminPackageImage(packageId: string, file: File) {
+  const body = new FormData();
+  body.append("file", file);
+  return apiRequest<UploadedPackageImage>(
+    `/admin/packages/${encodeURIComponent(packageId)}/uploads`,
+    { method: "POST", body },
+  );
+}
+
+export function cleanupAdminPackageImages(
+  packageId: string,
+  publicIds: string[],
+) {
+  return apiRequest<{ deleted: number }>(
+    `/admin/packages/${encodeURIComponent(packageId)}/uploads`,
+    { method: "DELETE", body: JSON.stringify({ publicIds }) },
   );
 }
 

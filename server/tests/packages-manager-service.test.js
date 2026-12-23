@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   createNotificationEvent: vi.fn(),
   deletePackageImage: vi.fn(),
   findActivePackageCategory: vi.fn(),
+  findAdminPackageRecord: vi.fn(),
   findManagerPackage: vi.fn(),
   findOwnedPackageAssets: vi.fn(),
   findPackageForAdmin: vi.fn(),
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   listPublishedPackages: vi.fn(),
   recordAdminAudit: vi.fn(),
   removePackageAsset: vi.fn(),
+  updateAdminPackage: vi.fn(),
   updateAdminPackageStatus: vi.fn(),
   updateManagerPackage: vi.fn(),
   updateManagerPackageStatus: vi.fn(),
@@ -28,6 +30,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../src/modules/packages/packages.repository.js", () => ({
   archiveManagerPackage: mocks.archiveManagerPackage,
   findActivePackageCategory: mocks.findActivePackageCategory,
+  findAdminPackageRecord: mocks.findAdminPackageRecord,
   findManagerPackage: mocks.findManagerPackage,
   findOwnedPackageAssets: mocks.findOwnedPackageAssets,
   findPackageForAdmin: mocks.findPackageForAdmin,
@@ -38,6 +41,7 @@ vi.mock("../src/modules/packages/packages.repository.js", () => ({
   listManagerPackages: mocks.listManagerPackages,
   listPublishedPackages: mocks.listPublishedPackages,
   removePackageAsset: mocks.removePackageAsset,
+  updateAdminPackage: mocks.updateAdminPackage,
   updateAdminPackageStatus: mocks.updateAdminPackageStatus,
   updateManagerPackage: mocks.updateManagerPackage,
   updateManagerPackageStatus: mocks.updateManagerPackageStatus,
@@ -59,9 +63,12 @@ vi.mock("../src/services/image-storage.js", () => ({
 
 const {
   createManagerPackage,
+  editAdminPackage,
   editManagerPackage,
   getManagerPackage,
   moderatePackageStatus,
+  removeUnusedAdminPackageImages,
+  uploadAdminPackageImage,
   uploadManagerPackageImage,
 } = await import("../src/modules/packages/packages.service.js");
 
@@ -272,5 +279,192 @@ describe("manager package service", () => {
         height: 1,
       }),
     );
+  });
+
+  it("lets an admin update package details, records an audit entry, and notifies the owning manager", async () => {
+    const packageId = "66f000000000000000000003";
+    const managerId = "66f000000000000000000002";
+    const updatedAt = "2026-12-23T10:00:00.000Z";
+    mocks.findAdminPackageRecord.mockResolvedValue({
+      _id: packageId,
+      managerId,
+      name: "Garden Feast",
+      publicationStatus: "draft",
+      images: [],
+      menuItems: [],
+    });
+    mocks.findActivePackageCategory.mockResolvedValue({
+      _id: "66f000000000000000000001",
+    });
+    mocks.findOwnedPackageAssets.mockResolvedValue([]);
+    mocks.findUnreferencedPackageAssets.mockResolvedValue([]);
+    mocks.updateAdminPackage.mockResolvedValue({
+      id: packageId,
+      name: "Garden Feast Deluxe",
+      pricePerPerson: "1500.00",
+      publicationStatus: "draft",
+      updatedAt,
+    });
+
+    const updated = await editAdminPackage(
+      packageId,
+      {
+        ...validDraft,
+        name: "Garden Feast Deluxe",
+        pricePerPerson: "1500.00",
+      },
+      "admin-one",
+    );
+
+    expect(updated.name).toBe("Garden Feast Deluxe");
+    expect(mocks.updateAdminPackage).toHaveBeenCalledWith(
+      packageId,
+      expect.objectContaining({
+        name: "Garden Feast Deluxe",
+        publicationStatus: "draft",
+      }),
+    );
+    expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: "admin-one",
+        action: "PACKAGE_UPDATED",
+        resourceType: "package",
+        resourceId: packageId,
+        details: expect.objectContaining({
+          name: "Garden Feast Deluxe",
+          pricePerPerson: "1500.00",
+        }),
+      }),
+    );
+    expect(mocks.createNotificationEvent).toHaveBeenCalledWith({
+      userId: managerId,
+      type: "PACKAGE_UPDATED",
+      title: "Package details updated",
+      message: expect.stringContaining("Garden Feast Deluxe"),
+      relatedResource: { type: "package", id: packageId },
+      dedupeKey: `PACKAGE_UPDATED:${packageId}:${updatedAt}`,
+    });
+  });
+
+  it("keeps a published package complete when an admin edits it and preserves archived visibility", async () => {
+    const packageId = "66f000000000000000000003";
+    mocks.findAdminPackageRecord.mockResolvedValue({
+      _id: packageId,
+      managerId: "66f000000000000000000002",
+      name: "Garden Feast",
+      publicationStatus: "published",
+      images: [],
+      menuItems: [],
+    });
+    mocks.findActivePackageCategory.mockResolvedValue({
+      _id: "66f000000000000000000001",
+    });
+    mocks.findOwnedPackageAssets.mockResolvedValue([]);
+
+    await expect(
+      editAdminPackage(packageId, validDraft, "admin-one"),
+    ).rejects.toMatchObject({ code: "PACKAGE_INCOMPLETE" });
+    expect(mocks.updateAdminPackage).not.toHaveBeenCalled();
+    expect(mocks.recordAdminAudit).not.toHaveBeenCalled();
+
+    mocks.findAdminPackageRecord.mockResolvedValue({
+      _id: packageId,
+      managerId: "66f000000000000000000002",
+      name: "Garden Feast",
+      publicationStatus: "archived",
+      images: [],
+      menuItems: [],
+    });
+    mocks.updateAdminPackage.mockResolvedValue({
+      id: packageId,
+      name: "Garden Feast Archive Edit",
+      pricePerPerson: "1250.00",
+      publicationStatus: "archived",
+      updatedAt: "2026-12-23T11:00:00.000Z",
+    });
+    mocks.findUnreferencedPackageAssets.mockResolvedValue([]);
+
+    await expect(
+      editAdminPackage(
+        packageId,
+        { ...validDraft, name: "Garden Feast Archive Edit" },
+        "admin-one",
+      ),
+    ).resolves.toMatchObject({ publicationStatus: "archived" });
+    expect(mocks.updateAdminPackage).toHaveBeenLastCalledWith(
+      packageId,
+      expect.objectContaining({ publicationStatus: "archived" }),
+    );
+  });
+
+  it("rejects admin package edits for unknown packages and inactive categories", async () => {
+    const packageId = "66f000000000000000000003";
+    mocks.findAdminPackageRecord.mockResolvedValue(null);
+    await expect(
+      editAdminPackage(packageId, validDraft, "admin-one"),
+    ).rejects.toMatchObject({ code: "PACKAGE_NOT_FOUND" });
+
+    mocks.findAdminPackageRecord.mockResolvedValue({
+      _id: packageId,
+      managerId: "66f000000000000000000002",
+      publicationStatus: "draft",
+    });
+    mocks.findActivePackageCategory.mockResolvedValue(null);
+    await expect(
+      editAdminPackage(packageId, validDraft, "admin-one"),
+    ).rejects.toMatchObject({ code: "INVALID_CATEGORY" });
+    expect(mocks.updateAdminPackage).not.toHaveBeenCalled();
+  });
+
+  it("attributes admin image uploads and cleanup to the package's owning manager", async () => {
+    const packageId = "66f000000000000000000003";
+    const managerId = "66f000000000000000000002";
+    const publicId = `caterpro/packages/${managerId}/8d4edb36-5d6e-4e16-a3df-2ca68f193856`;
+    mocks.findAdminPackageRecord.mockResolvedValue({
+      _id: packageId,
+      managerId,
+      publicationStatus: "published",
+    });
+    mocks.isPackageImageStorageAvailable.mockReturnValue(true);
+    mocks.uploadPackageImage.mockResolvedValue({
+      publicId,
+      url: "https://res.cloudinary.com/example/image/upload/example.jpg",
+      width: 1,
+      height: 1,
+      format: "png",
+    });
+    const onePixelPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0y8AAAAASUVORK5CYII=",
+      "base64",
+    );
+
+    await expect(
+      uploadAdminPackageImage(packageId, {
+        buffer: onePixelPng,
+        mimetype: "image/png",
+        size: onePixelPng.length,
+      }),
+    ).resolves.toMatchObject({ publicId, width: 1, format: "png" });
+    expect(mocks.insertPackageAsset).toHaveBeenCalledWith(
+      expect.objectContaining({ managerId, publicId }),
+    );
+    expect(mocks.uploadPackageImage).toHaveBeenCalledWith(
+      onePixelPng,
+      managerId,
+      expect.objectContaining({ extension: "png" }),
+    );
+
+    mocks.findOwnedPackageAssets.mockResolvedValue([
+      { managerId, publicId, url: "https://example.test/asset.png" },
+    ]);
+    mocks.findUnreferencedPackageAssets.mockResolvedValue([
+      { managerId, publicId, url: "https://example.test/asset.png" },
+    ]);
+
+    await expect(
+      removeUnusedAdminPackageImages(packageId, [publicId]),
+    ).resolves.toEqual({ deleted: 1 });
+    expect(mocks.deletePackageImage).toHaveBeenCalledWith(publicId);
+    expect(mocks.removePackageAsset).toHaveBeenCalledWith(managerId, publicId);
   });
 });

@@ -15,6 +15,12 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  cleanupAdminPackageImages,
+  fetchAdminPackage,
+  updateAdminPackage,
+  uploadAdminPackageImage,
+} from "@/features/admin-dashboard/api";
 import { fetchPublicCategories } from "@/features/public-catalog/api";
 import { getNextImageSrc } from "@/lib/image-url";
 import {
@@ -112,12 +118,15 @@ function packageImageValues(images: ManagerPackageImage[]) {
 export function PackageForm({
   mode,
   packageId,
+  scope = "manager",
 }: {
   mode: "create" | "edit";
   packageId?: string;
+  scope?: "manager" | "admin";
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const isAdminEdit = scope === "admin";
   const [uploading, setUploading] = useState(false);
   const [assetUrls, setAssetUrls] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState("");
@@ -131,8 +140,11 @@ export function PackageForm({
     },
   });
   const packageQuery = useQuery({
-    queryKey: ["manager-package", packageId],
-    queryFn: ({ signal }) => fetchManagerPackage(packageId!, signal),
+    queryKey: [isAdminEdit ? "admin-package" : "manager-package", packageId],
+    queryFn: ({ signal }) =>
+      isAdminEdit
+        ? fetchAdminPackage(packageId!, signal)
+        : fetchManagerPackage(packageId!, signal),
     enabled: mode === "edit" && Boolean(packageId),
   });
 
@@ -164,7 +176,12 @@ export function PackageForm({
     () => () => {
       const publicIds = [...uploadedPublicIds.current];
       if (publicIds.length > 0) {
-        void cleanupManagerPackageImages(publicIds).catch((error: unknown) => {
+        const cleanup = isAdminEdit
+          ? packageId
+            ? cleanupAdminPackageImages(packageId, publicIds)
+            : Promise.reject(new Error("Admin package ID is required."))
+          : cleanupManagerPackageImages(publicIds);
+        void cleanup.catch((error: unknown) => {
           toast.error(
             error instanceof Error
               ? error.message
@@ -173,7 +190,7 @@ export function PackageForm({
         });
       }
     },
-    [],
+    [isAdminEdit, packageId],
   );
 
   useEffect(() => {
@@ -212,18 +229,35 @@ export function PackageForm({
           sortOrder: item.sortOrder,
         })),
       };
-      return mode === "create"
-        ? createManagerPackage(payload)
+      if (mode === "create") return createManagerPackage(payload);
+      return isAdminEdit
+        ? updateAdminPackage(packageId!, payload)
         : updateManagerPackage(packageId!, payload);
     },
     onSuccess: async (savedPackage) => {
-      await queryClient.invalidateQueries({
-        queryKey: ["manager-packages"],
-      });
+      if (isAdminEdit) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["admin-package"] }),
+          queryClient.invalidateQueries({ queryKey: ["admin-packages"] }),
+          queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
+        ]);
+      } else {
+        await queryClient.invalidateQueries({
+          queryKey: ["manager-packages"],
+        });
+      }
       toast.success(
-        mode === "create" ? "Package created." : "Package updated.",
+        mode === "create"
+          ? "Package created."
+          : isAdminEdit
+            ? "Package information updated."
+            : "Package updated.",
       );
-      router.push("/dashboard/manager/packages");
+      router.push(
+        isAdminEdit
+          ? `/dashboard/admin/packages/${packageId}`
+          : "/dashboard/manager/packages",
+      );
       router.refresh();
       return savedPackage;
     },
@@ -235,7 +269,15 @@ export function PackageForm({
     setUploading(true);
     setSubmitError("");
     try {
-      const image = await uploadManagerPackageImage(file);
+      const image =
+        isAdminEdit && packageId
+          ? await uploadAdminPackageImage(packageId, file)
+          : isAdminEdit
+            ? undefined
+            : await uploadManagerPackageImage(file);
+      if (!image) {
+        throw new Error("Admin package ID is required for image uploads.");
+      }
       uploadedPublicIds.current.add(image.publicId);
       setAssetUrls((current) => ({ ...current, [image.publicId]: image.url }));
       toast.success("Image uploaded.");
@@ -262,7 +304,12 @@ export function PackageForm({
       delete next[publicId];
       return next;
     });
-    void cleanupManagerPackageImages([publicId]).catch((error: unknown) => {
+    const cleanup = isAdminEdit
+      ? packageId
+        ? cleanupAdminPackageImages(packageId, [publicId])
+        : Promise.reject(new Error("Admin package ID is required."))
+      : cleanupManagerPackageImages([publicId]);
+    void cleanup.catch((error: unknown) => {
       toast.error(
         error instanceof Error
           ? error.message
@@ -302,7 +349,11 @@ export function PackageForm({
   return (
     <div className="max-w-4xl">
       <Link
-        href="/dashboard/manager/packages"
+        href={
+          isAdminEdit
+            ? `/dashboard/admin/packages/${packageId}`
+            : "/dashboard/manager/packages"
+        }
         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm"
       >
         <ArrowLeft aria-hidden="true" size={16} />
@@ -310,10 +361,14 @@ export function PackageForm({
       </Link>
       <div className="mt-5">
         <p className="text-brand-forest text-xs font-semibold tracking-[0.18em] uppercase">
-          Manager workspace
+          {isAdminEdit ? "Platform administration" : "Manager workspace"}
         </p>
         <h2 className="font-display mt-2 text-3xl tracking-tight sm:text-4xl">
-          {mode === "create" ? "Create a catering package" : "Edit package"}
+          {mode === "create"
+            ? "Create a catering package"
+            : isAdminEdit
+              ? "Edit package information"
+              : "Edit package"}
         </h2>
         <p className="text-muted-foreground mt-2 max-w-2xl text-sm leading-6">
           Keep pricing clear, describe the menu, and add real package photos.
@@ -410,16 +465,26 @@ export function PackageForm({
             <FormField
               id="package-status"
               label="Publication status"
-              description="Publishing requires at least one package image and one menu item."
+              description={
+                isAdminEdit
+                  ? "Change publication status separately using moderation controls."
+                  : "Publishing requires at least one package image and one menu item."
+              }
             >
-              <NativeSelect
-                id="package-status"
-                {...register("publicationStatus")}
-                disabled={mode === "edit"}
-              >
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-              </NativeSelect>
+              {isAdminEdit ? (
+                <p className="text-sm font-medium capitalize">
+                  {packageQuery.data?.publicationStatus ?? "Loading…"}
+                </p>
+              ) : (
+                <NativeSelect
+                  id="package-status"
+                  {...register("publicationStatus")}
+                  disabled={mode === "edit"}
+                >
+                  <option value="draft">Draft</option>
+                  <option value="published">Published</option>
+                </NativeSelect>
+              )}
             </FormField>
             <FormField
               id="package-description"
@@ -644,9 +709,16 @@ export function PackageForm({
                             setValue(`menuItems.${index}.imagePublicId`, null, {
                               shouldDirty: true,
                             });
-                            void cleanupManagerPackageImages([
-                              imagePublicId,
-                            ]).catch((error: unknown) => {
+                            const cleanup = isAdminEdit
+                              ? packageId
+                                ? cleanupAdminPackageImages(packageId, [
+                                    imagePublicId,
+                                  ])
+                                : Promise.reject(
+                                    new Error("Admin package ID is required."),
+                                  )
+                              : cleanupManagerPackageImages([imagePublicId]);
+                            void cleanup.catch((error: unknown) => {
                               toast.error(
                                 error instanceof Error
                                   ? error.message
@@ -684,7 +756,13 @@ export function PackageForm({
           <Button
             type="button"
             variant="outline"
-            onClick={() => router.push("/dashboard/manager/packages")}
+            onClick={() =>
+              router.push(
+                isAdminEdit
+                  ? `/dashboard/admin/packages/${packageId}`
+                  : "/dashboard/manager/packages",
+              )
+            }
           >
             Cancel
           </Button>
@@ -699,9 +777,11 @@ export function PackageForm({
           >
             {isSubmitting || saveMutation.isPending
               ? "Saving…"
-              : status === "published"
-                ? "Save and publish"
-                : "Save draft"}
+              : isAdminEdit
+                ? "Save changes"
+                : status === "published"
+                  ? "Save and publish"
+                  : "Save draft"}
           </Button>
         </div>
       </form>

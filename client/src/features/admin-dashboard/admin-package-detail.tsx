@@ -7,7 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { SectionHeader } from "@/components/layout/containers";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -113,6 +113,12 @@ export function AdminPackageDetail({ packageId }: { packageId: string }) {
               {pkg.publicationStatus}
             </Badge>
             {!pkg.isActive && <Badge variant="destructive">inactive</Badge>}
+            <Link
+              href={`/dashboard/admin/packages/${encodeURIComponent(packageId)}/edit`}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              Edit package information
+            </Link>
           </div>
         }
       />

@@ -590,6 +590,32 @@ export async function findPackageForAdmin(packageId) {
   };
 }
 
+export async function findAdminPackageRecord(packageId) {
+  return getCollection("packages").findOne(
+    { _id: toObjectId(packageId, "packageId") },
+    { projection: PACKAGE_PROJECTION },
+  );
+}
+
+export async function updateAdminPackage(packageId, changes) {
+  const updated = await getCollection("packages").findOneAndUpdate(
+    { _id: toObjectId(packageId, "packageId") },
+    {
+      $set: {
+        ...changes,
+        isActive: changes.publicationStatus === "published",
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after", projection: PACKAGE_PROJECTION },
+  );
+  if (!updated) return null;
+  const category = await getCollection("categories").findOne({
+    _id: updated.categoryId,
+  });
+  return serializeManagerPackage(updated, category);
+}
+
 export async function updateAdminPackageStatus(packageId, status) {
   const updated = await getCollection("packages").findOneAndUpdate(
     { _id: toObjectId(packageId, "packageId") },

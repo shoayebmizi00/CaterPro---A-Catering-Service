@@ -29,8 +29,21 @@ describe("public website API routes", () => {
       .expect(401);
   });
 
-  it("protects package moderation endpoints from unauthenticated callers", async () => {
+  it("protects package moderation and editing endpoints from unauthenticated callers", async () => {
     await request(publicApi).get("/api/v1/admin/packages").expect(401);
+    await request(publicApi)
+      .patch("/api/v1/admin/packages/66f000000000000000000001")
+      .send({
+        name: "Garden Feast",
+        description: "Seasonal dishes for private events.",
+        categoryId: "66f000000000000000000002",
+        pricePerPerson: "1250.00",
+        minGuestCount: 20,
+        images: [],
+        menuItems: [],
+        additionalInformation: "",
+      })
+      .expect(401);
     await request(publicApi)
       .patch("/api/v1/admin/packages/66f000000000000000000001/status")
       .send({ status: "archived" })

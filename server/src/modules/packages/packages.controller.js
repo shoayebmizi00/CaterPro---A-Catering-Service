@@ -2,16 +2,19 @@ import { sendSuccess } from "../../utils/api-response.js";
 import {
   changeManagerPackageStatus,
   createManagerPackage,
+  editAdminPackage,
   editManagerPackage,
   getManagerPackage,
   moderatePackageStatus,
   getAdminPackage,
   getPublicPackage,
+  removeUnusedAdminPackageImages,
   removeUnusedManagerPackageImages,
   searchAdminPackages,
   searchManagerPackages,
   searchFeaturedPackages,
   searchPublicPackages,
+  uploadAdminPackageImage,
   uploadManagerPackageImage,
 } from "./packages.service.js";
 
@@ -149,4 +152,32 @@ export async function moderatePackageStatusController(request, response) {
     "Package moderation status updated.",
     packageDocument,
   );
+}
+
+export async function editAdminPackageController(request, response) {
+  const packageDocument = await editAdminPackage(
+    request.validated.params.packageId,
+    request.validated.body,
+    request.authenticatedUser.id,
+  );
+  sendSuccess(response, 200, "Package updated.", packageDocument);
+}
+
+export async function uploadAdminPackageImageController(request, response) {
+  const image = await uploadAdminPackageImage(
+    request.validated.params.packageId,
+    request.file,
+  );
+  sendSuccess(response, 201, "Image uploaded.", image);
+}
+
+export async function removeUnusedAdminPackageImagesController(
+  request,
+  response,
+) {
+  const result = await removeUnusedAdminPackageImages(
+    request.validated.params.packageId,
+    request.validated.body.publicIds,
+  );
+  sendSuccess(response, 200, "Unused images removed.", result);
 }
