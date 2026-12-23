@@ -14,6 +14,12 @@ import { apiRouter } from "./routes/index.js";
 export const app = express();
 
 app.disable("x-powered-by");
+// Hosted platforms (Render, Railway, Vercel) terminate TLS at one reverse
+// proxy and set X-Forwarded-For. Trust that single hop in production so rate
+// limits identify clients safely.
+if (env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
 app.use(requestIdMiddleware);
 app.use(requestLogger());
 app.use(securityHeaders);
