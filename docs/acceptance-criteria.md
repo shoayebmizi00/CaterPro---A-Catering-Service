@@ -19,6 +19,7 @@
 - AC-PKG-03: Only Published packages appear as customer-bookable packages.
 - AC-PKG-04: Archived packages cannot be selected for new bookings.
 - AC-PKG-05: Package and menu updates do not mutate existing bookings.
+- AC-PKG-06: Only an Admin can curate `isFeatured` for homepage highlights; Managers cannot set it, and leaving `published` clears it.
 
 ## Menus and packages
 
@@ -45,6 +46,7 @@
 - AC-BOOK-12: Customer cancellation of Confirmed or later bookings is rejected.
 - AC-BOOK-13: Cancellation changes Pending to Cancelled and does not create a refund.
 - AC-BOOK-14: Repeated stale accept/reject/cancel actions do not corrupt state.
+- AC-BOOK-15: A Customer or assigned Manager can report an issue on their own booking (one Open report at a time); Admins can resolve/dismiss reports and cancel only active unpaid bookings, with audit records and notifications.
 
 ## Event workflow
 
@@ -70,6 +72,7 @@
 ## Dashboards and analytics
 
 - AC-CUST-01: Customer dashboard shows only the customer's own bookings.
+- AC-MGR-02: Manager profile at `/dashboard/manager/profile` supports both business details/image and personal name/phone/profile image.
 - AC-MGR-01: Manager dashboard shows only authorized manager resources.
 - AC-ADM-01: Admin dashboard has aggregate or authorized administrative data.
 - AC-ANA-01: Analytics are role-scoped and sourced from persisted server data.

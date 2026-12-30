@@ -1,6 +1,6 @@
 # CaterPro Production Readiness
 
-Assessment date: 2026-12-20
+Assessment date: 2026-12-30
 
 ## Release decision
 
@@ -15,9 +15,9 @@ running; deployment configuration and real credentials were not tested.
 
 | Area                          | Status                  | Evidence / remaining work                                                                                                                                                                                                  |
 | ----------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend build                | Verified locally        | Next.js production build succeeded; generated 48 static/partially prerendered routes plus a dynamic sitemap. Build environment used reserved `.example` API hosts, not deployment URLs.                                    |
-| Frontend tests                | Verified locally        | Latest full client suite: 50 passed after the favicon-brand and image-URL allowlist updates.                                                                                                                                  |
-| Backend tests                 | Verified locally        | Latest full suite: 422 passed, 7 skipped, including Cloudinary URL/explicit provider selection, ImgBB fallback, health-provider diagnostics, and upload tests.                                                           |
+| Frontend build                | Verified locally        | Next.js production build succeeded with HTTPS production API/auth URLs; generated 50 route entries including static, partially prerendered, sitemap, and the new `/dashboard/manager/profile` route.                         |
+| Frontend tests                | Verified locally        | Latest full client suite: 58 passed across 13 test files, covering auth, catalog, bookings, package forms, admin package API, notifications, and dashboard views.                                                           |
+| Backend tests                 | Verified locally        | Latest full suite: 435 passed, 7 skipped across 60 test files, including payment routes/settlement, booking issue reporting/moderation, featured package curation, analytics, AI, uploads, and notifications.                |
 | API liveness                  | Implemented             | `GET /api/v1/health/live` returns process liveness without a database dependency.                                                                                                                                          |
 | API readiness                 | Implemented             | `GET /api/v1/health/ready` returns 503 when MongoDB is disconnected and 200 after a successful database ping.                                                                                                              |
 | Graceful shutdown             | Present in source       | SIGINT/SIGTERM stop the HTTP server and close the MongoDB client. Verify termination behavior in the selected hosting platform.                                                                                            |
@@ -71,13 +71,13 @@ running; deployment configuration and real credentials were not tested.
 
 ## Local verification performed
 
-- Frontend tests: 50 passed.
-- Backend full suite: 422 passed, 7 skipped.
-- Frontend production build: succeeded (48 routes).
-- Live API health observed: application live, database connected. The live
-  backend reported `imageStorage.provider = null` before Render credentials were
-  added, so live credential configuration and an authenticated production upload
-  still require verification after updating Render.
+- Frontend tests: 58 passed (13 test files).
+- Backend full suite: 435 passed, 7 skipped (60 test files).
+- Frontend production build: succeeded (50 route entries).
+- Live API health observed: application live, database connected, and
+  `imageStorage.provider = "cloudinary"` configured; authenticated production
+  upload and payment/Gemini flows still require end-to-end verification with
+  live accounts and merchant credentials.
 - Local Cloudinary credential verification: real upload, HTTPS delivery from
   `res.cloudinary.com`, and destroy API deletion succeeded with a test asset
   that was removed afterward. No credential values are recorded here.

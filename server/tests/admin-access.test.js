@@ -74,6 +74,19 @@ const adminOperations = [
     `/admin/bookings/${OBJECT_ID}/investigations`,
     { reason: "Refund requested by customer." },
   ],
+  [
+    "patch",
+    `/admin/bookings/${OBJECT_ID}/issue`,
+    {
+      status: "Resolved",
+      resolutionNote: "Resolved after administrator review.",
+    },
+  ],
+  [
+    "patch",
+    `/admin/bookings/${OBJECT_ID}/cancel`,
+    { reason: "Booking violates platform policy." },
+  ],
   ["get", "/admin/transactions?page=1"],
   ["get", `/admin/transactions/${OBJECT_ID}`],
   [

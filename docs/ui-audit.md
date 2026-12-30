@@ -32,12 +32,12 @@ the dashboard. Route URLs are unchanged.
 | Public booking | `/bookings/new` | `AuthNavbar` + `SiteFooter`; `PageContainer` provides `<main id="main-content">` |
 | System boundaries | `error.tsx`, `global-error.tsx`, `loading.tsx`, `not-found.tsx`, `robots.ts`, `sitemap.ts` | Standalone recovery UI; all include an `id="main-content"` main landmark |
 | Customer dashboard | `/dashboard/customer`, `/bookings`, `/bookings/[id]`, `/packages`, `/payments`, `/notifications`, `/profile`, `/assistant` | `CustomerDashboardShell` with sidebar + mobile Sheet nav |
-| Manager dashboard | `/dashboard/manager`, `/bookings`, `/bookings/[id]`, `/events`, `/packages`, `/packages/new`, `/packages/[id]/edit`, `/payments`, `/business-profile`, `/notifications` | `ManagerDashboardShell` with sidebar + mobile Sheet nav |
+| Manager dashboard | `/dashboard/manager`, `/bookings`, `/bookings/[id]`, `/events`, `/packages`, `/packages/new`, `/packages/[id]/edit`, `/payments`, `/profile` (legacy `/business-profile` still renders), `/notifications` | `ManagerDashboardShell` with sidebar + mobile Sheet nav |
 | Admin dashboard | `/dashboard/admin`, `/bookings`, `/bookings/[id]`, `/packages`, `/packages/[id]`, `/categories`, `/customers`, `/customers/[id]`, `/managers`, `/managers/[id]`, `/transactions`, `/transactions/[id]`, `/settings`, `/notifications` | `AdminDashboardShell` with sidebar + mobile Sheet nav |
 | Dashboard guard | `/dashboard/layout.tsx` session verification, role checks, shared `AccessDenied` state | `DashboardContainer` (`<main id="main-content">`) for loading/error/access states |
 
-Production build output: 48 routes generated successfully, including all
-public, customer, manager, admin, and unauthorized pages.
+Production build output: 50 route entries generated successfully, including all
+public, customer, manager, admin, manager profile, and unauthorized pages.
 
 ## 3. Problems identified
 

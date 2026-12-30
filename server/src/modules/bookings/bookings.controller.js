@@ -4,6 +4,7 @@ import {
   createCustomerBooking,
   getCustomerBooking,
   progressManagerBooking,
+  reportCustomerBookingIssue,
   searchCustomerBookings,
 } from "./bookings.service.js";
 
@@ -44,6 +45,15 @@ export async function cancelCustomerBookingController(request, response) {
     request.validated.body.reason,
   );
   sendSuccess(response, 200, "Booking cancelled.", booking);
+}
+
+export async function reportCustomerBookingIssueController(request, response) {
+  const booking = await reportCustomerBookingIssue(
+    request.authenticatedUser.id,
+    request.validated.params.id,
+    request.validated.body.reason,
+  );
+  sendSuccess(response, 201, "Booking issue reported.", booking);
 }
 
 export async function progressManagerBookingController(request, response) {

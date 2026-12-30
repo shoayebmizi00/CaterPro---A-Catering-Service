@@ -6,9 +6,11 @@ import {
   decideManagerBookingController,
   getManagerBookingController,
   listManagerBookingsController,
+  reportManagerBookingIssueController,
 } from "./manager-bookings.controller.js";
 import {
   bookingIdParamsSchema,
+  bookingIssueReportBodySchema,
   managerBookingDecisionSchema,
   managerBookingsQuerySchema,
 } from "./bookings.validation.js";
@@ -25,6 +27,14 @@ managerBookingsRouter.get(
   "/:id",
   validateRequest({ params: bookingIdParamsSchema }),
   getManagerBookingController,
+);
+managerBookingsRouter.post(
+  "/:id/issues",
+  validateRequest({
+    params: bookingIdParamsSchema,
+    body: bookingIssueReportBodySchema,
+  }),
+  reportManagerBookingIssueController,
 );
 managerBookingsRouter.patch(
   "/:id/decision",

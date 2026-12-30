@@ -22,6 +22,7 @@ import {
   uploadManagerPackageImageController,
 } from "./packages.controller.js";
 import {
+  adminPackageUpdateSchema,
   managerPackageListQuerySchema,
   adminPackageListQuerySchema,
   packageAssetCleanupBodySchema,
@@ -125,7 +126,7 @@ adminPackagesRouter.patch(
   "/:packageId",
   validateRequest({
     params: packageIdParamsSchema,
-    body: packageUpdateSchema,
+    body: adminPackageUpdateSchema,
   }),
   editAdminPackageController,
 );

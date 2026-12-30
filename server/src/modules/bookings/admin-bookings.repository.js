@@ -73,6 +73,7 @@ export async function listAdminBookings(query) {
   if (query.managerId) filter.managerId = query.managerId;
   if (query.bookingStatus) filter.bookingStatus = query.bookingStatus;
   if (query.paymentStatus) filter.paymentStatus = query.paymentStatus;
+  if (query.issueStatus) filter["issueReport.status"] = query.issueStatus;
   if (query.eventDateFrom || query.eventDateTo) {
     filter.eventDate = {};
     if (query.eventDateFrom) {
@@ -207,4 +208,66 @@ export async function findAdminBookingById(bookingId) {
       verifiedAt: payment.verifiedAt?.toISOString?.() ?? null,
     })),
   };
+}
+
+export async function resolveBookingIssue(
+  bookingId,
+  { status, resolutionNote, resolvedByUserId },
+) {
+  const now = new Date();
+  return getCollection("bookings").findOneAndUpdate(
+    {
+      _id: toObjectId(bookingId, "id"),
+      "issueReport.status": "Open",
+    },
+    {
+      $set: {
+        "issueReport.status": status,
+        "issueReport.resolutionNote": resolutionNote,
+        "issueReport.resolvedAt": now,
+        "issueReport.resolvedByUserId": resolvedByUserId,
+        updatedAt: now,
+      },
+    },
+    { returnDocument: "after" },
+  );
+}
+
+export async function cancelBookingByAdmin(
+  bookingId,
+  previousStatus,
+  actorId,
+  reason,
+) {
+  const now = new Date();
+  return getCollection("bookings").findOneAndUpdate(
+    {
+      _id: toObjectId(bookingId, "id"),
+      bookingStatus: previousStatus,
+      paymentStatus: { $ne: "Paid" },
+    },
+    {
+      $set: {
+        bookingStatus: "Cancelled",
+        cancellation: {
+          cancelledByUserId: actorId,
+          cancelledByRole: "admin",
+          reason,
+          cancelledAt: now,
+        },
+        updatedAt: now,
+      },
+      $push: {
+        statusHistory: {
+          from: previousStatus,
+          to: "Cancelled",
+          actorRole: "admin",
+          changedByUserId: actorId,
+          reason,
+          changedAt: now,
+        },
+      },
+    },
+    { returnDocument: "after" },
+  );
 }

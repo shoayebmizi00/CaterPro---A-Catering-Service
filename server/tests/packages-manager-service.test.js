@@ -346,6 +346,53 @@ describe("manager package service", () => {
     });
   });
 
+  it("lets an admin curate the homepage featured flag and records it in the audit details", async () => {
+    const packageId = "66f000000000000000000003";
+    const managerId = "66f000000000000000000002";
+    mocks.findAdminPackageRecord.mockResolvedValue({
+      _id: packageId,
+      managerId,
+      name: "Garden Feast",
+      publicationStatus: "draft",
+      isFeatured: false,
+      images: [],
+      menuItems: [],
+    });
+    mocks.findActivePackageCategory.mockResolvedValue({
+      _id: "66f000000000000000000001",
+    });
+    mocks.findOwnedPackageAssets.mockResolvedValue([]);
+    mocks.findUnreferencedPackageAssets.mockResolvedValue([]);
+    mocks.updateAdminPackage.mockResolvedValue({
+      id: packageId,
+      name: "Garden Feast",
+      pricePerPerson: "1250.00",
+      publicationStatus: "draft",
+      isFeatured: true,
+      updatedAt: "2026-12-24T10:00:00.000Z",
+    });
+
+    await editAdminPackage(
+      packageId,
+      { ...validDraft, isFeatured: true },
+      "admin-one",
+    );
+
+    expect(mocks.updateAdminPackage).toHaveBeenCalledWith(
+      packageId,
+      expect.objectContaining({
+        publicationStatus: "draft",
+        isFeatured: true,
+      }),
+    );
+    expect(mocks.recordAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "PACKAGE_UPDATED",
+        details: expect.objectContaining({ isFeatured: true }),
+      }),
+    );
+  });
+
   it("keeps a published package complete when an admin edits it and preserves archived visibility", async () => {
     const packageId = "66f000000000000000000003";
     mocks.findAdminPackageRecord.mockResolvedValue({

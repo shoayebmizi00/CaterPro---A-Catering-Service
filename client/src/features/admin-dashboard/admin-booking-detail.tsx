@@ -14,7 +14,12 @@ import { FormField } from "@/components/ui/form-field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { formatBdt } from "@/features/bookings/api";
-import { fetchAdminBooking, recordAdminBookingInvestigation } from "./api";
+import {
+  cancelAdminBooking,
+  fetchAdminBooking,
+  recordAdminBookingInvestigation,
+  resolveAdminBookingIssue,
+} from "./api";
 
 function formatDate(value: string | null, withTime = false) {
   if (!value) return "Date unavailable";
@@ -60,6 +65,12 @@ export function AdminBookingDetail({ bookingId }: { bookingId: string }) {
   const queryClient = useQueryClient();
   const [reason, setReason] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [resolutionNote, setResolutionNote] = useState("");
+  const [pendingResolution, setPendingResolution] = useState<
+    "Resolved" | "Dismissed" | null
+  >(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [confirmCancelBooking, setConfirmCancelBooking] = useState(false);
 
   const bookingQuery = useQuery({
     queryKey: ["admin-booking", bookingId],
@@ -77,6 +88,55 @@ export function AdminBookingDetail({ bookingId }: { bookingId: string }) {
       });
     },
     onError: (error) => toast.error(error.message),
+  });
+
+  const resolveIssueMutation = useMutation({
+    mutationFn: (input: {
+      status: "Resolved" | "Dismissed";
+      resolutionNote: string;
+    }) => resolveAdminBookingIssue(bookingId, input),
+    onSuccess: async (updated, variables) => {
+      queryClient.setQueryData(["admin-booking", bookingId], updated);
+      toast.success(
+        variables.status === "Resolved"
+          ? "Issue marked as resolved."
+          : "Issue dismissed.",
+      );
+      setResolutionNote("");
+      setPendingResolution(null);
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["admin-booking", bookingId],
+        }),
+        queryClient.invalidateQueries({ queryKey: ["admin-bookings"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
+      ]);
+    },
+    onError: (error) => {
+      setPendingResolution(null);
+      toast.error(error.message);
+    },
+  });
+
+  const cancelBookingMutation = useMutation({
+    mutationFn: (value: string) => cancelAdminBooking(bookingId, value),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(["admin-booking", bookingId], updated);
+      toast.success("Booking cancelled by administrator.");
+      setCancelReason("");
+      setConfirmCancelBooking(false);
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["admin-booking", bookingId],
+        }),
+        queryClient.invalidateQueries({ queryKey: ["admin-bookings"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-overview"] }),
+      ]);
+    },
+    onError: (error) => {
+      setConfirmCancelBooking(false);
+      toast.error(error.message);
+    },
   });
 
   const booking = bookingQuery.data;
@@ -107,6 +167,13 @@ export function AdminBookingDetail({ bookingId }: { bookingId: string }) {
   }
 
   const reasonValid = reason.trim().length >= 10;
+  const openIssue = booking.issueReport?.status === "Open";
+  const canCancelBooking =
+    ["Pending", "Confirmed", "Preparation", "In Progress"].includes(
+      booking.bookingStatus,
+    ) && booking.paymentStatus !== "Paid";
+  const resolutionNoteValid = resolutionNote.trim().length >= 5;
+  const cancelReasonValid = cancelReason.trim().length >= 10;
 
   return (
     <section>
@@ -137,6 +204,71 @@ export function AdminBookingDetail({ bookingId }: { bookingId: string }) {
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-5">
+          {booking.issueReport && (
+            <InfoBlock title="Reported booking issue">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={openIssue ? "secondary" : "default"}>
+                  {booking.issueReport.status}
+                </Badge>
+                <span className="text-muted-foreground text-xs">
+                  Reported by {booking.issueReport.reportedByRole} on{" "}
+                  {formatDate(booking.issueReport.reportedAt, true)}
+                </span>
+              </div>
+              <p className="mt-3 text-sm whitespace-pre-wrap">
+                {booking.issueReport.reason}
+              </p>
+              {booking.issueReport.resolutionNote && (
+                <p className="text-muted-foreground mt-3 text-xs leading-5">
+                  Resolution note: {booking.issueReport.resolutionNote}
+                </p>
+              )}
+              {openIssue && (
+                <div className="mt-4 space-y-3">
+                  <FormField
+                    id="issue-resolution-note"
+                    label="Resolution note"
+                    description="At least 5 characters. The reporter receives this note in their notifications."
+                  >
+                    <Textarea
+                      id="issue-resolution-note"
+                      rows={2}
+                      maxLength={1000}
+                      value={resolutionNote}
+                      placeholder="Describe how the issue was handled."
+                      onChange={(event) =>
+                        setResolutionNote(event.target.value)
+                      }
+                    />
+                  </FormField>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={
+                        !resolutionNoteValid || resolveIssueMutation.isPending
+                      }
+                      onClick={() => setPendingResolution("Resolved")}
+                    >
+                      Resolve issue
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={
+                        !resolutionNoteValid || resolveIssueMutation.isPending
+                      }
+                      onClick={() => setPendingResolution("Dismissed")}
+                    >
+                      Dismiss issue
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </InfoBlock>
+          )}
+
           <div className="grid gap-5 sm:grid-cols-2">
             <InfoBlock title="Event details">
               <Field label="Event date" value={formatDate(booking.eventDate)} />
@@ -372,6 +504,50 @@ export function AdminBookingDetail({ bookingId }: { bookingId: string }) {
           >
             See all recorded activity
           </Link>
+
+          <div className="border-border mt-6 border-t pt-5">
+            <h3 className="font-medium">Administrative cancellation</h3>
+            {canCancelBooking ? (
+              <>
+                <p className="text-muted-foreground mt-2 text-xs leading-5">
+                  Cancel this booking for policy violations or fraudulent
+                  activity. The customer and manager are notified with your
+                  reason.
+                </p>
+                <FormField
+                  id="booking-cancel-reason"
+                  label="Cancellation reason"
+                  description="At least 10 characters."
+                  className="mt-3"
+                >
+                  <Textarea
+                    id="booking-cancel-reason"
+                    rows={3}
+                    maxLength={1000}
+                    value={cancelReason}
+                    placeholder="Explain why this booking is being cancelled."
+                    onChange={(event) => setCancelReason(event.target.value)}
+                  />
+                </FormField>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="mt-3 w-full"
+                  disabled={
+                    !cancelReasonValid || cancelBookingMutation.isPending
+                  }
+                  onClick={() => setConfirmCancelBooking(true)}
+                >
+                  Cancel booking
+                </Button>
+              </>
+            ) : (
+              <p className="text-muted-foreground mt-2 text-xs leading-5">
+                Completed, paid, rejected, or already cancelled bookings cannot
+                be cancelled by an administrator.
+              </p>
+            )}
+          </div>
         </aside>
       </div>
 
@@ -385,6 +561,49 @@ export function AdminBookingDetail({ bookingId }: { bookingId: string }) {
         }
         confirmDisabled={investigationMutation.isPending || !reasonValid}
         onConfirm={() => investigationMutation.mutate(reason.trim())}
+      />
+
+      <ConfirmationDialog
+        open={pendingResolution !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingResolution(null);
+        }}
+        title={
+          pendingResolution === "Resolved"
+            ? "Mark this issue as resolved?"
+            : "Dismiss this issue report?"
+        }
+        description={
+          pendingResolution === "Resolved"
+            ? "The reporter is notified with your resolution note, and the report is archived as resolved."
+            : "The reporter is notified with your note, and the report is archived as dismissed."
+        }
+        confirmLabel={
+          resolveIssueMutation.isPending ? "Saving…" : "Confirm decision"
+        }
+        confirmDisabled={resolveIssueMutation.isPending || !pendingResolution}
+        destructive={pendingResolution === "Dismissed"}
+        onConfirm={() => {
+          if (pendingResolution) {
+            resolveIssueMutation.mutate({
+              status: pendingResolution,
+              resolutionNote: resolutionNote.trim(),
+            });
+          }
+        }}
+      />
+
+      <ConfirmationDialog
+        open={confirmCancelBooking}
+        onOpenChange={setConfirmCancelBooking}
+        title="Cancel this booking as an administrator?"
+        description="This moves the booking to Cancelled and notifies the customer and manager with your reason. This action cannot be undone."
+        confirmLabel={
+          cancelBookingMutation.isPending ? "Cancelling…" : "Cancel booking"
+        }
+        confirmDisabled={cancelBookingMutation.isPending || !cancelReasonValid}
+        destructive
+        onConfirm={() => cancelBookingMutation.mutate(cancelReason.trim())}
       />
     </section>
   );

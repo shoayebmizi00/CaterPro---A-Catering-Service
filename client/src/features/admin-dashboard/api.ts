@@ -101,7 +101,6 @@ export interface AdminUser {
 }
 
 export interface AdminPackage extends ManagerPackage {
-  isFeatured?: boolean;
   manager: {
     id: string;
     name: string;
@@ -158,6 +157,19 @@ export interface AdminBooking {
     reason: string | null;
     changedAt: string | null;
   }>;
+  cancellation: {
+    reason: string | null;
+    cancelledByRole?: string;
+    cancelledAt: string | null;
+  } | null;
+  issueReport: {
+    reason: string;
+    reportedByRole: string;
+    reportedAt: string | null;
+    status: "Open" | "Resolved" | "Dismissed";
+    resolutionNote: string | null;
+    resolvedAt: string | null;
+  } | null;
   customer: {
     id: string;
     name: string;
@@ -328,7 +340,7 @@ export function moderateAdminPackage(
 
 export function updateAdminPackage(
   packageId: string,
-  input: ManagerPackageInput,
+  input: ManagerPackageInput & { isFeatured?: boolean },
 ) {
   const changes = {
     name: input.name,
@@ -339,6 +351,9 @@ export function updateAdminPackage(
     images: input.images,
     menuItems: input.menuItems,
     additionalInformation: input.additionalInformation,
+    ...(typeof input.isFeatured === "boolean"
+      ? { isFeatured: input.isFeatured }
+      : {}),
   };
   return apiRequest<AdminPackage>(
     `/admin/packages/${encodeURIComponent(packageId)}`,
@@ -423,6 +438,7 @@ export function fetchAdminBookings(query: {
   managerId?: string;
   bookingStatus?: string;
   paymentStatus?: string;
+  issueStatus?: string;
   eventDateFrom?: string;
   eventDateTo?: string;
   signal?: AbortSignal;
@@ -436,6 +452,7 @@ export function fetchAdminBookings(query: {
       query.bookingStatus === "all" ? undefined : query.bookingStatus,
     paymentStatus:
       query.paymentStatus === "all" ? undefined : query.paymentStatus,
+    issueStatus: query.issueStatus === "all" ? undefined : query.issueStatus,
     eventDateFrom: query.eventDateFrom || undefined,
     eventDateTo: query.eventDateTo || undefined,
   });
@@ -458,6 +475,23 @@ export function recordAdminBookingInvestigation(
   return apiRequest<{ bookingId: string; recorded: boolean }>(
     `/admin/bookings/${encodeURIComponent(bookingId)}/investigations`,
     { method: "POST", body: JSON.stringify({ reason }) },
+  );
+}
+
+export function resolveAdminBookingIssue(
+  bookingId: string,
+  input: { status: "Resolved" | "Dismissed"; resolutionNote: string },
+) {
+  return apiRequest<AdminBooking>(
+    `/admin/bookings/${encodeURIComponent(bookingId)}/issue`,
+    { method: "PATCH", body: JSON.stringify(input) },
+  );
+}
+
+export function cancelAdminBooking(bookingId: string, reason: string) {
+  return apiRequest<AdminBooking>(
+    `/admin/bookings/${encodeURIComponent(bookingId)}/cancel`,
+    { method: "PATCH", body: JSON.stringify({ reason }) },
   );
 }
 

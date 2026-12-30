@@ -78,6 +78,7 @@ const packageFormSchema = z
       .max(50),
     additionalInformation: z.string().trim().max(5000),
     publicationStatus: z.enum(["draft", "published"]),
+    isFeatured: z.boolean().optional(),
   })
   .superRefine((values, context) => {
     if (values.publicationStatus !== "published") return;
@@ -109,6 +110,7 @@ const defaultValues: PackageFormValues = {
   menuItems: [],
   additionalInformation: "",
   publicationStatus: "draft",
+  isFeatured: false,
 };
 
 function packageImageValues(images: ManagerPackageImage[]) {
@@ -213,13 +215,15 @@ export function PackageForm({
       additionalInformation: packageData.additionalInformation,
       publicationStatus:
         packageData.publicationStatus === "published" ? "published" : "draft",
+      isFeatured: packageData.isFeatured === true,
     });
   }, [packageQuery.data, reset]);
 
   const saveMutation = useMutation({
     mutationFn: (values: PackageFormValues) => {
+      const { isFeatured, ...baseValues } = values;
       const payload: ManagerPackageInput = {
-        ...values,
+        ...baseValues,
         images: values.images.map(({ publicId, sortOrder }) => ({
           publicId,
           sortOrder,
@@ -231,7 +235,7 @@ export function PackageForm({
       };
       if (mode === "create") return createManagerPackage(payload);
       return isAdminEdit
-        ? updateAdminPackage(packageId!, payload)
+        ? updateAdminPackage(packageId!, { ...payload, isFeatured })
         : updateManagerPackage(packageId!, payload);
     },
     onSuccess: async (savedPackage) => {
@@ -486,6 +490,24 @@ export function PackageForm({
                 </NativeSelect>
               )}
             </FormField>
+            {isAdminEdit && (
+              <FormField
+                id="package-featured"
+                label="Homepage highlight"
+                description="Featured published packages are shown first on the public home page."
+                className="sm:col-span-2"
+              >
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    id="package-featured"
+                    type="checkbox"
+                    className="border-input text-primary focus-visible:ring-ring accent-primary size-4 shrink-0 rounded focus-visible:ring-2"
+                    {...register("isFeatured")}
+                  />
+                  Feature this package on the homepage
+                </label>
+              </FormField>
+            )}
             <FormField
               id="package-description"
               label="Description"

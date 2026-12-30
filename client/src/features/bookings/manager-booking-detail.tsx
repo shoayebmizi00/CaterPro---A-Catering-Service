@@ -11,10 +11,12 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { BookingIssueReport } from "./booking-issue-report";
 import {
   decideManagerBooking,
   fetchManagerBooking,
   formatBdt,
+  reportManagerBookingIssue,
   updateManagerBookingStatus,
 } from "./api";
 
@@ -233,6 +235,20 @@ export function ManagerBookingDetail({ bookingId }: { bookingId: string }) {
               </ul>
             )}
           </section>
+
+          <BookingIssueReport
+            booking={booking}
+            report={(reason) => reportManagerBookingIssue(booking.id, reason)}
+            onReported={(updated) => {
+              queryClient.setQueryData(["manager-booking", bookingId], updated);
+              void queryClient.invalidateQueries({
+                queryKey: ["manager-bookings"],
+              });
+              void queryClient.invalidateQueries({
+                queryKey: ["manager-events"],
+              });
+            }}
+          />
 
           <section className="border-border bg-card rounded-2xl border p-5 sm:p-6">
             <h2 className="font-display text-2xl">Status history</h2>

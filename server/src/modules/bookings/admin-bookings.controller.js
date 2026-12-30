@@ -1,7 +1,9 @@
 import { sendSuccess } from "../../utils/api-response.js";
 import {
+  cancelAdminBooking,
   getAdminBooking,
   recordBookingInvestigation,
+  resolveAdminBookingIssue,
   searchAdminBookings,
 } from "./admin-bookings.service.js";
 
@@ -36,4 +38,22 @@ export async function recordBookingInvestigationController(
     "Investigation note recorded. Booking workflow status was not changed.",
     result,
   );
+}
+
+export async function resolveAdminBookingIssueController(request, response) {
+  const booking = await resolveAdminBookingIssue(
+    request.authenticatedUser.id,
+    request.validated.params.id,
+    request.validated.body,
+  );
+  sendSuccess(response, 200, "Booking issue report updated.", booking);
+}
+
+export async function cancelAdminBookingController(request, response) {
+  const booking = await cancelAdminBooking(
+    request.authenticatedUser.id,
+    request.validated.params.id,
+    request.validated.body.reason,
+  );
+  sendSuccess(response, 200, "Booking cancelled by administrator.", booking);
 }

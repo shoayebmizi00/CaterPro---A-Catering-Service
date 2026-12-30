@@ -373,7 +373,8 @@ Menus are embedded because their access pattern is package-centric and booking s
 | `decision`               | embedded object or null | Manager decision, reason, actor, and timestamp                                             |
 | `statusHistory`          | embedded array          | Append-only status transition audit entries                                                |
 | `paymentEligibleAt`      | Date or null            | Set on Completed; does not mark the booking Paid                                           |
-| `cancellation`           | embedded object or null | Cancellation details                                                                       |
+| `cancellation`           | embedded object or null | Cancellation details (`reason`, `cancelledByRole`, `cancelledByUserId`, `cancelledAt`)     |
+| `issueReport`            | embedded object or null | Latest booking issue report (`reason`, `reportedByRole`, `reportedByUserId`, `reportedAt`, `status`, `resolutionNote`, `resolvedAt`, `resolvedByUserId`) |
 | `createdAt`              | Date                    | Set once                                                                                   |
 | `updatedAt`              | Date                    | Updated on transitions                                                                     |
 

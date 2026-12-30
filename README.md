@@ -34,19 +34,23 @@ for the live verification procedure.
 - **Public catering catalog:** Server-driven package search, category and price
   filters, sorting, pagination and package detail pages backed by the API.
 - **Customer dashboard:** Explore published packages, submit booking requests,
-  track booking status and event progress, cancel only Pending bookings, view
-  payment status/history, manage profile, read notifications, use the AI
-  package assistant and return to the public site from the navigation.
+  track booking status and event progress, cancel only Pending bookings, report
+  booking issues for administrator review, view payment status/history, manage
+  profile, read notifications, use the AI package assistant and return to the
+  public site from the navigation.
 - **Booking lifecycle:** Immutable package/menu snapshots, server-calculated
   totals, manager accept/reject decisions, event progression
-  (Confirmed → Preparation → In Progress → Completed) and transactional
-  notifications.
+  (Confirmed → Preparation → In Progress → Completed), customer/manager issue
+  reporting with administrator resolution, and transactional notifications.
 - **Manager workspace:** Create and edit packages with menu items and images,
-  manage business profile, handle booking requests and event status updates and
-  view booking/revenue analytics.
+  manage business and personal profile at `/dashboard/manager/profile`, handle
+  booking requests and event status updates, report booking issues and view
+  booking/revenue analytics.
 - **Admin workspace:** Review pending manager applications, manage users and
-  categories, moderate package publication status, inspect bookings and
-  transactions and view platform-wide analytics.
+  categories, moderate package publication status, curate homepage featured
+  packages, resolve/dismiss reported booking issues, cancel active unpaid
+  fraudulent or policy-violating bookings, inspect bookings and transactions
+  and view platform-wide analytics.
 - **Reviews and testimonials:** Customers can submit one review per Completed
   booking; high-rated reviews appear in the dynamic testimonial section on the
   public home page.

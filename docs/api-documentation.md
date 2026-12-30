@@ -394,11 +394,14 @@ snapshots.
 
 - **Body:** Same package-content fields as manager package updates: `name`,
   `description`, `categoryId`, `pricePerPerson`, `minGuestCount`, `images`,
-  `menuItems`, and `additionalInformation`. Manager ownership, publication
+  `menuItems`, and `additionalInformation`, plus optional Admin-only
+  `isFeatured` boolean for home-page curation. Manager ownership, publication
   status, and payment/booking fields are not accepted.
 - **Behavior:** Updates package content across manager accounts. The category
   must be active; published packages must remain complete. Removed images are
   cleaned up only when no package or booking snapshot references them.
+  `isFeatured` is only curated by Admins; demoting a published package to
+  draft/archived via the status endpoint clears its featured flag.
 - **Audit/notification:** Records `PACKAGE_UPDATED` with the Admin actor and
   notifies the owning manager.
 - **Success:** Updated package.
@@ -687,6 +690,16 @@ manager ownership, price, totals, and status are derived server-side.
 - **Success data:** updated booking status and cancellation timestamp.
 - **Possible errors:** `BOOKING_NOT_FOUND`, `BOOKING_NOT_CANCELLABLE`, `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`.
 
+### POST `/api/v1/bookings/:id/issues`
+
+- **Roles/auth:** Customer only.
+- **Ownership:** booking `customerId` must equal authenticated Customer.
+- **Body:** `{ "reason": "Venue address was wrong in the confirmation." }` (10–1000 characters, strict).
+- **Validation:** the booking must not already have an Open issue report.
+- **Behavior:** stores the issue report on the booking without changing booking status or payment status, and notifies active Admins (`BOOKING_ISSUE_REPORTED`) for platform review.
+- **Success data:** updated booking including `issueReport`.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `BOOKING_ISSUE_ALREADY_OPEN`, `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`.
+
 ## 11. Manager booking decisions and event progress
 
 ### GET `/api/v1/manager/bookings`
@@ -705,6 +718,16 @@ manager ownership, price, totals, and status are derived server-side.
 - **Ownership:** only the assigned Manager can read the booking. Other managers receive `BOOKING_NOT_FOUND`.
 - **Success data:** booking, customer contact details, immutable snapshots, and status history.
 - **Possible errors:** `BOOKING_NOT_FOUND`, `UNAUTHENTICATED`, `FORBIDDEN`.
+
+### POST `/api/v1/manager/bookings/:id/issues`
+
+- **Roles/auth:** Active Manager.
+- **Ownership:** booking `managerId` must equal authenticated Manager.
+- **Body:** `{ "reason": "Customer requested a menu item that is not included." }` (10–1000 characters, strict).
+- **Validation:** the booking must not already have an Open issue report.
+- **Behavior:** stores the issue report on the booking without changing booking, event, or payment status, and notifies active Admins (`BOOKING_ISSUE_REPORTED`).
+- **Success data:** updated booking including `issueReport`.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `BOOKING_ISSUE_ALREADY_OPEN`, `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`.
 
 ### PATCH `/api/v1/manager/bookings/:id/decision`
 
@@ -730,6 +753,62 @@ manager ownership, price, totals, and status are derived server-side.
 - **Validation:** only the next allowed transition is accepted: Confirmed -> Preparation -> In Progress -> Completed. Pending, Rejected, Cancelled, skipped, repeated, and backward transitions are rejected.
 - **Behavior:** stores a timestamp and manager audit entry, then creates the corresponding in-app Customer notification in the same transaction. Completion sets `paymentEligibleAt`; `paymentStatus` remains `Unpaid`.
 - **Possible errors:** `BOOKING_NOT_FOUND`, `INVALID_EVENT_TRANSITION`, `BOOKING_TRANSACTIONS_REQUIRED`, `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`.
+
+## 11.1 Admin booking oversight and moderation
+
+These endpoints require an active Admin and cover all bookings on the platform
+for investigation of reported issues and moderation of fraudulent or
+inappropriate bookings.
+
+### GET `/api/v1/admin/bookings`
+
+- **Query:** `page`, `limit` (maximum 100), `q` (customer name/email or package
+  search), `managerId`, `bookingStatus`, `paymentStatus` (`Unpaid|Paid`),
+  `issueStatus` (`Open|Resolved|Dismissed`), `eventDateFrom`, and `eventDateTo`
+  (ISO datetimes, `from <= to`). Strict allowlist.
+- **Success data:** paginated booking summaries with customer, manager, payment
+  status, issue report status, and `payments`.
+- **Possible errors:** `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`.
+
+### GET `/api/v1/admin/bookings/:id`
+
+- **Success data:** full booking detail with customer/manager contact details,
+  immutable snapshots, status history, issue report, and payment records.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `VALIDATION_ERROR`.
+
+### POST `/api/v1/admin/bookings/:id/investigations`
+
+- **Body:** `{ "reason": "..." }` (10–1000 characters).
+- **Behavior:** records a `BOOKING_INVESTIGATION_RECORDED` audit entry and
+  notifies Admins. Does not change booking or payment status.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `VALIDATION_ERROR`.
+
+### PATCH `/api/v1/admin/bookings/:id/issue`
+
+- **Body:** `{ "status": "Resolved" | "Dismissed", "resolutionNote": "..." }`
+  (`resolutionNote` 5–1000 characters).
+- **Validation:** the booking must have an Open issue report.
+- **Behavior:** atomically closes the Open issue report with the resolution
+  note, records `BOOKING_ISSUE_RESOLVED` or `BOOKING_ISSUE_DISMISSED` audit
+  entries, and notifies the reporter (`BOOKING_ISSUE_RESOLVED`). Booking and
+  payment status are unchanged.
+- **Success data:** updated booking detail.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `BOOKING_ISSUE_NOT_OPEN`,
+  `BOOKING_ISSUE_ALREADY_RESOLVED`, `VALIDATION_ERROR`.
+
+### PATCH `/api/v1/admin/bookings/:id/cancel`
+
+- **Body:** `{ "reason": "..." }` (10–1000 characters).
+- **Validation:** only `Pending`, `Confirmed`, `Preparation`, or `In Progress`
+  bookings with `paymentStatus` `Unpaid` can be cancelled. Paid, Completed,
+  Rejected, and already Cancelled bookings are rejected.
+- **Behavior:** atomically changes the booking to `Cancelled`, records
+  cancellation details and a status-history entry, writes a
+  `BOOKING_CANCELLED_BY_ADMIN` audit entry, and notifies the Customer and
+  assigned Manager (`BOOKING_CANCELLED`).
+- **Success data:** updated booking detail.
+- **Possible errors:** `BOOKING_NOT_FOUND`, `BOOKING_ALREADY_PAID`,
+  `BOOKING_NOT_CANCELLABLE`, `BOOKING_CHANGED`, `VALIDATION_ERROR`.
 
 ## 12. Payments
 
@@ -849,7 +928,7 @@ frontend behavior, and the email decision are documented in
 
 ### Notification delivery and deduplication notes
 
-- Notifications are created server-side from actual business events only: booking submission/cancellation/decision/event progress, package moderation, account moderation, admin investigation notes, and verified payment outcomes via the shared `createPaymentOutcomeNotifications` integration point.
+- Notifications are created server-side from actual business events only: booking submission/cancellation/decision/event progress, customer/manager booking issue reports and Admin issue resolution, package moderation/updates, account moderation, admin investigation notes, and verified payment outcomes via the shared `createPaymentOutcomeNotifications` integration point.
 - Each notification has a deterministic `dedupeKey` (default `TYPE:resourceType:resourceId`, explicit override supported) and a partial unique index on `{ userId, dedupeKey }`; retried/concurrent inserts return the existing record instead of duplicating.
 - Booking workflow notifications are persisted in the same MongoDB transaction as the booking state change. Audit-related notifications are best-effort and cannot reverse domain writes.
 - No notification email provider is configured; email delivery is intentionally deferred and documented in `docs/notifications.md`.
@@ -1103,15 +1182,16 @@ HTTP/1.1 400 Bad Request
 | Package search/filter                       | `GET /api/v1/packages`, `GET /api/v1/packages/featured`                                                                                                                                                           |
 | Package images                              | Manager `POST/DELETE /api/v1/manager/packages/uploads`; server-validated Cloudinary (preferred) or ImgBB assets                                                                                                   |
 | Admin package moderation                    | `GET /api/v1/admin/packages`, `PATCH /api/v1/admin/packages/:packageId/status`                                                                                                                                    |
-| Customer bookings                           | `POST /api/v1/bookings`, `GET /api/v1/bookings/my`, `GET /api/v1/bookings/:id`, `PATCH /api/v1/bookings/:id/cancel`                                                                                               |
-| Manager booking decisions                   | `GET /api/v1/manager/bookings`, `GET /api/v1/manager/bookings/:id`, `PATCH /api/v1/manager/bookings/:id/decision`                                                                                                 |
+| Customer bookings                           | `POST /api/v1/bookings`, `GET /api/v1/bookings/my`, `GET /api/v1/bookings/:id`, `PATCH /api/v1/bookings/:id/cancel`, `POST /api/v1/bookings/:id/issues`                                                            |
+| Manager booking decisions                   | `GET /api/v1/manager/bookings`, `GET /api/v1/manager/bookings/:id`, `PATCH /api/v1/manager/bookings/:id/decision`, `POST /api/v1/manager/bookings/:id/issues`                                                     |
+| Admin booking moderation                    | `GET /api/v1/admin/bookings`, `GET /api/v1/admin/bookings/:id`, `POST /api/v1/admin/bookings/:id/investigations`, `PATCH /api/v1/admin/bookings/:id/issue`, `PATCH /api/v1/admin/bookings/:id/cancel`              |
 | Event progress                              | `GET /api/v1/manager/events`, `PATCH /api/v1/bookings/:id/status`                                                                                                                                                 |
 | Payment initiation                          | `POST /api/v1/bookings/:bookingId/payment-session` implemented with SSLCommerz Sandbox hosted checkout                                                                                                            |
 | Payment verification                        | `POST /api/v1/payments/sslcommerz/callback` plus `/ipn` and browser return endpoints implemented; read-only `GET /api/v1/payments/:paymentId/verification` remains contract only                                  |
 | Payment history                             | Customer-owned `GET /api/v1/payments` and read-only Manager-owned `GET /api/v1/manager/payments` implemented; payment detail reads remain contract only                                                           |
 | Notifications                               | `GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, `PATCH /api/v1/notifications/:notificationId/read`, `PATCH /api/v1/notifications/read-all`, `DELETE /api/v1/notifications/:notificationId` |
 | Customer analytics                          | Customer-scoped MongoDB aggregation at `GET /api/v1/analytics/customer`                                                                                                                                           |
-| Manager dashboard                           | MongoDB analytics at `GET /api/v1/analytics/manager`; business profile at `GET/PATCH /api/v1/manager/business-profile` and `POST /api/v1/manager/business-profile/image`                                          |
+| Manager dashboard                           | MongoDB analytics at `GET /api/v1/analytics/manager`; business/personal profile UI at `/dashboard/manager/profile` and `/dashboard/manager/business-profile`, backed by `GET/PATCH /api/v1/manager/business-profile`, `POST /api/v1/manager/business-profile/image`, and `/api/v1/profiles/me` endpoints |
 | Manager analytics                           | `GET /api/v1/analytics/manager`                                                                                                                                                                                   |
 | Admin analytics                             | `GET /api/v1/analytics/admin`                                                                                                                                                                                     |
 | AI assistant                                | `POST /api/v1/ai/recommendations`                                                                                                                                                                                 |

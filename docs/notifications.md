@@ -51,12 +51,15 @@ failure never reverses a committed business action.
 | `PAYMENT_SUCCESSFUL`       | Customer                            | `createPaymentOutcomeNotifications` after gateway-verified Paid outcome          | `payment`        |
 | `PAYMENT_FAILED`           | Customer, Admins                    | `createPaymentOutcomeNotifications` after verified Failed outcome               | `payment`        |
 | `PAYMENT_RECEIVED`         | Manager, Admins (for successful pay) | `createPaymentOutcomeNotifications` after gateway-verified Paid outcome         | `payment`        |
-| `BOOKING_ISSUE_REPORTED`   | Admins                              | `recordBookingInvestigation` when an Admin records a booking investigation note | `booking`        |
+| `BOOKING_ISSUE_REPORTED`   | Admins                              | Customer/Manager issue report (`report*BookingIssue`) or `recordBookingInvestigation` | `booking`  |
+| `BOOKING_ISSUE_RESOLVED`   | Reporting Customer/Manager          | `resolveAdminBookingIssue` resolves or dismisses an Open issue report           | `booking`        |
+| `BOOKING_CANCELLED`        | Customer, assigned Manager          | `cancelAdminBooking` cancels an active unpaid booking (audit-backed, best-effort) | `booking`      |
 | `PAYMENT_ISSUE_REPORTED`   | Admins                              | `recordPaymentInvestigation` when an Admin records a payment investigation note | `payment`        |
 | `ACCOUNT_CREATED`          | Created Manager                     | `createManagerAccount` after authorized account creation                       | `user`           |
 | `ACCOUNT_ROLE_CHANGED`     | Affected user                       | `changeUserRole` / `approveUserAsManager`                                       | `user`           |
 | `ACCOUNT_STATUS_CHANGED`   | Affected user                       | `changeUserStatus`                                                              | `user`           |
 | `PACKAGE_MODERATION`       | Owning Manager                      | `moderatePackageStatus` after an Admin changes package status                   | `package`        |
+| `PACKAGE_UPDATED`          | Owning Manager                      | `editAdminPackage` after an Admin edits package content/featured state          | `package`        |
 
 The server allowlists event types and related-resource types in
 `server/src/modules/notifications/notification-types.js`; unknown values are
@@ -64,18 +67,19 @@ rejected.
 
 ### Payment and issue-reporting status
 
-- The current backend exposes read-only Customer/Manager payment history,
-  Admin transaction reads/investigation notes, and no payment initiation,
-  gateway callback, verification, refund, or payment-status mutation endpoint.
-  `server/src/modules/payments/payment-notifications.js` is the ready backend
-  integration point: a future provider callback/verification flow must call
-  `createPaymentOutcomeNotifications` only after server-side verification, pass
-  the persisted `paymentId`, and preferably call it inside the same transaction
-  as the verified payment update.
-- There is no Customer-facing booking/payment issue-reporting feature or model
-  in the backend. The current real administrative event is an Admin recording a
-  booking/payment investigation note, which emits the corresponding
-  `*_ISSUE_REPORTED` notification to Admins.
+- SSLCommerz Sandbox payment initiation, server-verified callback/IPN handling,
+  Customer/Manager payment history, and Admin transaction monitoring are
+  implemented. `createPaymentOutcomeNotifications` emits `PAYMENT_SUCCESSFUL`,
+  `PAYMENT_RECEIVED`, and `PAYMENT_FAILED` only after server-side verification.
+  Refunds are not implemented and no Manager endpoint can mark a booking Paid.
+- Customers and Managers can report an issue on their own booking
+  (`POST /api/v1/bookings/:id/issues` and
+  `POST /api/v1/manager/bookings/:id/issues`). One Open report is allowed per
+  booking. Admins review reported issues in the booking detail view, resolve or
+  dismiss them (`PATCH /api/v1/admin/bookings/:id/issue`), and may cancel
+  active unpaid bookings (`PATCH /api/v1/admin/bookings/:id/cancel`) for
+  policy/fraud reasons. Admins can also record internal investigation notes on
+  bookings and payments; these emit `*_ISSUE_REPORTED` to Admins.
 
 ## 3. Duplicate prevention and retries
 

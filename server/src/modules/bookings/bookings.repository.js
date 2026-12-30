@@ -79,7 +79,18 @@ export function serializeBooking(booking, customer) {
     cancellation: booking.cancellation
       ? {
           reason: booking.cancellation.reason ?? null,
+          cancelledByRole: booking.cancellation.cancelledByRole ?? "customer",
           cancelledAt: serializeDate(booking.cancellation.cancelledAt),
+        }
+      : null,
+    issueReport: booking.issueReport
+      ? {
+          reason: booking.issueReport.reason,
+          reportedByRole: booking.issueReport.reportedByRole,
+          reportedAt: serializeDate(booking.issueReport.reportedAt),
+          status: booking.issueReport.status ?? "Open",
+          resolutionNote: booking.issueReport.resolutionNote ?? null,
+          resolvedAt: serializeDate(booking.issueReport.resolvedAt),
         }
       : null,
     createdAt: serializeDate(booking.createdAt),
@@ -290,6 +301,47 @@ export async function cancelPendingCustomerBooking(
         managerId: current.managerId,
       }
     : null;
+}
+
+export async function createBookingIssueReport(
+  ownerFilter,
+  { reason, reportedByRole, reportedByUserId },
+) {
+  const bookings = getCollection("bookings");
+  const now = new Date();
+  const issueReport = {
+    reason,
+    reportedByRole,
+    reportedByUserId,
+    reportedAt: now,
+    status: "Open",
+    resolutionNote: null,
+    resolvedAt: null,
+    resolvedByUserId: null,
+  };
+  const updated = await bookings.findOneAndUpdate(
+    {
+      ...ownerFilter,
+      "issueReport.status": { $ne: "Open" },
+    },
+    {
+      $set: {
+        issueReport,
+        updatedAt: now,
+      },
+    },
+    { returnDocument: "after" },
+  );
+  if (updated) {
+    return { booking: serializeBooking(updated), alreadyOpen: false };
+  }
+
+  const existing = await bookings.findOne(ownerFilter);
+  if (!existing) return null;
+  return {
+    booking: serializeBooking(existing),
+    alreadyOpen: existing.issueReport?.status === "Open",
+  };
 }
 
 async function findCustomerDetails(bookings) {

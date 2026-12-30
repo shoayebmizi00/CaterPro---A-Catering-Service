@@ -22,6 +22,7 @@ export const adminBookingsQuerySchema = z
       ])
       .optional(),
     paymentStatus: z.enum(["Unpaid", "Paid"]).optional(),
+    issueStatus: z.enum(["Open", "Resolved", "Dismissed"]).optional(),
     eventDateFrom: z.iso.datetime({ offset: true }).optional(),
     eventDateTo: z.iso.datetime({ offset: true }).optional(),
   })
@@ -42,6 +43,19 @@ export const adminBookingParamsSchema = z
   .strict();
 
 export const bookingInvestigationBodySchema = z
+  .object({
+    reason: z.string().trim().min(10).max(1000),
+  })
+  .strict();
+
+export const bookingIssueResolutionBodySchema = z
+  .object({
+    status: z.enum(["Resolved", "Dismissed"]),
+    resolutionNote: z.string().trim().min(5).max(1000),
+  })
+  .strict();
+
+export const bookingAdminCancellationBodySchema = z
   .object({
     reason: z.string().trim().min(10).max(1000),
   })

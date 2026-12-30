@@ -8,9 +8,11 @@ import {
   getCustomerBookingController,
   listCustomerBookingsController,
   progressManagerBookingController,
+  reportCustomerBookingIssueController,
 } from "./bookings.controller.js";
 import {
   bookingIdParamsSchema,
+  bookingIssueReportBodySchema,
   cancelBookingBodySchema,
   createBookingBodySchema,
   customerBookingsQuerySchema,
@@ -51,6 +53,16 @@ bookingsRouter.post(
     body: sslCommerzPaymentSessionSchema,
   }),
   createSslCommerzPaymentSessionController,
+);
+bookingsRouter.post(
+  "/:id/issues",
+  requireAuth,
+  requireRole("customer"),
+  validateRequest({
+    params: bookingIdParamsSchema,
+    body: bookingIssueReportBodySchema,
+  }),
+  reportCustomerBookingIssueController,
 );
 bookingsRouter.patch(
   "/:id/cancel",

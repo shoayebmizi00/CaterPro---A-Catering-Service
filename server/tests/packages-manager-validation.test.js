@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { packageMutationSchema } from "../src/modules/packages/packages.validation.js";
+import {
+  adminPackageUpdateSchema,
+  packageMutationSchema,
+  packageUpdateSchema,
+} from "../src/modules/packages/packages.validation.js";
 
 const validDraft = {
   name: "Garden Feast",
@@ -45,6 +49,22 @@ describe("manager package validation", () => {
         ...validDraft,
         managerId: "66f000000000000000000002",
       }).success,
+    ).toBe(false);
+  });
+
+  it("allows only admins to set the homepage featured flag on package updates", () => {
+    const update = { ...validDraft };
+    delete update.publicationStatus;
+    expect(
+      adminPackageUpdateSchema.safeParse({ ...update, isFeatured: true })
+        .success,
+    ).toBe(true);
+    expect(
+      packageUpdateSchema.safeParse({ ...update, isFeatured: true }).success,
+    ).toBe(false);
+    expect(
+      adminPackageUpdateSchema.safeParse({ ...update, isFeatured: "yes" })
+        .success,
     ).toBe(false);
   });
 });

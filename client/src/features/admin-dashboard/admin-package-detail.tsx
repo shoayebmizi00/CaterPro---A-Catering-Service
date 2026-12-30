@@ -112,6 +112,7 @@ export function AdminPackageDetail({ packageId }: { packageId: string }) {
             <Badge variant={statusVariant(pkg.publicationStatus)}>
               {pkg.publicationStatus}
             </Badge>
+            {pkg.isFeatured && <Badge variant="secondary">featured</Badge>}
             {!pkg.isActive && <Badge variant="destructive">inactive</Badge>}
             <Link
               href={`/dashboard/admin/packages/${encodeURIComponent(packageId)}/edit`}
@@ -199,6 +200,10 @@ export function AdminPackageDetail({ packageId }: { packageId: string }) {
               <SummaryRow
                 label="Category"
                 value={pkg.category?.name ?? "None"}
+              />
+              <SummaryRow
+                label="Homepage highlight"
+                value={pkg.isFeatured ? "Featured" : "Standard"}
               />
               <SummaryRow label="Slug" value={pkg.slug} />
               <SummaryRow label="Created" value={formatDate(pkg.createdAt)} />

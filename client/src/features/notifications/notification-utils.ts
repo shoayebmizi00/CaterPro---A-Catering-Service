@@ -17,11 +17,13 @@ const TYPE_LABELS: Record<string, string> = {
   PAYMENT_FAILED: "Payment failed",
   PAYMENT_RECEIVED: "Payment received",
   BOOKING_ISSUE_REPORTED: "Booking investigation",
+  BOOKING_ISSUE_RESOLVED: "Booking issue update",
   PAYMENT_ISSUE_REPORTED: "Payment investigation",
   ACCOUNT_CREATED: "Account created",
   ACCOUNT_ROLE_CHANGED: "Account role updated",
   ACCOUNT_STATUS_CHANGED: "Account status updated",
   PACKAGE_MODERATION: "Package moderation",
+  PACKAGE_UPDATED: "Package updated",
 };
 
 export const RESOURCE_FILTERS: Array<{
@@ -119,7 +121,7 @@ export function getNotificationTarget(
     }
     if (resource.type === "user") {
       return {
-        href: "/dashboard/manager/business-profile",
+        href: "/dashboard/manager/profile",
         label: "View business profile",
       };
     }

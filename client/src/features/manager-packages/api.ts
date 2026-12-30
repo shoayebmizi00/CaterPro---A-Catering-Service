@@ -30,6 +30,7 @@ export interface ManagerPackage {
   additionalInformation: string;
   publicationStatus: "draft" | "published" | "archived";
   isActive: boolean;
+  isFeatured: boolean;
   createdAt: string;
   updatedAt: string;
 }

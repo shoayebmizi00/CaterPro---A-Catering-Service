@@ -623,6 +623,7 @@ export async function updateAdminPackageStatus(packageId, status) {
       $set: {
         publicationStatus: status,
         isActive: status === "published",
+        ...(status !== "published" ? { isFeatured: false } : {}),
         updatedAt: new Date(),
       },
     },

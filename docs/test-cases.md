@@ -45,7 +45,7 @@ to exercise the case is not implemented.
 | SEC-007 | Reject JSON/query NoSQL operator injection and malformed ObjectIds | Verified: Supertest security tests |
 | SEC-008 | Replayed manager decisions and invalid event transitions return conflict/validation errors | Verified: Supertest security tests |
 | SEC-009 | Cross-role API access against persistent database records, including deactivated accounts | Partial: middleware/service tests exist; no live BetterAuth Mongo integration ran |
-| SEC-010 | Payment callback signature/replay/amount/currency verification and duplicate transaction prevention | Blocked: payment-session/callback/verification endpoints are not implemented; tests assert they fail closed with 404 |
+| SEC-010 | Payment callback signature/replay/amount/currency verification and duplicate transaction prevention | Verified: SSLCommerz/Stripe provider, settlement, route, and payment-service tests cover verification and duplicate prevention; live sandbox credentials remain an environment verification step |
 
 ## Frontend component and browser coverage
 
@@ -54,7 +54,7 @@ to exercise the case is not implemented.
 | UI-001 | Login/register validation, safe internal callback redirect, role-aware post-auth landing (Customer to public home), and no privileged role/status fields in registration | Verified: React Testing Library and mocked Playwright browser coverage |
 | UI-002 | Booking form blocks non-Customers, invalid package IDs, and below-minimum guests; valid form submits server request | Partial: component tests mock the booking API |
 | UI-003 | Catalog package display, invalid price range, empty state, and API error/retry | Verified: component tests mock catalog API |
-| UI-004 | Booking details, status badges, disabled Pay Now state, payment history, notifications, and empty/error states | Partial: component tests use fixtures; checkout is intentionally disabled |
+| UI-004 | Booking details, status badges, Pay Now eligibility (Completed/Unpaid only), issue reporting, payment history, notifications, and empty/error states | Partial: component tests use fixtures and mock payment API calls; live gateway redirect is verified separately |
 | UI-005 | Customer/Manager/Admin dashboard read views render with role fixtures on desktop and mobile | Partial: Playwright API calls are intercepted; no persistent writes |
 | UI-006 | Unauthenticated direct private-route navigation redirects to login | Partial: browser test mocks BetterAuth session endpoints |
 | UI-007 | Public page layout has no horizontal overflow at configured mobile and desktop viewports | Verified for tested public routes only |
@@ -66,9 +66,9 @@ to exercise the case is not implemented.
 
 | ID | Scenario and expected result | Current coverage/status |
 | --- | --- | --- |
-| PAY-001 | Customer initiates payment only for own Completed/Unpaid booking, for exact full amount | Blocked: gateway initiation endpoint is not implemented |
-| PAY-002 | Browser redirect cannot mark a booking Paid; provider-confirmed callback is authoritative | Partial/fail-closed only: callback route is absent and tested as 404 |
-| PAY-003 | Duplicate/replayed callback does not create duplicate payment or mark Paid twice | Blocked: no callback processor exists to exercise |
+| PAY-001 | Customer initiates payment only for own Completed/Unpaid booking, for exact full amount | Verified: `sslcommerz-payment-routes.test.js`, `sslcommerz-payments.service.test.js`, `stripe-payment-routes.test.js` and service tests; live gateway credentials are verified separately |
+| PAY-002 | Browser redirect cannot mark a booking Paid; provider-confirmed callback is authoritative | Verified: callback/IPN verification and settlement tests for SSLCommerz and Stripe with mocked provider responses |
+| PAY-003 | Duplicate/replayed callback does not create duplicate payment or mark Paid twice | Verified: settlement/service duplicate-payment and replay tests; real provider sandbox callback remains a deployment check |
 | PAY-004 | Manager cannot manually mark a booking Paid; completed unpaid amount is not revenue | Verified for analytics/service invariants; no live gateway flow |
 | AI-001 | Matching/no-match/insufficient-budget recommendations use actual public package records; fabricated package IDs/menu entries are rejected | Verified at service/provider boundary with controlled fixtures; no live Gemini request is part of the suite |
 | AI-002 | Gemini timeout, invalid response, rate/length limit, and prompt-injection rejection are safe | Verified in focused unit/provider tests, not against external Gemini |
@@ -77,7 +77,7 @@ to exercise the case is not implemented.
 | E2E-002 | Manager package/booking/payment read screens | Partial: mocked route/UI smoke only |
 | E2E-003 | Admin category/manager/transaction read screens | Partial: mocked route/UI smoke only |
 | E2E-004 | Browser session refresh, direct route guard, API error/retry, and public-page responsive layout | Partial/verified by mocked browser tests |
-| E2E-005 | Full Customer journey through actual payment callback and persisted payment history | Blocked: gateway integration is absent |
+| E2E-005 | Full Customer journey through actual payment callback and persisted payment history | Not run in the mocked browser suite: requires configured gateway sandbox credentials and a public HTTPS callback URL; settlement and history are covered by backend tests |
 | E2E-006 | Customer review submission | Verified in component tests, strict API route tests, and mocked desktop/mobile Playwright flow; live persisted review against a disposable replica set remains a follow-up |
 
 ## Security scenarios that must be added to a live integration tier

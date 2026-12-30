@@ -65,7 +65,7 @@ const navigation = [
     icon: Bell,
   },
   {
-    href: "/dashboard/manager/business-profile",
+    href: "/dashboard/manager/profile",
     label: "Business Profile",
     icon: Store,
   },
@@ -99,10 +99,13 @@ function currentSection(pathname: string) {
       href: "/dashboard/manager/notifications",
     };
   }
-  if (pathname.startsWith("/dashboard/manager/business-profile")) {
+  if (
+    pathname.startsWith("/dashboard/manager/profile") ||
+    pathname.startsWith("/dashboard/manager/business-profile")
+  ) {
     return {
       label: "Business Profile",
-      href: "/dashboard/manager/business-profile",
+      href: "/dashboard/manager/profile",
     };
   }
   return { label: "Overview", href: "/dashboard/manager" };
@@ -230,7 +233,7 @@ export function ManagerDashboardShell({
               <ThemeToggle />
               <DashboardProfileMenu
                 user={user}
-                profileHref="/dashboard/manager/business-profile"
+                profileHref="/dashboard/manager/profile"
                 profileLabel="Account and business profile"
               />
             </div>

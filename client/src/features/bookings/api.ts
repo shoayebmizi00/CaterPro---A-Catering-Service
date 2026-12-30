@@ -77,7 +77,16 @@ export interface CustomerBooking {
   };
   cancellation: {
     reason: string | null;
+    cancelledByRole?: string;
     cancelledAt: string | null;
+  } | null;
+  issueReport: {
+    reason: string;
+    reportedByRole: string;
+    reportedAt: string | null;
+    status: "Open" | "Resolved" | "Dismissed";
+    resolutionNote: string | null;
+    resolvedAt: string | null;
   } | null;
   createdAt: string;
   updatedAt: string;
@@ -265,6 +274,26 @@ export function cancelCustomerBooking(bookingId: string) {
     {
       method: "PATCH",
       body: JSON.stringify({}),
+    },
+  );
+}
+
+export function reportCustomerBookingIssue(bookingId: string, reason: string) {
+  return apiRequest<CustomerBooking>(
+    `/bookings/${encodeURIComponent(bookingId)}/issues`,
+    {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    },
+  );
+}
+
+export function reportManagerBookingIssue(bookingId: string, reason: string) {
+  return apiRequest<ManagerBooking>(
+    `/manager/bookings/${encodeURIComponent(bookingId)}/issues`,
+    {
+      method: "POST",
+      body: JSON.stringify({ reason }),
     },
   );
 }

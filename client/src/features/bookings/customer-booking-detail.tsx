@@ -11,11 +11,13 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BookingReview } from "@/features/reviews/booking-review";
+import { BookingIssueReport } from "./booking-issue-report";
 import {
   cancelCustomerBooking,
   createSslCommerzPaymentSession,
   fetchCustomerBooking,
   formatBdt,
+  reportCustomerBookingIssue,
   verifySslCommerzPayment,
   type CustomerBooking,
 } from "./api";
@@ -365,6 +367,20 @@ export function CustomerBookingDetail({ bookingId }: { bookingId: string }) {
               </p>
             )}
           </section>
+
+          <BookingIssueReport
+            booking={booking}
+            report={(reason) => reportCustomerBookingIssue(booking.id, reason)}
+            onReported={(updated) => {
+              queryClient.setQueryData(
+                ["customer-booking", bookingId],
+                updated,
+              );
+              void queryClient.invalidateQueries({
+                queryKey: ["customer-bookings"],
+              });
+            }}
+          />
 
           {booking.bookingStatus === "Completed" && (
             <BookingReview bookingId={booking.id} />

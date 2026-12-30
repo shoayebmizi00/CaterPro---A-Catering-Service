@@ -339,6 +339,9 @@ export async function editAdminPackage(packageId, input, actorId) {
   }
   const packageData = await resolvePackageInput(current.managerId, input);
   packageData.publicationStatus = current.publicationStatus;
+  if (typeof input.isFeatured === "boolean") {
+    packageData.isFeatured = input.isFeatured;
+  }
   if (packageData.publicationStatus === "published") {
     assertPublishable(packageData, category);
   }
@@ -372,6 +375,10 @@ export async function editAdminPackage(packageId, input, actorId) {
       pricePerPerson: String(updated.pricePerPerson),
       categoryId: input.categoryId,
       publicationStatus: updated.publicationStatus,
+      isFeatured:
+        typeof input.isFeatured === "boolean"
+          ? input.isFeatured
+          : current.isFeatured === true,
     },
   });
 

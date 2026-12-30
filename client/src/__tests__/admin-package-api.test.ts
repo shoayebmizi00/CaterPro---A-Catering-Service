@@ -56,6 +56,27 @@ describe("Admin package API", () => {
     const sentBody = JSON.parse(mocks.apiRequest.mock.calls[0][1].body);
     expect(sentBody).not.toHaveProperty("publicationStatus");
     expect(sentBody).not.toHaveProperty("managerId");
+    expect(sentBody).not.toHaveProperty("isFeatured");
+  });
+
+  it("sends Admin-curated featured state only when it was explicitly set", async () => {
+    const input = {
+      name: "Garden Feast Updated",
+      description: "Seasonal dishes for private events.",
+      categoryId: "66f000000000000000000001",
+      pricePerPerson: "1500.00",
+      minGuestCount: 20,
+      images: [],
+      menuItems: [],
+      additionalInformation: "Seasonal menu.",
+      publicationStatus: "published" as const,
+      isFeatured: true,
+    };
+
+    await updateAdminPackage(packageId, input);
+
+    const sentBody = JSON.parse(mocks.apiRequest.mock.calls[0][1].body);
+    expect(sentBody.isFeatured).toBe(true);
   });
 
   it("uploads and removes images within the selected package scope", async () => {

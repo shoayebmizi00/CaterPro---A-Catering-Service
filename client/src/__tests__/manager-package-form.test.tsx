@@ -136,6 +136,7 @@ describe("manager package form", () => {
       additionalInformation: "",
       publicationStatus: "draft",
       isActive: false,
+      isFeatured: false,
       createdAt: "2026-01-01T00:00:00.000Z",
       updatedAt: "2026-01-01T00:00:00.000Z",
       manager: null,
@@ -238,12 +239,20 @@ describe("manager package form", () => {
 
     await user.clear(nameInput);
     await user.type(nameInput, "Garden Feast Updated");
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: /Feature this package on the homepage/i,
+      }),
+    );
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => {
       expect(mocks.updateAdminPackage).toHaveBeenCalledWith(
         packageId,
-        expect.objectContaining({ name: "Garden Feast Updated" }),
+        expect.objectContaining({
+          name: "Garden Feast Updated",
+          isFeatured: true,
+        }),
       );
       expect(mocks.push).toHaveBeenCalledWith(
         `/dashboard/admin/packages/${packageId}`,

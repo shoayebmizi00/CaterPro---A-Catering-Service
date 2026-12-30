@@ -56,6 +56,7 @@ export function AdminBookings() {
   const [managerId, setManagerId] = useState("all");
   const [bookingStatus, setBookingStatus] = useState("all");
   const [paymentStatus, setPaymentStatus] = useState("all");
+  const [issueStatus, setIssueStatus] = useState("all");
   const [eventDateFrom, setEventDateFrom] = useState("");
   const [eventDateTo, setEventDateTo] = useState("");
 
@@ -75,6 +76,7 @@ export function AdminBookings() {
       managerId,
       bookingStatus,
       paymentStatus,
+      issueStatus,
       eventDateFrom,
       eventDateTo,
     ],
@@ -85,6 +87,7 @@ export function AdminBookings() {
         managerId,
         bookingStatus,
         paymentStatus,
+        issueStatus,
         eventDateFrom: eventDateFrom ? dayStart(eventDateFrom) : undefined,
         eventDateTo: eventDateTo ? dayEnd(eventDateTo) : undefined,
         signal,
@@ -107,7 +110,7 @@ export function AdminBookings() {
       <SectionHeader
         eyebrow="Platform operations"
         title="All Bookings"
-        description="Investigate every booking across all customers and managers. Interventions are recorded — workflow status is never changed silently from here."
+        description="Investigate every booking across all customers and managers. Review reported issues, record investigation notes, and cancel fraudulent or policy-violating bookings. Every intervention is recorded in the audit trail."
       />
 
       <div className="mb-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -176,6 +179,22 @@ export function AdminBookings() {
           </NativeSelect>
         </label>
         <label className="flex items-center gap-3 text-sm">
+          <span className="text-muted-foreground">Issue</span>
+          <NativeSelect
+            value={issueStatus}
+            onChange={(event) => {
+              setPage(1);
+              setIssueStatus(event.target.value);
+            }}
+            aria-label="Filter by reported issue status"
+          >
+            <option value="all">All issue states</option>
+            <option value="Open">Open issues</option>
+            <option value="Resolved">Resolved</option>
+            <option value="Dismissed">Dismissed</option>
+          </NativeSelect>
+        </label>
+        <label className="flex items-center gap-3 text-sm">
           <span className="text-muted-foreground">Event from</span>
           <Input
             type="date"
@@ -207,6 +226,7 @@ export function AdminBookings() {
               setEventDateFrom("");
               setEventDateTo("");
               setManagerId("all");
+              setIssueStatus("all");
             }}
           >
             Clear date filters
@@ -312,6 +332,18 @@ export function AdminBookings() {
                         <Badge variant={statusVariant(booking.bookingStatus)}>
                           {booking.bookingStatus}
                         </Badge>
+                        {booking.issueReport && (
+                          <Badge
+                            variant={
+                              booking.issueReport.status === "Open"
+                                ? "secondary"
+                                : "outline"
+                            }
+                            className="mt-2 flex w-fit"
+                          >
+                            Issue {booking.issueReport.status}
+                          </Badge>
+                        )}
                       </td>
                       <td className="px-4 py-4">
                         <Badge variant={statusVariant(booking.paymentStatus)}>
@@ -344,9 +376,22 @@ export function AdminBookings() {
                       guests
                     </p>
                   </div>
-                  <Badge variant={statusVariant(booking.bookingStatus)}>
-                    {booking.bookingStatus}
-                  </Badge>
+                  <div className="flex flex-col items-end gap-1">
+                    <Badge variant={statusVariant(booking.bookingStatus)}>
+                      {booking.bookingStatus}
+                    </Badge>
+                    {booking.issueReport && (
+                      <Badge
+                        variant={
+                          booking.issueReport.status === "Open"
+                            ? "secondary"
+                            : "outline"
+                        }
+                      >
+                        Issue {booking.issueReport.status}
+                      </Badge>
+                    )}
+                  </div>
                 </div>
                 <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
                   <div className="min-w-0">

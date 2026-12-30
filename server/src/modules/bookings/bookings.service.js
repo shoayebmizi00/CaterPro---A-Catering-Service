@@ -1,9 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { Decimal128 } from "mongodb";
+import { logger } from "../../config/logger.js";
 import { AppError } from "../../utils/app-error.js";
 import { toObjectId } from "../../utils/object-id.js";
 import { createNotificationEvent } from "../../services/notifications.js";
 import {
   cancelPendingCustomerBooking,
+  createBookingIssueReport,
   findManagerBooking,
   findManagerBookingForUpdate,
   findBookingPackage,
@@ -333,6 +336,71 @@ export async function cancelCustomerBooking(customerId, bookingId, reason) {
     );
     return result.booking;
   });
+}
+
+async function reportBookingIssueForOwner(
+  ownerFilter,
+  bookingId,
+  reporter,
+  reason,
+) {
+  const result = await createBookingIssueReport(ownerFilter, {
+    reason,
+    reportedByRole: reporter.role,
+    reportedByUserId: reporter.userId,
+  });
+  if (!result) {
+    throw new AppError(404, "BOOKING_NOT_FOUND", "The booking was not found.");
+  }
+  if (result.alreadyOpen) {
+    throw new AppError(
+      409,
+      "BOOKING_ISSUE_ALREADY_OPEN",
+      "This booking already has an open issue report.",
+    );
+  }
+  if (result.booking.issueReport?.status !== "Open") {
+    throw new AppError(
+      409,
+      "BOOKING_ISSUE_NOT_RECORDED",
+      "The issue report could not be recorded. Please try again.",
+    );
+  }
+
+  try {
+    await createNotificationEvent({
+      recipientRole: "admin",
+      type: "BOOKING_ISSUE_REPORTED",
+      title: "Booking issue reported",
+      message: `A ${reporter.role} reported an issue with the ${result.booking.packageSnapshot?.name ?? "catering"} booking.`,
+      relatedResource: { type: "booking", id: bookingId },
+      dedupeKey: `BOOKING_ISSUE_REPORTED:${bookingId}:${randomUUID()}`,
+    });
+  } catch (error) {
+    logger.warn(
+      { error, bookingId },
+      "Booking issue notification could not be persisted",
+    );
+  }
+  return result.booking;
+}
+
+export async function reportCustomerBookingIssue(customerId, bookingId, reason) {
+  return reportBookingIssueForOwner(
+    { _id: toObjectId(bookingId, "id"), customerId },
+    bookingId,
+    { role: "customer", userId: customerId },
+    reason,
+  );
+}
+
+export async function reportManagerBookingIssue(managerId, bookingId, reason) {
+  return reportBookingIssueForOwner(
+    { _id: toObjectId(bookingId, "id"), managerId },
+    bookingId,
+    { role: "manager", userId: managerId },
+    reason,
+  );
 }
 
 export async function searchManagerBookings(managerId, query) {

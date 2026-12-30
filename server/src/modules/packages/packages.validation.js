@@ -131,6 +131,12 @@ export const packageUpdateSchema = packageMutationSchema.omit({
   publicationStatus: true,
 });
 
+export const adminPackageUpdateSchema = packageUpdateSchema
+  .extend({
+    isFeatured: z.boolean().optional(),
+  })
+  .strict();
+
 export const packageStatusBodySchema = z
   .object({
     status: z.enum(["draft", "published", "archived"]),

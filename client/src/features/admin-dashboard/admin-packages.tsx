@@ -271,6 +271,11 @@ export function AdminPackages() {
                       {pkg.category?.name ?? "Uncategorised"} ·{" "}
                       {pkg.minGuestCount}+ guests
                     </p>
+                    {pkg.isFeatured && (
+                      <Badge variant="secondary" className="mt-2">
+                        Featured
+                      </Badge>
+                    )}
                   </div>
                   <Badge variant={statusVariant(pkg.publicationStatus)}>
                     {pkg.publicationStatus}
@@ -408,6 +413,11 @@ function TableRowBody({
         <p className="text-muted-foreground mt-1 text-xs">
           {pkg.minGuestCount}+ guests · updated {formatDate(pkg.updatedAt)}
         </p>
+        {pkg.isFeatured && (
+          <Badge variant="secondary" className="mt-2">
+            Featured
+          </Badge>
+        )}
       </td>
       <td className="text-muted-foreground px-4 py-4">
         {pkg.category?.name ?? "Uncategorised"}
