@@ -49,6 +49,9 @@ end-to-end upload verification.
 Open the frontend in a private browser window:
 
 - Home page loads over HTTPS with no certificate warning.
+- After at least 15 minutes without traffic, the header's session check
+  resolves in a few seconds instead of remaining on “Checking session…”
+  (confirms the Render keep-alive workflow or uptime monitor is active).
 - Logo/favicon renders.
 - Catalog sections load categories and published packages from the API rather
   than showing an offline/error state.

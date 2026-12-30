@@ -91,7 +91,28 @@ build locally before pushing.
    - `data.imageStorage.provider = "cloudinary"` when Cloudinary credentials
      are active (`imgbb` only if intentionally falling back)
 
-Render cold starts on free instances can delay the first response.
+### Keep the Render backend awake (required for fast session checks)
+
+Render free Web Service instances spin down after roughly 15 minutes without
+traffic. Because the Vercel frontend checks the session through
+`/api/auth/get-session` on every page load, a sleeping backend leaves the
+navbar on “Checking session…” for the whole cold boot (often 30–60 seconds).
+
+This repository keeps the backend warm with
+`.github/workflows/keep-render-awake.yml`, a scheduled GitHub Actions job that
+requests `GET https://caterpro-a-catering-service.onrender.com/api/v1/health/ready`
+every five minutes (and can also be run manually from the Actions tab).
+Scheduled workflows run only from the default branch, so keep the workflow on
+`main`. Scheduled Actions minutes are free for public repositories. If the
+repository becomes private, Actions are disabled, or Render still sleeps, point
+a free external uptime monitor (UptimeRobot, cron-job.org) at the same
+readiness URL every 5–10 minutes, or use a Render instance that does not spin
+down. Keeping a free instance awake uses nearly all of Render's 750 free
+instance hours per month per workspace.
+
+The frontend also caps auth requests at 15 seconds and disables session refetch
+on window focus (`client/src/lib/auth-client.ts`), so a sleeping or unreachable
+backend cannot leave a tab stuck on “Checking session…” indefinitely.
 
 ## 3. Deploy the Vercel frontend
 
